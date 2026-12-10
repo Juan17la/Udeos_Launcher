@@ -95,8 +95,8 @@ func (a *App) EquipSkin(id string) error {
 	return a.launcher.Skins.Equip(p.Nickname, id)
 }
 
-// SkinFile is a skin file read from disk, checked and converted to 64×64,
-// for the "Add skin" dialog; nothing is saved yet.
+// SkinFile is a skin read from disk or downloaded, checked and converted to
+// 64×64, for the "Add skin" dialog; nothing is saved yet.
 type SkinFile struct {
 	Name  string `json:"name"`  // the file name without .png
 	Model string `json:"model"` // the arm width its pixels suggest
@@ -112,15 +112,43 @@ func (a *App) ReadSkinFile(path string) (SkinFile, error) {
 	if err != nil {
 		return SkinFile{}, err
 	}
+	return skinFile(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), raw)
+}
+
+// skinFile checks a skin picture and cuts its suggested name to what the library takes.
+func skinFile(suggested string, raw []byte) (SkinFile, error) {
 	pic, model, err := skin.Normalize(raw)
 	if err != nil {
 		return SkinFile{}, err
 	}
-	name := []rune(strings.TrimSpace(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))))
+	name := []rune(strings.TrimSpace(suggested))
 	if len(name) > skin.MaxName {
 		name = name[:skin.MaxName]
 	}
 	return SkinFile{Name: string(name), Model: model, PNG: base64.StdEncoding.EncodeToString(pic)}, nil
+}
+
+// SearchSkins lists public skins from laby.net by tag ("" = all): the ones
+// spreading right now (trending) or the most worn. offset is 0, then the
+// page's Next.
+func (a *App) SearchSkins(text string, trending bool, offset int) (skin.GalleryPage, error) {
+	return skin.NewGallery().Search(a.ctx, text, trending, offset)
+}
+
+// DownloadSkin fetches a skin found with SearchSkins for the "Add skin"
+// dialog, like ReadSkinFile; nothing is saved yet. model is the gallery's:
+// when it or the pixels say slim, it is slim, since a slim skin shows broken
+// arms on the classic model.
+func (a *App) DownloadSkin(hash, name, model string) (SkinFile, error) {
+	raw, err := skin.NewGallery().PNG(a.ctx, hash)
+	if err != nil {
+		return SkinFile{}, err
+	}
+	f, err := skinFile(name, raw)
+	if err == nil && model == skin.Slim {
+		f.Model = skin.Slim
+	}
+	return f, err
 }
 
 // PickSkinFile opens a file chooser for a skin; an empty PNG means cancelled.

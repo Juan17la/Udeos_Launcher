@@ -30,7 +30,7 @@ const en = {
   },
   privacy: {
     title: 'Privacy & Terms',
-    body: 'Udeos Launcher runs entirely on your machine. Your nickname and instance data are stored locally and never uploaded. The launcher only connects out to download game files, mods, and updates.',
+    body: 'Udeos Launcher runs entirely on your machine. Your nickname and instance data are stored locally and never uploaded. The launcher only connects out to download game files, mods, skins, and updates.',
   },
   language: { choose: 'Language' },
   login: {
@@ -212,6 +212,10 @@ const en = {
     remove: 'Delete skin', confirmDeleteTitle: 'Delete this skin?', confirmDelete: '"{name}" will be removed from the library.', confirmDeleteWorn: ' Profiles wearing it get the default skin back.',
     add: { title: 'Add skin', name: 'Name', model: 'Model', detected: 'Its arms look {model}: change it if the preview looks wrong.', wear: 'Wear it now', submit: 'Add skin' },
     dragToTurn: 'Drag to turn',
+    find: {
+      tab: 'Find skins', placeholder: 'Search: knight, hoodie, creeper…', orders: { trending: 'Trending', used: 'Most worn' },
+      pick: 'Try this skin', uses: '{n} players wear it', more: 'Show more', empty: 'No skins with that tag. Try one English word, like knight.', retry: 'Try again', source: 'Skins from', added: '{name} is in your library',
+    },
     editor: {
       newTitle: 'New skin', editTitle: 'Edit {name}', subtitle: 'Paint right on the model; the flat skin is in the side panel.',
       tools: { pencil: 'Pencil (B)', eraser: 'Eraser (E)', fill: 'Fill (G)', picker: 'Pick a color (I)' },

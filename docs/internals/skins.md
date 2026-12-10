@@ -21,6 +21,9 @@ box. It shows:
   wears it**; the worn one is outlined and tagged "In use". Edit and Delete
   appear over the model on hover or keyboard focus (Steve has neither);
   deleting a worn skin puts Steve back.
+- **Find skins** (a tab beside the library) browses the public skins of
+  laby.net by tag, Trending or Most worn, with Show more under the grid. A click
+  downloads the skin into the same "Add skin" dialog. See below.
 - **New skin** (a quieter button next to the library title) opens the editor
   on Steve, or Alex once the model is switched to Slim.
 
@@ -53,6 +56,35 @@ the launcher guesses it: slim skins leave the last column of the right arm's
 back (x 54–55, y 20–31) transparent, and a classic skin cannot. Old 64×32
 skins are converted to 64×64 the way the game does it (the left arm and leg
 become mirrored copies of the right ones).
+
+### Finding skins online
+
+`internal/skin/gallery.go` talks to [laby.net](https://laby.net/docs/rest)
+(LabyMod's skin site). It was picked because it needs no key or account, gives
+each visitor's connection its own budget (so players never share one), and
+serves the original 64×64 file.
+
+| Call | What for | Notes |
+|------|----------|-------|
+| `GET laby.net/api/v3/search/textures/skin` with `size`, `offset`, `order` (trending or most_used) and `input` (a tag) | A page of cards | The site's own search; **not in its public docs**, so it can change. Visitors without an account get about 1000 results |
+| `GET laby.net/api/v3/render/skin/<hash>.webp` | The picture on a card | Documented, no key, loaded by the webview as a plain image |
+| `GET texture.laby.net/<hash>.png` | The skin itself, only for the one picked | Goes through `Normalize` like any file |
+
+- Past the limit laby.net answers 429; the page shows "Rate limited" with Try again.
+- Its fair use rules ask to load live and to credit the source: nothing is
+  cached on disk, and the page links to laby.net.
+- Players tag the skins, and some tags are adult. Skins with such a tag are left
+  out and searches for one come back empty (`adult` in gallery.go). It works on
+  tags, so an untagged skin can still slip through.
+- The model is slim when laby.net or the pixels say so: the two disagree now and
+  then, and a slim skin is the one that looks broken on the wrong model.
+- A skin's suggested name is its first tag that says something ("Santa Hat"
+  before "Boy").
+
+Looked at and not used: NameMC, The Skindex and Planet Minecraft (no API, they
+block programs), MineSkin (its terms ask for a key; its list is mostly body-part
+pieces for plugins), CraftDex (its tag filter returns the same 15 skins for any
+tag), LittleSkin (mostly in Chinese).
 
 ### The editor
 
@@ -162,7 +194,9 @@ real server.properties key):
 | `internal/skin/skin.go` | The library, checking and converting PNGs, guessing the model |
 | `internal/skin/yggdrasil.go` | The skin server, signing, downloading authlib-injector |
 | `internal/core` | `SkinAgent` starts the server once and returns the JVM flag; `Launch` and `StartServer` add it |
-| `app_skins.go` | Bindings: list, save, delete, equip, read/pick a file |
+| `internal/skin/gallery.go` | Finding and downloading skins from laby.net |
+| `app_skins.go` | Bindings: list, save, delete, equip, read/pick a file, search/download online |
+| `frontend/src/components/organisms/SkinBrowser.tsx` | The Find skins tab |
 | `frontend/src/utils/skin.ts` | Model layout, renderer, hit test |
 | `frontend/src/components/atoms/SkinView.tsx` | The turning model, and the face avatar |
 | `frontend/src/screens/Skins.tsx`, `SkinEditor.tsx` | The page and the editor |

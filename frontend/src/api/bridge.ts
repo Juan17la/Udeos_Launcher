@@ -3,7 +3,7 @@
 // `window.runtime` (events, dialogs). When the page runs outside Wails
 // (`vite dev` in a browser), an in-memory mock stands in so the UI can be
 // worked on without building the desktop app.
-import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, VersionChoice, VersionList, World } from './types'
+import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, VersionChoice, VersionList, World } from './types'
 
 type Backend = {
   GetAppInfo(): Promise<AppInfo>
@@ -142,6 +142,10 @@ type Backend = {
   ReadSkinFile(path: string): Promise<SkinFile>
   /** File chooser, then ReadSkinFile; png '' when cancelled. */
   PickSkinFile(): Promise<SkinFile>
+  /** Public skins from laby.net by tag ('' = all), trending or most worn; offset 0, then the page's `next`. */
+  SearchSkins(text: string, trending: boolean, offset: number): Promise<GalleryPage>
+  /** Downloads one of them, checked like ReadSkinFile; nothing is saved yet. */
+  DownloadSkin(hash: string, name: string, model: SkinModel): Promise<SkinFile>
   /** Stops a download: 'launch:<instance id>' (Play installing the game), 'content' (the running Addons install).
    *  The call it belongs to rejects with "context canceled" (see isCanceled). */
   CancelDownload(key: string): Promise<void>

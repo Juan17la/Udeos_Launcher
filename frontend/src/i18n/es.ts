@@ -32,7 +32,7 @@ const es: Dict = {
   },
   privacy: {
     title: 'Privacidad y términos',
-    body: 'Udeos Launcher funciona completamente en tu equipo. Tu apodo y tus instancias se guardan localmente y nunca se suben. El launcher solo se conecta para descargar archivos del juego, mods y actualizaciones.',
+    body: 'Udeos Launcher funciona completamente en tu equipo. Tu apodo y tus instancias se guardan localmente y nunca se suben. El launcher solo se conecta para descargar archivos del juego, mods, skins y actualizaciones.',
   },
   language: { choose: 'Idioma' },
   login: {
@@ -213,6 +213,10 @@ const es: Dict = {
     remove: 'Eliminar skin', confirmDeleteTitle: '¿Eliminar esta skin?', confirmDelete: '"{name}" se quitará de la biblioteca.', confirmDeleteWorn: ' Los perfiles que la llevan vuelven a la skin por defecto.',
     add: { title: 'Añadir skin', name: 'Nombre', model: 'Modelo', detected: 'Sus brazos parecen {model}: cámbialo si la vista previa se ve mal.', wear: 'Ponérmela ya', submit: 'Añadir skin' },
     dragToTurn: 'Arrastra para girar',
+    find: {
+      tab: 'Buscar skins', placeholder: 'En inglés: knight…', orders: { trending: 'En tendencia', used: 'Más usadas' },
+      pick: 'Probar esta skin', uses: 'La llevan {n} jugadores', more: 'Ver más', empty: 'No hay skins con esa etiqueta. Prueba una palabra en inglés, como knight.', retry: 'Reintentar', source: 'Skins de', added: '{name} está en tu biblioteca',
+    },
     editor: {
       newTitle: 'Nueva skin', editTitle: 'Editar {name}', subtitle: 'Pinta directamente sobre el modelo; la skin plana está en el panel lateral.',
       tools: { pencil: 'Lápiz (B)', eraser: 'Borrador (E)', fill: 'Rellenar (G)', picker: 'Tomar un color (I)' },

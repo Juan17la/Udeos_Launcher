@@ -111,6 +111,7 @@ Details in [Mod loaders](mod-loaders.md).
 | Host | What |
 |------|------|
 | `api.modrinth.com/v2` | Search, projects, versions, categories, hash lookups |
+| `laby.net/api/v3`, `texture.laby.net` | Find skins: public skins, their renders and files. Only while that tab is used |
 | `cdn.modrinth.com` | Addon files, icons, gallery images (URLs come from the API) |
 
 Details in [Modrinth client](modrinth-client.md).

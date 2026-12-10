@@ -189,8 +189,8 @@ you through it.
   servers and any server that accepts offline players. Servers that require a
   Microsoft account (most big public networks) will not let you in.
 - **Nothing is uploaded.** Your nickname, instances and skins live only on your
-  computer. The launcher connects out only to download game files, addons and
-  updates, and to the AI provider when you use Ask AI.
+  computer. The launcher connects out only to download game files, addons, skins
+  and updates, and to the AI provider when you use Ask AI.
 - **Udeos is not affiliated with Mojang or Microsoft.** Minecraft is a
   trademark of Mojang AB. Please support the game by buying it.
 

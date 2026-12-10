@@ -85,6 +85,7 @@ Everything lives on your computer. The launcher only connects out to:
 - Mojang, to download the game and Java;
 - the mod loaders' own servers (Fabric, Quilt, Forge, NeoForge);
 - Modrinth, to search and download addons;
+- laby.net, only when you browse skins in Find skins;
 - GitHub, to check for updates;
 - the AI provider, only when you use Ask AI;
 - the relay service, only when one of your servers is open to the internet.
