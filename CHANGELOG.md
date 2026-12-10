@@ -5,6 +5,38 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.5.0-beta] - 2026-12-10
+
+### Added
+
+- Find skins without leaving the launcher. The Skins page has a new tab with
+  public skins from laby.net: search by tag, see what is trending or most worn,
+  try one on a turning model and wear it. Skins tagged as adult are left out.
+- The launcher has its own title bar, in your theme's colours, with minimize,
+  maximize and close. It replaces the white system bar some desktops show.
+  macOS keeps its own buttons.
+- Addons: pick an instance under "Add to" and you only see what works on it,
+  with Add installing straight into it. New filters for who needs a mod (only
+  you, or only the server), and "Most followed" as a sort order.
+
+### Changed
+
+- New look for every button, card, field, tag and dialog: stepped pixel
+  corners, solid edges, and buttons with a thick lower face that sinks when
+  pressed. Progress bars are cut into segments like the experience bar.
+- Addons filters are always visible beside the results instead of behind a
+  Filters button, with every topic shown and grouped (topics, features,
+  resolution, how heavy a shader is).
+- The instance you played last stays in the grid. The Last played panel is now
+  a shortcut to it, not the only place to find it.
+- The sidebar toggle moved to the title bar, and New is the last tile in every
+  list.
+
+### Fixed
+
+- Server addresses no longer break in the middle of a number.
+- The tabs of an instance no longer show a scrollbar under them in Spanish.
+
 ## [3.4.1-beta] - 2026-11-13
 
 ### Changed
