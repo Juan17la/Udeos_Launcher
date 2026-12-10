@@ -3,12 +3,14 @@ package main
 import (
 	"embed"
 	"net/http"
+	"runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
 //go:embed all:frontend/dist
@@ -23,6 +25,13 @@ func main() {
 		Height:    760,
 		MinWidth:  960,
 		MinHeight: 640,
+		// The launcher draws its own title bar in the theme's colours
+		// (frontend TitleBar); the system's is white on some desktops. macOS
+		// keeps its traffic lights, laid over our bar.
+		Frameless: runtime.GOOS != "darwin",
+		Mac:       &mac.Options{TitleBar: mac.TitleBarHiddenInset()},
+		// The dark theme's canvas, so the window does not open white.
+		BackgroundColour: options.NewRGB(14, 20, 35),
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 			// /media/ is answered before the frontend is consulted: as a

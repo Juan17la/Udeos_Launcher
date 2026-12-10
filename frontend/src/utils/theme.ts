@@ -8,7 +8,6 @@ export const DEFAULT_COLORS: CustomColors = { background: '#11202B', panel: '#1A
 type RGB = [number, number, number]
 const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB
 const hex = ([r, g, b]: RGB) => '#' + [r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
-const rgba = (h: string, a: number) => `rgba(${rgb(h).join(', ')}, ${a})`
 /** `w` of the way from a to b. */
 const mix = (a: string, b: string, w: number) => { const x = rgb(a), y = rgb(b); return hex([0, 1, 2].map((i) => x[i] + (y[i] - x[i]) * w) as RGB) }
 
@@ -56,17 +55,12 @@ export function customVars(c: CustomColors): Record<string, string> {
     '--color-gold': mix(c.primary, dark ? '#FFFFFF' : '#000000', 0.35), '--color-gold-deep': c.primary,
     '--color-text': text,
     '--color-muted': muted,
-    '--color-line': rgba(text, 0.1),
+    '--color-line': mix(c.panel, text, 0.12),
+    '--color-edge': mix(c.panel, text, dark ? 0.2 : 0.28),
+    '--color-outline': dark ? mix(c.background, '#000000', 0.5) : mix(c.primary, '#000000', 0.6),
+    '--color-well': dark ? mix(c.background, '#000000', 0.25) : mix(c.panel, '#FFFFFF', 0.5),
     '--color-glass': mix(c.panel, text, 0.04),
-    '--color-glass-border': rgba(text, 0.14),
-    '--color-error': dark ? '#E5566B' : '#C4344A', '--color-error-soft': dark ? '#FF8794' : '#B42A40',
-    '--shadow-neu': `0 0 0 1px ${rgba(text, 0.1)}`,
-    '--shadow-neu-inset': `inset 0 0 0 1px ${rgba(text, 0.1)}`,
-    '--shadow-primary': `inset 0 -2px 0 rgba(0, 0, 0, ${dark ? 0.28 : 0.22})`,
-    '--shadow-secondary': `inset 0 0 0 1px ${rgba(text, 0.1)}, inset 0 -2px 0 rgba(0, 0, 0, ${dark ? 0.28 : 0.12})`,
-    '--shadow-edge': `inset 0 -2px 0 rgba(0, 0, 0, ${dark ? 0.24 : 0.1})`,
-    '--shadow-pop': `0 0 0 1px ${rgba(text, 0.12)}, 0 18px 40px -12px rgba(0, 0, 0, ${dark ? 0.7 : 0.3})`,
-    '--decor-glow': 'none',
+    '--color-error': dark ? '#E5566B' : '#C4344A', '--color-error-soft': dark ? '#FF8794' : '#A8253A',
     '--decor-opacity': dark ? '0.3' : '0.22',
     '--color-green': dark ? '#5BE38A' : '#15803D',
   }

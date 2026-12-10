@@ -72,9 +72,9 @@ checked. Changes apply live.
 
 The Instances page lists every instance as a card (icon, name, version tag,
 loader tag, last played) with a quiet Play button, or as a compact list (the
-choice is remembered). The instance played last stands apart in a feature
-panel with play time, counts of worlds, packs and screenshots, and a large
-Play. A "New Instance" tile closes the grid. With no instances, an empty
+choice is remembered). The instance played last also shows in a panel beside the
+grid with play time, counts of worlds, packs and screenshots, and a large
+Play; it keeps its card in the grid. A "New Instance" tile closes the grid. With no instances, an empty
 state invites the player to create the first one.
 
 ### F-05 Create an instance
@@ -141,8 +141,9 @@ names it on the create form. The player never runs an installer.
 ### F-12 Modrinth search and filters
 
 Tabs for Mods, Datapacks, Resource packs, Shaders and Modpacks; a search box;
-one Filters button that folds in Minecraft version, loader, sort (relevance,
-downloads, newest, updated) and topic chips. Results are cards with icon,
+a filters column that is always open (the instance to add to, or Minecraft
+version and loader; who needs the mod; every topic, grouped) and a sort menu
+(relevance, downloads, follows, newest, updated). Results are cards with icon,
 author, downloads, description, version range and loader tags, and Add.
 Pagination keeps the page position when returning from Details.
 
@@ -261,9 +262,10 @@ set to Udeos players.
 
 ### F-27 Sidebar and navigation
 
-A left sidebar with the brand, a contextual primary button (New Instance, New
-Server, New skin), Instances, Servers, Skins and Addons, then Collapse
-sidebar, Activity and the profile. Below 1000 px, or when collapsed (remembered),
+The launcher draws its own title bar: sidebar toggle, brand, minimize, maximize
+and close (macOS keeps its own buttons). Under it, a left sidebar with a contextual primary button (New Instance, New
+Server, New skin), Instances, Servers, Skins and Addons, then
+Activity and the profile. Below 1000 px, or when collapsed (remembered),
 it folds to an icon rail. Pages with a parent show "Back to ..." that
 restores the previous page, its tab, filters and scroll position.
 

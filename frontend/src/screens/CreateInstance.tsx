@@ -146,10 +146,10 @@ export default function CreateInstance({ server = false, modpack }: { server?: b
 
       <form className="panel w-[min(560px,100%)] flex flex-col gap-5 p-6" onSubmit={(e) => { e.preventDefault(); submit(!server) }}>
         {/* What is being made, live: the icon drops in again whenever it changes, the name follows the field. */}
-        <div aria-hidden className="flex items-center gap-5 pb-5 shadow-[inset_0_-1px_0_var(--color-line)]">
+        <div aria-hidden className="flex items-center gap-5 pb-5 shadow-[inset_0_-2px_0_var(--color-line)]">
           <span className="relative flex flex-col items-center">
             {kind === 'modpack' && pack ? <ProjectIcon url={pack.iconUrl} size={64} /> : <PixelIcon key={icon} name={icon} size={64} className="motion-safe:animate-[item-drop_0.6s_var(--ease-out)_both]" />}
-            <span className="mt-1.5 h-2 w-12 rounded-full bg-text/15" />
+            <span className="mt-1.5 h-2 w-12 bg-text/15" />
           </span>
           <div className="min-w-0 flex flex-col gap-1">
             <div className="text-2xl font-extrabold tracking-tight truncate">{name.trim() || s.namePlaceholder}</div>
@@ -193,7 +193,7 @@ export default function CreateInstance({ server = false, modpack }: { server?: b
           <div className="flex items-baseline justify-between gap-4">
             <Label htmlFor="create-version">{t.create.version}</Label>
             {!server && (
-              <button type="button" className="text-xs underline cursor-pointer bg-transparent border-0 p-0 mb-2 text-muted hover:text-text font-[inherit]" onClick={() => setShowAll(!showAll)}>
+              <button type="button" className="text-xs underline cursor-pointer bg-transparent p-0 mb-2 text-muted hover:text-text font-[inherit]" onClick={() => setShowAll(!showAll)}>
                 {showAll ? t.create.fewerVersions : t.create.olderVersions}
               </button>
             )}
@@ -227,7 +227,7 @@ export default function CreateInstance({ server = false, modpack }: { server?: b
             : <>
                 {/* One main action; creating without playing stays a quiet link for those who want it. */}
                 <button type="button" disabled={!canSubmit} onClick={() => submit(false)}
-                  className="text-sm underline cursor-pointer bg-transparent border-0 p-0 text-muted hover:text-text disabled:opacity-50 disabled:cursor-default font-[inherit]">{t.create.createOnly}</button>
+                  className="text-sm underline cursor-pointer bg-transparent p-0 text-muted hover:text-text disabled:opacity-50 disabled:cursor-default font-[inherit]">{t.create.createOnly}</button>
                 <Button variant="primary" type="submit" loading={busy} disabled={!canSubmit}>{t.create.createPlay}</Button>
               </>}
         </div>
@@ -246,7 +246,7 @@ function PackPicker({ value, onPick }: { value: SearchResult | null; onPick: (r:
     let live = true
     const wait = setTimeout(() => {
       setFailed(false)
-      api.SearchContent('modpack', q.trim(), '', '', q.trim() ? 'relevance' : 'downloads', [], 0, 6)
+      api.SearchContent('modpack', q.trim(), '', '', q.trim() ? 'relevance' : 'downloads', [], '', 0, 6)
         .then((p) => { if (live) setResults(p.results) }).catch(() => { if (live) setFailed(true) })
     }, q ? 300 : 0) // typing waits a beat; the first, empty search does not
     return () => { live = false; clearTimeout(wait) }
@@ -260,7 +260,7 @@ function PackPicker({ value, onPick }: { value: SearchResult | null; onPick: (r:
       <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
         {results?.map((r) => (
           <button key={r.id} type="button" onClick={() => onPick(r)} aria-pressed={value?.id === r.id}
-            className={`flex items-center gap-3 px-3 py-2 text-left rounded-md border-0 cursor-pointer transition-colors ${value?.id === r.id ? 'selected' : 'bg-panel-2 text-text hover:bg-idle'}`}>
+            className={`flex items-center gap-3 px-3 py-2 text-left cursor-pointer transition-colors ${value?.id === r.id ? 'selected' : 'bg-panel-2 text-text hover:bg-idle'}`}>
             <ProjectIcon url={r.iconUrl} size={32} />
             <span className="flex-1 min-w-0 flex flex-col">
               <span className="text-sm font-bold truncate">{r.title}</span>

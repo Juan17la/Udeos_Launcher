@@ -139,6 +139,9 @@ func cacheKey(q Query) string {
 	if len(q.Categories) > 0 { // appended only when set, so existing cache files keep their names
 		text += "\x00" + strings.Join(q.Categories, ",")
 	}
+	if q.Side != "" {
+		text += "\x00side:" + q.Side
+	}
 	sum := sha1.Sum([]byte(text))
 	return fmt.Sprintf("%s_%s_%s_%s_%d_%s", q.Type, gv, ldr, idx, q.Offset, hex.EncodeToString(sum[:])[:8])
 }

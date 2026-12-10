@@ -13,7 +13,7 @@ import type { ProjectType } from '../../api/types'
 /** The bottom of a Settings tab: the one destructive action, kept away from Play. */
 export function DangerZone({ title, body, onDelete, disabled }: { title: string; body: string; onDelete: () => void; disabled?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-4 px-5 py-4 rounded-lg bg-error/10 backdrop-blur-md shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-error)_35%,transparent)]">
+    <div className="flex flex-wrap items-center gap-4 px-5 py-4 panel [--fill:color-mix(in_srgb,var(--color-error)_12%,var(--color-panel))] [--edge:color-mix(in_srgb,var(--color-error)_45%,var(--color-panel))]">
       <div className="flex-1 min-w-60">
         <div className="font-bold text-sm">{title}</div>
         <p className="m-0 mt-1 text-[13px] text-muted">{body}</p>
@@ -29,7 +29,7 @@ export function DangerZone({ title, body, onDelete, disabled }: { title: string;
 export function DropArea({ children, className = '' }: { children: ReactNode; className?: string }) {
   const [over, setOver] = useState(false)
   return (
-    <div className={`flex-1 rounded-md outline-offset-8 ${over ? 'outline-2 outline-dashed outline-primary' : ''} ${className}`} style={{ ['--wails-drop-target' as string]: 'drop' }}
+    <div className={`flex-1 outline-offset-8 ${over ? 'outline-2 outline-dashed outline-primary' : ''} ${className}`} style={{ ['--wails-drop-target' as string]: 'drop' }}
       onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={(e) => { e.preventDefault(); setOver(false) }}>
       {children}
     </div>
@@ -71,7 +71,7 @@ export function AddMenu({ id, kind, onPick, modrinth }: { id: string; kind: keyo
   }, [open])
   const item = (icon: ReactNode, label: string, hint: string, run: () => void, first?: boolean) => (
     <button type="button" role="menuitem" autoFocus={first} onClick={() => { setOpen(false); run() }}
-      className="flex items-start gap-3 w-full px-3 py-2.5 rounded-md border-0 bg-transparent text-text text-left cursor-pointer transition-colors hover:bg-idle focus-visible:bg-idle">
+      className="flex items-start gap-3 w-full px-3 py-2.5 bg-transparent text-text text-left cursor-pointer transition-colors hover:bg-idle focus-visible:bg-idle">
       <span className="flex-none flex mt-0.5 text-primary-hover">{icon}</span>
       <span className="flex-1 min-w-0 flex flex-col gap-0.5">
         <span className="text-sm font-semibold">{label}</span>

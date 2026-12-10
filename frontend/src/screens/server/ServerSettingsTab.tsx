@@ -106,7 +106,7 @@ export default function ServerSettingsTab({ server, onDelete }: { server: Server
             <p className="m-0 -mt-4 text-sm text-muted">{s.seedHint}</p>
             <div>
               <Label htmlFor="srv-view">{fmt(s.viewDistance, { n: props['view-distance'] })}</Label>
-              <input id="srv-view" type="range" min={2} max={32} value={props['view-distance']} onChange={(e) => set('view-distance', e.target.value)} className="w-full h-2 cursor-pointer accent-primary" />
+              <input id="srv-view" type="range" min={2} max={32} value={props['view-distance']} onChange={(e) => set('view-distance', e.target.value)} className="slider w-full" />
               <p className="m-0 mt-2 text-sm text-muted">{s.viewHint}</p>
             </div>
             <div className="grid grid-cols-2 gap-4">

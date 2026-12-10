@@ -17,11 +17,12 @@ export function Spinner({ icon = 'grass_block_side' }: { icon?: string }) {
  *  bar lag behind the number next to it. `tone="gold"` is the slow expected run
  *  (first install, loader patching): it reads as "normal, wait", not stuck. */
 export function ProgressBar({ value, tone, className = '', label }: { value?: number; tone?: 'gold'; className?: string; label?: string }) {
+  // Cut into segments like the game's experience bar; the gaps are painted over the whole track, so they stay put while the fill grows.
   const fill = tone === 'gold' ? 'bg-gold-deep' : 'bg-primary'
   const known = value !== undefined
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={known ? Math.round(value) : undefined}
-      className={`relative h-1.5 w-full overflow-hidden bg-text/10 ${className}`}>
+      className={`relative h-2 w-full overflow-hidden bg-tag-gray after:absolute after:inset-0 after:content-[''] after:bg-[repeating-linear-gradient(90deg,transparent_0_10px,var(--color-tag-gray)_10px_12px)] ${className}`}>
       {known
         ? <div className={`absolute inset-0 origin-left ${fill}`} style={{ transform: `scaleX(${Math.max(0, Math.min(100, value)) / 100})` }} />
         : <div className={`absolute inset-y-0 left-0 w-2/5 ${fill} motion-safe:animate-[bar-slide_1.3s_var(--ease-out)_infinite]`} />}
@@ -36,7 +37,7 @@ export function BlockHop({ size = 24, icon = 'grass_block_side' }: { size?: numb
   return (
     <span aria-hidden className="inline-flex flex-col items-center shrink-0" style={{ width: size }}>
       <PixelIcon name={icon} size={size} className="motion-safe:animate-[block-hop_0.9s_var(--ease-out)_infinite]" />
-      <span className="mt-1 h-1 rounded-full bg-text/20 motion-safe:animate-[hop-shadow_0.9s_var(--ease-out)_infinite]" style={{ width: size * 0.8 }} />
+      <span className="mt-1 h-1 bg-text/20 motion-safe:animate-[hop-shadow_0.9s_var(--ease-out)_infinite]" style={{ width: size * 0.8 }} />
     </span>
   )
 }

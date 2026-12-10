@@ -57,8 +57,9 @@ type Query struct {
 	GameVersion string   // "" = any
 	Loader      string   // "fabric" | "forge" | "quilt" | "neoforge"; "" = any
 	Text        string   // free-text query; "" = browse, most relevant/downloaded first
-	Index       string   // sort order: "" = relevance, else "downloads" | "newest" | "updated"
+	Index       string   // sort order: "" = relevance, else "downloads" | "follows" | "newest" | "updated"
 	Categories  []string // provider category tags ("optimization", "technology"...), all must match
+	Side        string   // who needs it: "client" = only the player, "server" = only the server; "" = any
 	Offset      int
 	Limit       int
 }
@@ -96,9 +97,11 @@ type GameVersion struct {
 }
 
 // Category is one of the provider's content tags ("optimization", "magic"...)
-// and the project type it applies to.
+// and the project type it applies to. Group is the provider's heading for it
+// ("categories", "features", "resolutions", "performance impact").
 type Category struct {
 	Name        string      `json:"name"`
+	Group       string      `json:"group"`
 	ProjectType ProjectType `json:"projectType"`
 }
 

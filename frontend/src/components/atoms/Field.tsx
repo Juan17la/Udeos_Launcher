@@ -1,12 +1,12 @@
 import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { Check, ChevronDown } from './icons'
 
-/** Form controls: a flat well with a hairline; focus is the same 2px accent outline
+/** Form controls: a well cut into the surface; focus is the same 2px accent outline
  *  as every other control (tokens.css :focus-visible), not a glow ring.
  *  Disabled keeps the same size and still shows its value; that is how a
  *  locked filter (Search with an instance in context) reads. 40px, the height of
  *  a md Button, so a field and its button align. */
-const control = 'w-full h-10 px-3.5 text-sm text-text bg-panel-2 rounded-md border-0 shadow-neu caret-primary transition-[box-shadow,background-color] hover:bg-idle focus:bg-panel-2 disabled:bg-idle disabled:text-text disabled:opacity-70 disabled:cursor-not-allowed disabled:shadow-none placeholder:text-muted'
+const control = 'well w-full h-10 px-3.5 text-sm text-text caret-primary transition-[box-shadow] hover:[--edge:var(--color-muted)] disabled:text-text disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-muted'
 
 export function Label({ className = '', ...rest }: LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={`block text-xs font-medium mb-1.5 text-muted ${className}`} {...rest} />
@@ -34,7 +34,7 @@ export function Select({ className = '', ...rest }: SelectHTMLAttributes<HTMLSel
   )
 }
 
-/** Checkbox: the accent when checked, a hairline box when not. The native
+/** Checkbox: the accent when checked, an empty well when not. The native
  *  input is kept (keyboard, forms) and visually replaced through Tailwind's
  *  peer variants. */
 type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label?: ReactNode }
@@ -42,8 +42,8 @@ type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { lab
 export function Checkbox({ label, className = '', ...rest }: CheckboxProps) {
   return (
     <label className={`inline-flex items-center gap-3 cursor-pointer text-sm select-none ${className}`}>
-      <input type="checkbox" className="peer absolute w-0 h-0 opacity-0 pointer-events-none appearance-none rounded-md" {...rest} />
-      <span className="w-5.5 h-5.5 flex-none inline-flex items-center justify-center rounded-sm bg-panel-2 text-on-idle shadow-neu transition-[background-color,box-shadow] peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-primary peer-focus-visible:outline-offset-2 [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100">
+      <input type="checkbox" className="peer absolute w-0 h-0 opacity-0 pointer-events-none appearance-none" {...rest} />
+      <span className="well w-5 h-5 m-0.5 flex-none inline-flex items-center justify-center text-on-primary peer-checked:bg-primary peer-checked:[--edge:var(--color-primary-hover)] peer-focus-visible:outline-2 peer-focus-visible:outline-primary-hover peer-focus-visible:outline-offset-4 [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100">
         <Check size={13} />
       </span>
       {label !== undefined && <span>{label}</span>}

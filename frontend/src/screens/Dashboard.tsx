@@ -25,13 +25,12 @@ export default function Dashboard() {
   const pending = useContent().jobs.filter((j) => j.create && !j.create.server && (j.status === 'queued' || j.status === 'installing'))
   const [view, setViewState] = useState<View>(readView)
   const setView = (v: View) => { setViewState(v); try { localStorage.setItem('udeos.dashView', v) } catch { /* the choice just is not remembered */ } }
-  // Most recently played first (never played after, newest first): the first card is the one to jump back into.
+  // Most recently played first (never played after, newest first). The first one is also the panel's:
+  // it stays in the grid too, so a player with a single instance still finds it where instances live.
   const sorted = [...instances].sort((a, b) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '') || b.createdAt.localeCompare(a.createdAt))
-  const last = sorted[0]?.lastPlayed ? sorted[0] : null
-  const rest = last ? sorted.slice(1) : sorted
   return (
-    <main className={`px-6 pt-6 pb-6 grid items-start gap-x-5 ${last ? 'grid-cols-[minmax(0,1fr)_clamp(240px,24vw,320px)]' : 'grid-cols-1'}`}>
-      <section className="@container min-w-0 flex flex-col gap-4" aria-label={t.dashboard.title}>
+    <main className={`p-7 grid items-start gap-x-8 ${sorted.length ? 'grid-cols-[minmax(0,1fr)_clamp(240px,24vw,300px)]' : 'grid-cols-1'}`}>
+      <section className="@container min-w-0 flex flex-col gap-6" aria-label={t.dashboard.title}>
         <div className="flex items-center justify-between gap-4">
           <h2 className="m-0 flex items-center gap-3"><PixelIcon name="grass_block_side" size={32} />{t.dashboard.title} <span className="font-mono text-base font-normal text-muted tabular-nums">{instances.length}</span></h2>
           <SegmentedControl aria-label={t.dashboard.title} value={view} onChange={setView}
@@ -39,23 +38,23 @@ export default function Dashboard() {
         </div>
         {view === 'cards' ? (
           // Columns follow the room the grid has (beside the panel), not the window: 3 when there is space, 2 down to a tight width, 1 only when two would crush the cards.
-          <div className="grid gap-4 grid-cols-1 @min-[360px]:grid-cols-2 @min-[640px]:grid-cols-3">
+          <div className="grid gap-6 grid-cols-1 @min-[360px]:grid-cols-2 @min-[640px]:grid-cols-3">
             {pending.map((j) => <PendingCard key={j.id} job={j} />)}
-            {rest.map((inst) => <InstanceCard key={inst.id} inst={inst} />)}
+            {sorted.map((inst) => <InstanceCard key={inst.id} inst={inst} />)}
             <NewTile label={t.nav.newInstance} icon="grass_block_side" onClick={() => go({ name: 'create' })} />
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-4">
+            {pending.map((j) => <PendingCard key={j.id} job={j} row />)}
+            {sorted.map((inst) => <InstanceRow key={inst.id} inst={inst} />)}
             <button type="button" onClick={() => go({ name: 'create' })}
-              className="flex items-center gap-3 h-14 px-4 rounded-lg cursor-pointer border-[1.5px] border-dashed border-text/20 bg-transparent text-muted font-[inherit] text-sm font-semibold transition-colors hover:border-primary hover:text-text">
+              className="flex items-center gap-3 h-14 px-4 cursor-pointer border-2 border-dashed border-edge bg-transparent text-muted font-[inherit] text-sm font-semibold transition-colors hover:border-primary hover:text-text">
               <PixelIcon name="grass_block_side" size={32} /> {t.nav.newInstance}
             </button>
-            {pending.map((j) => <PendingCard key={j.id} job={j} row />)}
-            {rest.map((inst) => <InstanceRow key={inst.id} inst={inst} />)}
           </div>
         )}
       </section>
-      {last && <LastPlayed inst={last} />}
+      {sorted.length > 0 && <LastPlayed inst={sorted[0]} />}
     </main>
   )
 }
@@ -66,30 +65,28 @@ const counts = (inst: Instance, t: ReturnType<typeof useApp>['t']) => {
   return [n(inst.counts.mods, d.mod, d.mods), n(inst.counts.resourcePacks, d.pack, d.packs), n(inst.counts.worlds, d.world, d.worlds)].filter(Boolean) as string[]
 }
 
-/** The instance played last, out of the grid into a full-height panel on the right, on a faint translucent
- *  accent tint with a hairline, quieter than the solid feature tone but apart from the plain cards: everything worth a glance before jumping back in (when,
- *  how long, what is in it), the screen's one solid Play, and Open / Folder under it. */
+/** The shortcut beside the grid: the instance played last (the newest one until something has been played),
+ *  large in its slot, with what is in it, Play and the two ways into it. It is a copy, not a move: the same
+ *  instance keeps its card in the grid. As tall as its content, so Play sits right under the numbers. */
 function LastPlayed({ inst }: { inst: Instance }) {
   const { t, language, go } = useApp()
   const stats: [string, string | number, string][] = [
-    [t.dashboard.lastPlayed, ago(inst.lastPlayed!, language), 'lantern'],
     [t.instance.playTime, `${hours(inst.playTimeSec)} h`, 'campfire'],
     inst.loader === 'Vanilla' ? [t.instance.tabs.screenshots, inst.counts.screenshots, 'spyglass'] : [t.instance.tabs.mods, inst.counts.mods, 'enchanted_book'],
     [t.instance.tabs.resourcepacks, inst.counts.resourcePacks, 'amethyst_shard'],
     [t.instance.tabs.worlds, inst.counts.worlds, 'grass_block_side'],
   ]
-  const quiet = 'flex-1 basis-[110px] px-2!'
   return (
-    // Sticks to the top of the page scroller; as tall as the window minus main's padding (pt-6 + pb-6).
-    <aside className="reveal rounded-lg bg-[color-mix(in_srgb,color-mix(in_srgb,var(--color-primary)_12%,var(--color-panel))_90%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-primary)_30%,transparent)] sticky top-0 h-[calc(100vh-3rem)] min-h-0 flex flex-col gap-4 p-5" aria-label={t.dashboard.lastPlayed}>
-      <div className="min-h-0 overflow-y-auto flex flex-col gap-4 -m-2 p-2">
-        <div className="flex flex-col items-center gap-2 text-center text-text">
-          <span className="text-[13px] text-muted">{t.dashboard.lastPlayed}</span>
-          <InstanceIcon inst={inst} size={96} />
-          <div className="w-full text-2xl font-extrabold leading-[1.15] tracking-tight line-clamp-2 break-words" title={inst.name}>{inst.name}</div>
-          <InstanceTags inst={inst} className="flex-wrap justify-center" />
+    <aside aria-label={t.dashboard.lastPlayed}
+      className="panel [--fill:color-mix(in_srgb,var(--color-primary)_14%,var(--color-panel))] [--edge:color-mix(in_srgb,var(--color-primary)_55%,var(--color-panel))] sticky top-0 max-h-[calc(100vh-var(--nav-h)-3.5rem)] flex flex-col gap-4 p-4">
+      <div className="min-h-0 overflow-y-auto flex flex-col gap-4 -m-1 p-1">
+        <div className="text-[13px] font-semibold text-muted">{inst.lastPlayed ? `${t.dashboard.lastPlayed} ${ago(inst.lastPlayed, language)}` : t.dashboard.neverPlayed}</div>
+        <div className="well flex justify-center py-5 [@media(max-height:680px)]:hidden"><InstanceIcon inst={inst} size={96} /></div>
+        <div className="flex flex-col gap-2">
+          <div className="text-xl font-extrabold leading-[1.2] tracking-tight line-clamp-2 break-words" title={inst.name}>{inst.name}</div>
+          <InstanceTags inst={inst} className="flex-wrap" />
         </div>
-        <dl className="m-0 flex flex-col gap-2 text-text">
+        <dl className="m-0 flex flex-col gap-2">
           {stats.map(([label, value, icon]) => (
             <div key={label} className="flex items-center gap-2.5 text-sm">
               <PixelIcon name={icon} size={16} />
@@ -99,11 +96,11 @@ function LastPlayed({ inst }: { inst: Instance }) {
           ))}
         </dl>
       </div>
-      <div className="mt-auto flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <PlayButton inst={inst} size="lg" />
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" size="sm" className={quiet} onClick={() => go({ name: 'instance', id: inst.id })}>{t.dashboard.manage}</Button>
-          <Button variant="ghost" size="sm" className={quiet} title={t.instance.folder} onClick={() => api.OpenInstanceFolder(inst.id, '')}><Folder /><span>{t.instance.folder}</span></Button>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" size="sm" className="flex-1 basis-[90px] px-2!" onClick={() => go({ name: 'instance', id: inst.id })}>{t.dashboard.manage}</Button>
+          <Button variant="secondary" size="sm" className="flex-1 basis-[90px] px-2!" title={t.instance.folder} onClick={() => api.OpenInstanceFolder(inst.id, '')}><Folder /><span>{t.instance.folder}</span></Button>
         </div>
       </div>
     </aside>
@@ -114,7 +111,7 @@ function LastPlayed({ inst }: { inst: Instance }) {
  *  tags, content counts and a quiet Play; the card itself opens the instance.
  *  While it launches, Play gives way to the progress strip. */
 function InstanceCard({ inst }: { inst: Instance }) {
-  const { t, go } = useApp()
+  const { t, language, go } = useApp()
   const open = () => go({ name: 'instance', id: inst.id })
   const meta = counts(inst, t)
   return (
@@ -129,7 +126,7 @@ function InstanceCard({ inst }: { inst: Instance }) {
         </div>
       </div>
       {/* One line of the same height, so cards with and without counts match. */}
-      <div className="relative h-4 truncate text-xs text-muted pointer-events-none">{inst.lastPlayed ? meta.join(' · ') : t.dashboard.neverPlayed}</div>
+      <div className="relative h-4 truncate text-xs text-muted pointer-events-none">{inst.lastPlayed ? meta.join(' · ') || ago(inst.lastPlayed, language) : t.dashboard.neverPlayed}</div>
       <div className="relative flex mt-auto">
         <PlayButton inst={inst} compact />
       </div>
@@ -149,7 +146,7 @@ function InstanceRow({ inst }: { inst: Instance }) {
       <div className="relative flex-1 min-w-0 font-bold text-base truncate pointer-events-none">{inst.name}</div>
       <div className="relative hidden min-[1100px]:block flex-none pointer-events-none"><InstanceTags inst={inst} short /></div>
       <div className="relative hidden min-[1280px]:block flex-none w-44 truncate text-xs text-muted pointer-events-none">{inst.lastPlayed ? meta.join(' · ') || ago(inst.lastPlayed, language) : t.dashboard.neverPlayed}</div>
-      <div className="relative flex-none flex w-52">
+      <div className="relative flex-none flex w-40">
         <PlayButton inst={inst} compact />
       </div>
     </div>
@@ -169,7 +166,7 @@ function PendingCard({ job, row }: { job: ContentJob; row?: boolean }) {
     <div aria-busy="true" aria-label={`${name}, ${status}`} className="panel relative flex items-center gap-4 px-4 py-2.5 min-h-16 grayscale cursor-progress [&_img]:opacity-60">
       <span className="flex">{icon}</span>
       <div className="flex-1 min-w-0 font-bold text-base truncate">{name}</div>
-      <div className="flex-none w-52 flex flex-col gap-1.5 text-xs text-muted"><span className="tabular-nums">{status}</span><ProgressBar value={pct} /></div>
+      <div className="flex-none w-40 flex flex-col gap-1.5 text-xs text-muted"><span className="tabular-nums">{status}</span><ProgressBar value={pct} /></div>
     </div>
   )
   return (

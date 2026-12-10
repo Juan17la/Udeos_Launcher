@@ -4,5 +4,5 @@
  *  `relative`; its content sits above with `pointer-events-none`, and its own buttons
  *  take clicks back with `pointer-events-auto`. */
 export default function CardLink({ label, title, onClick }: { label: string; title?: string; onClick: () => void }) {
-  return <button type="button" aria-label={label} title={title} onClick={onClick} className="absolute inset-0 rounded-[inherit] border-0 bg-transparent cursor-pointer" />
+  return <button type="button" aria-label={label} title={title} onClick={onClick} className="absolute inset-0 bg-transparent cursor-pointer" />
 }

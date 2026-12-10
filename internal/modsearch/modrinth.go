@@ -137,6 +137,12 @@ func buildFacets(q Query) string {
 	for _, c := range q.Categories {
 		groups = append(groups, []string{"categories:" + c})
 	}
+	switch q.Side {
+	case "client":
+		groups = append(groups, []string{"client_side:required", "client_side:optional"}, []string{"server_side:unsupported", "server_side:optional"})
+	case "server":
+		groups = append(groups, []string{"server_side:required", "server_side:optional"}, []string{"client_side:unsupported", "client_side:optional"})
+	}
 	raw, _ := json.Marshal(groups)
 	return string(raw)
 }
@@ -204,6 +210,7 @@ func (m *Modrinth) Categories(ctx context.Context) ([]Category, error) {
 	var raw []struct {
 		Name        string `json:"name"`
 		ProjectType string `json:"project_type"`
+		Header      string `json:"header"`
 	}
 	if err := m.Client.GetJSON(ctx, ModrinthBaseURL+"/tag/category", &raw); err != nil {
 		return nil, err
@@ -211,7 +218,7 @@ func (m *Modrinth) Categories(ctx context.Context) ([]Category, error) {
 	out := make([]Category, 0, len(raw))
 	for _, c := range raw {
 		if !knownLoaders[c.Name] {
-			out = append(out, Category{Name: c.Name, ProjectType: ProjectType(c.ProjectType)})
+			out = append(out, Category{Name: c.Name, Group: c.Header, ProjectType: ProjectType(c.ProjectType)})
 		}
 	}
 	return out, nil

@@ -1,8 +1,9 @@
-// Lucide-style stroked icons used across the launcher: stroke 2 on most, a touch heavier (2.25 to 2.5) on the smallest glyphs so they hold at 9 to 13px.
+// Lucide-style stroked icons used across the launcher, with square ends and corners to match the
+// blocks they sit on: stroke 2 on most, a touch heavier (2.25 to 2.5) on the smallest glyphs so they hold at 9 to 13px.
 type P = { size?: number }
 const base = (size: number, sw: number) => ({
   width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-  strokeWidth: sw, style: { flexShrink: 0 }, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
+  strokeWidth: sw, style: { flexShrink: 0 }, strokeLinecap: 'square' as const, strokeLinejoin: 'miter' as const,
 })
 
 export const Sun = ({ size = 16 }: P) => (

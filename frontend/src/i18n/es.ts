@@ -3,7 +3,7 @@ import type { Dict } from './en'
 const es: Dict = {
   app: { name: 'Udeos Launcher' },
   nav: {
-    dashboard: 'Instancias', servers: 'Servidores', skins: 'Skins', search: 'Complementos', newInstance: 'Nueva instancia', privacy: 'Privacidad y términos', collapse: 'Contraer barra lateral', expand: 'Expandir barra lateral',
+    dashboard: 'Instancias', servers: 'Servidores', skins: 'Skins', search: 'Complementos', newInstance: 'Nueva instancia', privacy: 'Privacidad y términos', collapse: 'Contraer barra lateral', expand: 'Expandir barra lateral', minimize: 'Minimizar', maximize: 'Maximizar', restore: 'Restaurar',
     addProfile: 'Añadir perfil', removeProfile: 'Quitar perfil',
     theme: 'Tema',
   },
@@ -237,8 +237,12 @@ const es: Dict = {
     previous: 'Anterior', next: 'Siguiente',
     add: 'Añadir', details: 'Detalles', createInstance: 'Crear instancia',
     added: 'Añadido', adding: 'Añadiendo…',
-    sort: { relevance: 'Relevancia', downloads: 'Más descargados', newest: 'Más nuevos', updated: 'Actualizados recientemente' },
-    forInstance: 'Añadiendo a {name}', onlyFits: 'Solo lo que funciona en ella:', topics: 'Temas', filters: 'Filtros', clearFilters: 'Quitar filtros', topicNames: { adventure: 'aventura', cursed: 'raro', decoration: 'decoración', economy: 'economía', equipment: 'equipo', food: 'comida', 'game-mechanics': 'mecánicas', library: 'librería', magic: 'magia', management: 'gestión', minigame: 'minijuegos', mobs: 'criaturas', optimization: 'optimización', social: 'social', storage: 'almacenamiento', technology: 'tecnología', transportation: 'transporte', utility: 'utilidad', worldgen: 'generación de mundo', realistic: 'realista', simplistic: 'simple', themed: 'temático', tweaks: 'ajustes', 'vanilla-like': 'estilo vanilla', audio: 'sonido', blocks: 'bloques', combat: 'combate', entities: 'entidades', environment: 'entorno', fonts: 'fuentes', gui: 'interfaz', items: 'objetos', models: 'modelos', cartoon: 'caricatura', fantasy: 'fantasía', 'semi-realistic': 'semirrealista', atmosphere: 'atmósfera', foliage: 'vegetación', reflections: 'reflejos', shadows: 'sombras', 'colored-lighting': 'luz de colores', challenging: 'desafiante', 'kitchen-sink': 'de todo', lightweight: 'ligero', multiplayer: 'multijugador', quests: 'misiones' }, moreTopics: '+{n} temas más', fewerTopics: 'Menos temas',
+    sort: { relevance: 'Relevancia', downloads: 'Más descargados', follows: 'Más seguidos', newest: 'Más nuevos', updated: 'Actualizados recientemente' },
+    forInstance: 'Añadiendo a {name}', onlyFits: 'Solo se muestra lo que funciona en ella', topics: 'Temas', filters: 'Filtros', clearFilters: 'Quitar', sortBy: 'Ordenar por',
+    addTo: 'Añadir a', anyInstance: 'Cualquier instancia', version: 'Versión de Minecraft', loader: 'Cargador de mods',
+    needs: 'Quién lo necesita', sides: { client: 'Solo yo', server: 'Solo el servidor' }, sideHints: { client: 'Funciona en tu juego en cualquier servidor', server: 'Tus amigos entran sin instalarlo' },
+    groups: { categories: 'Temas', features: 'Qué cambia', resolutions: 'Resolución', 'performance impact': 'Cuánto pesa' },
+    topicNames: { gui: 'interfaz', pbr: 'PBR', locale: 'idiomas', potato: 'para cualquier PC', low: 'ligero', medium: 'medio', high: 'pesado', screenshot: 'para capturas', bloom: 'resplandor', 'path-tracing': 'trazado de rayos', modded: 'con mods', 'core-shaders': 'shaders base', adventure: 'aventura', cursed: 'raro', decoration: 'decoración', economy: 'economía', equipment: 'equipo', food: 'comida', 'game-mechanics': 'mecánicas', library: 'librería', magic: 'magia', management: 'gestión', minigame: 'minijuegos', mobs: 'criaturas', optimization: 'optimización', social: 'social', storage: 'almacenamiento', technology: 'tecnología', transportation: 'transporte', utility: 'utilidad', worldgen: 'generación de mundo', realistic: 'realista', simplistic: 'simple', themed: 'temático', tweaks: 'ajustes', 'vanilla-like': 'estilo vanilla', audio: 'sonido', blocks: 'bloques', combat: 'combate', entities: 'entidades', environment: 'entorno', fonts: 'fuentes', items: 'objetos', models: 'modelos', cartoon: 'caricatura', fantasy: 'fantasía', 'semi-realistic': 'semirrealista', atmosphere: 'atmósfera', foliage: 'vegetación', reflections: 'reflejos', shadows: 'sombras', 'colored-lighting': 'luz de colores', challenging: 'desafiante', 'kitchen-sink': 'de todo', lightweight: 'ligero', multiplayer: 'multijugador', quests: 'misiones' },
   },
   ai: {
     ask: 'Preguntar a la IA', title: 'Búsqueda con IA',

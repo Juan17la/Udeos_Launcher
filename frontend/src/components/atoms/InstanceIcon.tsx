@@ -8,5 +8,5 @@ import type { Instance } from '../../api/types'
 export default function InstanceIcon({ inst, size }: { inst: Instance; size: number }) {
   const [failed, setFailed] = useState(false)
   if (inst.icon !== 'modpack' || failed) return <PixelIcon name={inst.icon === 'modpack' ? 'grass' : inst.icon} size={size} />
-  return <img src={`/media/${encodeURIComponent(inst.id)}/icon`} alt="" width={size} height={size} className="flex-none rounded-md object-cover" onError={() => setFailed(true)} />
+  return <img src={`/media/${encodeURIComponent(inst.id)}/icon`} alt="" width={size} height={size} className="flex-none object-cover" onError={() => setFailed(true)} />
 }

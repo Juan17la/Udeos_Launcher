@@ -62,7 +62,7 @@ export default function Skins() {
   return (
     <main className="h-[calc(100vh-var(--nav-h))] overflow-hidden grid grid-cols-[minmax(340px,38%)_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-x-8 gap-y-5 pt-6 px-10 pb-8">
       {dragging && (
-        <div aria-hidden className="fixed inset-4 z-60 pointer-events-none flex flex-col items-center justify-center gap-3 rounded-lg border-[1.5px] border-dashed border-primary bg-bg/90">
+        <div aria-hidden className="fixed inset-4 z-60 pointer-events-none flex flex-col items-center justify-center gap-3 border-2 border-dashed border-primary bg-bg/90">
           <PixelIcon name="diamond_chestplate" size={64} />
           <span className="text-lg font-bold">{s.drop}</span>
           <span className="text-xs text-muted">{s.dropHint}</span>
@@ -79,7 +79,7 @@ export default function Skins() {
           <span>{s.wearing}</span>
           <span>{s.dragToTurn}</span>
         </div>
-        <div className="relative flex-1 min-h-40 rounded-md bg-panel-2 shadow-neu-inset">
+        <div className="relative flex-1 min-h-40 well">
           <SkinView key={worn?.id ?? 'default'} png={worn?.png} model={worn?.model ?? 'classic'} spin />
         </div>
         <div className="flex items-center gap-3 min-w-0">
@@ -137,8 +137,8 @@ function SkinCard({ name, png, model, worn, onSelect, onEdit, onDelete }: CardPr
   return (
     <div role="button" tabIndex={0} aria-pressed={worn} title={worn ? t.skins.inUse : t.skins.use} onClick={onSelect}
       onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onSelect() } }}
-      className={`group panel panel-hover flex flex-col gap-2 p-3 cursor-pointer ${worn ? 'selected' : ''}`}>
-      <div className="relative h-32 rounded-md bg-panel-2 shadow-neu-inset">
+      className={`group panel flex flex-col gap-2 p-3 cursor-pointer ${worn ? 'panel-selected' : 'panel-hover'}`}>
+      <div className="relative h-32 well">
         <SkinView png={png} model={model} />
         {worn && <span className="tag bg-green-soft absolute bottom-2 left-2"><StatusDot tone="on" /> {t.skins.inUse}</span>}
         {onEdit && onDelete && (
@@ -177,7 +177,7 @@ function AddSkinDialog({ file, onClose, onAdded }: { file: SkinFile; onClose: ()
       <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={save}>{a.submit}</Button>
     </>}>
       <div className="flex gap-6">
-        <div className="flex-none flex items-center rounded-md bg-panel-2 shadow-neu-inset px-3 py-4">
+        <div className="flex-none flex items-center well px-3 py-4">
           <SkinView png={file.png} model={model} width={140} height={200} spin />
         </div>
         <div className="flex-1 min-w-0 flex flex-col gap-4">

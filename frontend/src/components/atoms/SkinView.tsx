@@ -187,7 +187,7 @@ export function SkinFace({ png, size }: { png?: string; size: number }) {
     backgroundPosition: `${-x * size / 8}px ${-size}px`, imageRendering: 'pixelated' as const,
   })
   return (
-    <span aria-hidden className="relative flex-none inline-block rounded-md overflow-hidden bg-idle" style={{ width: size, height: size }}>
+    <span aria-hidden className="relative flex-none inline-block overflow-hidden bg-idle" style={{ width: size, height: size }}>
       <span className="absolute inset-0" style={layer(8)} />
       <span className="absolute inset-0" style={layer(40)} />
     </span>

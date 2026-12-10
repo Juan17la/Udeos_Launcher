@@ -96,7 +96,7 @@ export default function ProjectDetail({ result, instanceId }: Props) {
                 <span className="tag bg-tag-gray">{t.search.types[result.projectType]}</span>
                 {detail.categories.slice(0, 4).map((c) => <span key={c} className="tag bg-tag-gray">{t.search.topicNames[c] ?? c.replace(/-/g, ' ')}</span>)}
               </div>
-              <h1 className="m-0">{detail.title}</h1>
+              <h1 className="m-0 font-sans text-4xl font-extrabold tracking-tight">{detail.title}</h1>
               <p className="m-0 text-muted">{detail.description}</p>
               <div className="flex items-center gap-4 flex-wrap text-[13px] text-muted">
                 {result.author && <span>{result.author}</span>}
@@ -155,8 +155,8 @@ export default function ProjectDetail({ result, instanceId }: Props) {
                   <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
                     {detail.gallery.map((g) => (
                       <figure key={g.url} className="m-0 flex flex-col gap-2">
-                        <button type="button" onClick={() => setZoom(g)} aria-label={g.title || t.detail.gallery} className="p-0 border-0 bg-transparent cursor-zoom-in rounded-md">
-                          <img src={g.url} alt={g.title} loading="lazy" decoding="async" className="block w-full aspect-video object-cover rounded-md bg-panel transition-[filter] hover:brightness-110" />
+                        <button type="button" onClick={() => setZoom(g)} aria-label={g.title || t.detail.gallery} className="p-0 bg-transparent cursor-zoom-in">
+                          <img src={g.url} alt={g.title} loading="lazy" decoding="async" className="block w-full aspect-video object-cover bg-panel transition-[filter] hover:brightness-110" />
                         </button>
                         {(g.title || g.description) && <figcaption className="text-xs text-muted"><b>{g.title}</b>{g.title && g.description ? ': ' : ''}{g.description}</figcaption>}
                       </figure>
@@ -169,7 +169,7 @@ export default function ProjectDetail({ result, instanceId }: Props) {
 
           {zoom && (
             <Dialog title={zoom.title || t.detail.gallery} width={960} onClose={() => setZoom(null)} actions={<Button variant="primary" onClick={() => setZoom(null)}>{t.common.close}</Button>}>
-              <img src={zoom.url} alt={zoom.title} className="block w-full h-auto rounded-md bg-panel" />
+              <img src={zoom.url} alt={zoom.title} className="block w-full h-auto bg-panel" />
               {zoom.description && <p className="m-0 mt-3 text-sm text-muted">{zoom.description}</p>}
             </Dialog>
           )}

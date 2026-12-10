@@ -100,7 +100,7 @@ export default function ServerPage({ id }: { id: string }) {
           <div className="flex-1 flex flex-col gap-4">
             {server.public && address?.kind !== 'internet' && <p className="m-0 text-xs text-muted">{t.servers.addressPending}</p>}
             <JoinFile server={server} />
-            {firstStart && <p className="m-0 px-4 py-3 rounded-md bg-gold-soft text-ink text-sm" role="status"><b>{fmt(t.servers.firstStart, { name: server.name })}.</b> {t.servers.firstStartBody}</p>}
+            {firstStart && <p className="m-0 px-4 py-3 bg-gold-soft text-ink text-sm" role="status"><b>{fmt(t.servers.firstStart, { name: server.name })}.</b> {t.servers.firstStartBody}</p>}
             <div key={tab} className="flex-1 flex flex-col">
               {tab === 'console' && <ConsoleTab server={server} />}
               {tab === 'players' && <PlayersTab server={server} />}
