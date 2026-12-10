@@ -8,11 +8,11 @@ import PixelIcon from '../atoms/PixelIcon'
 export default function DropZone({ text, hint, children, className = '', prominent }: { text: string; hint?: string; children?: ReactNode; className?: string; prominent?: boolean }) {
   const [over, setOver] = useState(false)
   const look = prominent
-    ? `flex-wrap gap-5 px-6 py-5 border-[1.5px] ${over ? 'border-primary bg-primary/10' : 'border-text/20'}`
-    : `flex-wrap gap-4 p-4 border-[1.5px] text-sm text-muted ${over ? 'border-primary bg-primary/10' : 'border-text/20'}`
+    ? `flex-wrap gap-5 px-6 py-5 border-2 ${over ? 'border-primary bg-primary/10' : 'border-edge'}`
+    : `flex-wrap gap-4 p-4 border-2 text-sm text-muted ${over ? 'border-primary bg-primary/10' : 'border-edge'}`
   return (
     <div
-      className={`flex items-center justify-center rounded-md border-dashed transition-colors ${look} ${className}`}
+      className={`flex items-center justify-center border-dashed transition-colors ${look} ${className}`}
       style={{ ['--wails-drop-target' as string]: 'drop' }}
       onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={(e) => { e.preventDefault(); setOver(false) }}
     >

@@ -34,7 +34,7 @@ export default function StatusMessage({ kind = 'neutral', headline, detail, icon
   const className = cls ?? ''
   return (
     <div role={kind === 'error' ? 'alert' : 'status'} style={kind === 'error' && !still ? { animation: 'nudge 0.45s ease-out' } : undefined}
-      className={`glass flex flex-col gap-3 px-4 py-3 ${className} ${kind === 'error' ? 'shadow-[0_0_0_1px_var(--color-error),var(--shadow-pop)]' : ''} ${kind === 'success' && !still ? 'animate-[pulse-primary_0.9s_ease-out]' : ''}`}>
+      className={`glass flex flex-col gap-3 px-4 py-3 ${className} ${kind === 'error' ? '[--edge:var(--color-error)]' : ''} ${kind === 'success' && !still ? 'animate-[pulse-primary_0.9s_ease-out]' : ''}`}>
       <div className="flex items-start gap-3">
         {icon && kind !== 'error' ? (
           <span className="relative flex-none flex">

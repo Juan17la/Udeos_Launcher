@@ -1,5 +1,5 @@
 // Browser-only stand-in for the Go backend (never loaded inside Wails).
-import type { AIAnswer, AIIntent, AIProvider, AIStatus, ContentEntry, ContentPlan, ContentPlanItem, ContentType, FileEntry, GameEvent, Instance, LaunchSettings, Loader, PlayerList, Profile, ProjectDetail, ProjectType, ProjectVersion, Progress, SearchGameVersion, SearchResult, Server, StartProgress, Skin, SkinModel, SortBy, World } from './types'
+import type { AIAnswer, AIIntent, AIProvider, AIStatus, ContentEntry, ContentPlan, ContentPlanItem, ContentType, FileEntry, GameEvent, Instance, LaunchSettings, Loader, PlayerList, Profile, ProjectDetail, ProjectType, ProjectVersion, Progress, SearchGameVersion, SearchResult, Server, Side, StartProgress, Skin, SkinModel, SortBy, World } from './types'
 import type { AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
 import { SkinTexture, boxes, faces } from '../utils/skin'
 import { DEFAULT_SKINS } from '../assets'
@@ -368,7 +368,7 @@ export function createMock() {
     async PickResourcePack() { return { name: 'Picked Pack.zip', sizeBytes: 1000, modTime: new Date().toISOString(), isDir: false } },
     async RemoveResourcePack() {},
     async OpenInstanceFolder() {},
-    async SearchContent(projectType: ProjectType, text: string, gameVersion: string, ldr: string, sortBy: SortBy, _categories: string[], offset: number, limit: number) {
+    async SearchContent(projectType: ProjectType, text: string, gameVersion: string, ldr: string, sortBy: SortBy, _categories: string[], _side: Side, offset: number, limit: number) {
       await sleep(200)
       const all = searchResults[projectType].filter((r) =>
         (!text || r.title.toLowerCase().includes(text.toLowerCase())) &&
@@ -399,7 +399,7 @@ export function createMock() {
       const inst = instances.find((x) => x.id === instanceId)
       const have = (installed[instanceId] ?? []).map((e) => e.projectId)
       const type = types.find((t) => m.includes(t === 'resourcepack' ? 'texture' : t)) ?? types[0]
-      const page = await backend.SearchContent(type, '', inst?.version ?? '', inst && type === 'mod' ? inst.loader.toLowerCase() : '', 'downloads', [], 0, 8)
+      const page = await backend.SearchContent(type, '', inst?.version ?? '', inst && type === 'mod' ? inst.loader.toLowerCase() : '', 'downloads', [], '', 0, 8)
       const pool = page.results.filter((r) => !have.includes(r.id))
       const intent = (categories: string[]): AIIntent => ({ type, query: '', categories, gameVersion: inst?.version ?? '', loader: inst && type === 'mod' ? inst.loader.toLowerCase() : '', sort: 'downloads' })
       const groups: AIGroup[] = [
@@ -468,13 +468,21 @@ export function createMock() {
       return { ...inst }
     },
     async ListCategories(projectType: ProjectType) {
-      const all: Record<string, string[]> = {
-        mod: ['adventure', 'decoration', 'equipment', 'library', 'magic', 'mobs', 'optimization', 'storage', 'technology', 'transportation', 'utility', 'worldgen'],
-        resourcepack: ['combat', 'cursed', 'decoration', 'realistic', 'simplistic', 'themed', 'vanilla-like'],
-        shader: ['cartoon', 'cursed', 'fantasy', 'realistic', 'semi-realistic', 'vanilla-like'],
-        modpack: ['adventure', 'challenging', 'combat', 'kitchen-sink', 'lightweight', 'magic', 'multiplayer', 'optimization', 'quests', 'technology'],
+      const all: Record<string, Record<string, string[]>> = {
+        mod: { categories: ['adventure', 'cursed', 'decoration', 'economy', 'equipment', 'food', 'game-mechanics', 'library', 'magic', 'management', 'minigame', 'mobs', 'optimization', 'social', 'storage', 'technology', 'transportation', 'utility', 'worldgen'] },
+        resourcepack: {
+          categories: ['combat', 'cursed', 'decoration', 'modded', 'realistic', 'simplistic', 'themed', 'tweaks', 'utility', 'vanilla-like'],
+          features: ['audio', 'blocks', 'core-shaders', 'entities', 'environment', 'equipment', 'fonts', 'gui', 'items', 'locale', 'models'],
+          resolutions: ['8x-', '16x', '32x', '48x', '64x', '128x', '256x', '512x+'],
+        },
+        shader: {
+          categories: ['cartoon', 'cursed', 'fantasy', 'realistic', 'semi-realistic', 'vanilla-like'],
+          features: ['atmosphere', 'bloom', 'colored-lighting', 'foliage', 'path-tracing', 'pbr', 'reflections', 'shadows'],
+          'performance impact': ['potato', 'low', 'medium', 'high', 'screenshot'],
+        },
+        modpack: { categories: ['adventure', 'challenging', 'combat', 'kitchen-sink', 'lightweight', 'magic', 'multiplayer', 'optimization', 'quests', 'technology'] },
       }
-      return all[projectType] ?? []
+      return Object.entries(all[projectType === 'datapack' ? 'mod' : projectType] ?? {}).flatMap(([group, names]) => names.map((name) => ({ name, group })))
     },
     async CreateInstanceFromModpack(projectId: string, name: string, icon: string, gameVersion: string) {
       const hit = searchResults.modpack.find((r) => r.id === projectId)!

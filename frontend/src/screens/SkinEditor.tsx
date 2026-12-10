@@ -172,17 +172,17 @@ export default function SkinEditor({ id }: { id?: string }) {
           {TOOLS.map(({ tool: k, icon }) => (
             <Button key={k} square variant={tool === k ? 'primary' : 'idle'} title={e.tools[k]} aria-pressed={tool === k} onClick={() => setTool(k)}>{icon}</Button>
           ))}
-          <hr className="w-full my-1 border-0 h-px bg-muted/30" />
+          <hr className="w-full my-1 h-px bg-muted/30" />
           <Button square variant="idle" title={e.undo} disabled={!undo.current.length} onClick={() => step(undo, redo)}><Undo /></Button>
           <Button square variant="idle" title={e.redo} disabled={!redo.current.length} onClick={() => step(redo, undo)}><Redo /></Button>
-          <hr className="w-full my-1 border-0 h-px bg-muted/30" />
+          <hr className="w-full my-1 h-px bg-muted/30" />
           <Button square variant="idle" title={e.zoomIn} onClick={() => camera.current?.zoom(1.25)}><ZoomIn /></Button>
           <Button square variant="idle" title={e.zoomOut} onClick={() => camera.current?.zoom(0.8)}><ZoomOut /></Button>
           <Button square variant="idle" title={e.resetView} onClick={() => camera.current?.reset()}><Reset /></Button>
           <Button square variant={grid ? 'primary' : 'idle'} title={e.grid} aria-pressed={grid} onClick={() => setGrid(!grid)}><Grid /></Button>
         </nav>
 
-        <section className="relative min-w-0 min-h-0 rounded-md bg-panel-2 shadow-neu-inset overflow-hidden">
+        <section className="relative min-w-0 min-h-0 well overflow-hidden">
           <SkinCanvas tex={tex} version={version} model={model} overlay={layer === 'overlay'} label={e.model3d} zoomable camera={camera}
             hidden={hidden} grid={grid} hover={hover} onHover={setHover} onPaint={(px, py, _face, first) => paint(px, py, first)} />
           {/* Over the model, out of its way: what to paint on (top), where the pointer is and how to move (bottom). */}
@@ -190,18 +190,18 @@ export default function SkinEditor({ id }: { id?: string }) {
             <SegmentedControl options={(['base', 'overlay'] as const).map((l) => ({ value: l, label: e.layers[l] }))} value={layer} onChange={setLayer} />
           </div>
           {/* The parts, laid out like the player facing you: click one to hide it and paint what is behind. */}
-          <div className="absolute top-3 right-3 flex flex-col items-center gap-1.5 p-2 rounded-md glass" title={e.showPartsHint}>
+          <div className="absolute top-3 right-3 flex flex-col items-center gap-1.5 p-2 glass" title={e.showPartsHint}>
             <span className="text-[11px] text-muted">{e.showParts}</span>
             <div className="grid grid-cols-[repeat(4,12px)] grid-rows-[24px_36px_36px] gap-0.5" role="group" aria-label={e.showParts}>
               {DOLL.map(([part, area]) => (
                 <button key={part} type="button" style={{ gridArea: area }} title={e.parts[part]} aria-label={e.parts[part]} aria-pressed={!hidden.has(part)} onClick={() => togglePart(part)}
-                  className={`rounded-[3px] border-0 cursor-pointer transition-colors ${hidden.has(part) ? 'bg-transparent outline-1 outline-dashed outline-muted -outline-offset-1' : 'bg-primary hover:bg-primary-hover'}`} />
+                  className={`border-0 cursor-pointer transition-colors ${hidden.has(part) ? 'bg-transparent outline-1 outline-dashed outline-muted -outline-offset-1' : 'bg-primary hover:bg-primary-hover'}`} />
               ))}
             </div>
           </div>
           <div className="absolute bottom-3 inset-x-3 flex justify-between items-end gap-4 text-xs pointer-events-none">
-            <span className={`truncate px-2 py-1 rounded-md glass ${hover ? '' : 'invisible'}`}>{hover && (face ? `${e.parts[face.box.part]} · ${e.faces[face.name]} · ${e.layers[face.box.layer]} (${hover[0]}, ${hover[1]})` : e.unused)}</span>
-            <span className="truncate px-2 py-1 rounded-md glass text-muted">{e.hint3d}</span>
+            <span className={`truncate px-2 py-1 glass ${hover ? '' : 'invisible'}`}>{hover && (face ? `${e.parts[face.box.part]} · ${e.faces[face.name]} · ${e.layers[face.box.layer]} (${hover[0]}, ${hover[1]})` : e.unused)}</span>
+            <span className="truncate px-2 py-1 glass text-muted">{e.hint3d}</span>
           </div>
         </section>
 
@@ -217,7 +217,7 @@ export default function SkinEditor({ id }: { id?: string }) {
 
           <div className="flex flex-col gap-2">
             <label className="flex items-center gap-3 cursor-pointer" title={e.color}>
-              <input type="color" value={color} onChange={(ev) => pickColor(ev.target.value)} className="w-10 h-10 p-0.5 rounded-md border-0 bg-idle shadow-neu cursor-pointer" />
+              <input type="color" value={color} onChange={(ev) => pickColor(ev.target.value)} className="w-10 h-10 p-0.5 bg-idle edged cursor-pointer" />
               <span className="text-sm font-bold">{e.color}</span>
               <span className="text-xs text-muted tabular-nums">{color.toUpperCase()}</span>
             </label>
@@ -285,7 +285,7 @@ function FlatSkin({ tex, version, model, dark, hover, onHover, onPaint, onPick, 
     return [Math.floor((ev.clientX - r.left) * 64 / r.width), Math.floor((ev.clientY - r.top) * 64 / r.height)]
   }
   return (
-    <canvas ref={ref} width={SIZE * dpr} height={SIZE * dpr} style={{ width: '100%', aspectRatio: '1' }} role="img" aria-label={label} className="block rounded-md cursor-crosshair touch-none"
+    <canvas ref={ref} width={SIZE * dpr} height={SIZE * dpr} style={{ width: '100%', aspectRatio: '1' }} role="img" aria-label={label} className="block cursor-crosshair touch-none"
       onContextMenu={(ev) => ev.preventDefault()}
       onPointerDown={(ev) => {
         const p = texel(ev)
@@ -310,7 +310,7 @@ function Swatches({ colors, color, onPick, label }: { colors: string[]; color: s
     <div className="grid grid-cols-[repeat(auto-fill,minmax(22px,1fr))] gap-1.5 w-full" role="group" aria-label={label}>
       {colors.map((c) => (
         <button key={c} type="button" title={c} aria-label={c} aria-pressed={c.toLowerCase() === color.toLowerCase()} onClick={() => onPick(c.toLowerCase())}
-          className={`aspect-square rounded-sm border-0 shadow-neu cursor-pointer transition-[outline-color] hover:outline-1 hover:outline-text/40 ${c.toLowerCase() === color.toLowerCase() ? 'outline-2 outline-text outline-offset-1' : ''}`} style={{ background: c }} />
+          className={`aspect-square edged cursor-pointer transition-[outline-color] hover:outline-1 hover:outline-text/40 ${c.toLowerCase() === color.toLowerCase() ? 'outline-2 outline-text outline-offset-1' : ''}`} style={{ background: c }} />
       ))}
     </div>
   )

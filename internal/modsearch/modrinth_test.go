@@ -27,6 +27,11 @@ func TestBuildFacets(t *testing.T) {
 	if want = `[["project_type:mod"],["categories!=datapack"],["categories:optimization"],["categories:utility"]]`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
+	// Who needs it: the side that needs it must support it, the other one must not require it.
+	got = buildFacets(Query{Type: TypeMod, Side: "client"})
+	if want = `[["project_type:mod"],["categories!=datapack"],["client_side:required","client_side:optional"],["server_side:unsupported","server_side:optional"]]`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
 	// Datapacks are their own type and load on any loader: no loader group, and mods leave them out.
 	got = buildFacets(Query{Type: TypeDatapack, GameVersion: "1.20.1", Loader: "Fabric"})
 	if want = `[["project_type:datapack"],["versions:1.20.1"]]`; got != want {

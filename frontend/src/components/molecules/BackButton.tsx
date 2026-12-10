@@ -25,7 +25,7 @@ export default function BackButton({ inner = '' }: { inner?: string }) {
   })()
   return (
     <div className={`backrow shrink-0 h-14 px-8 flex items-center ${inner}`}>
-      <Button variant="ghost" size="sm" className="-ml-2 bg-transparent shadow-none text-muted hover:text-text" onClick={back}><ChevronLeft /> {fmt(t.common.back, { name })}</Button>
+      <Button variant="ghost" size="sm" className="-ml-2 text-muted hover:text-text" onClick={back}><ChevronLeft /> {fmt(t.common.back, { name })}</Button>
     </div>
   )
 }

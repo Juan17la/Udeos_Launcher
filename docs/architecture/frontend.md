@@ -22,7 +22,7 @@ How it is built:
   - `molecules/`: small groups of atoms (Dialog, StatusMessage, ErrorMessage,
     SegmentedControl, Tabs, DropZone, Empty, Tags, BackButton, CopyAddress,
     NewTile, IconPicker, LaunchStrip).
-  - `organisms/`: sections with their own behaviour (Sidebar, AccountMenu,
+  - `organisms/`: sections with their own behaviour (TitleBar, Sidebar, SearchFilters, AccountMenu,
     Activity, PlayButton, ServerButton, SaveSettingsButton, ThemePicker,
     AISettings, and every `*Dialog` built on `Dialog`).
   - `templates/`: page layout with no content of its own (SidePanel's split
@@ -36,7 +36,7 @@ How it is built:
   feedback and the toasts alike, with a native `<progress>` bar),
   `SegmentedControl`, `DropZone`. Each owns its class strings; nothing else
   spells out a button or an input. The three surfaces that carry no
-  behaviour (`panel` (+ `panel-hover`), `glass` and `tag` (plus a fill:
+  behaviour (`panel` (+ `panel-hover`), `glass`, `well`, `keycap`, `edged` and `tag` (plus a fill:
   `bg-tag-gray`, `bg-green-soft`, `bg-gold-soft`)) are `@utility` classes in
   `theme/tokens.css`, so a card is one `<div className="panel …">`.
 - **Organisms, templates and screens** compose the blocks and only write layout classes (flex, grid, gap, width).

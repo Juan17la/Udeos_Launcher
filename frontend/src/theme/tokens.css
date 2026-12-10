@@ -1,16 +1,14 @@
 /* Theme source of truth for the Udeos design system
-   (docs/architecture/design-system.md). Colors, radii, elevation, fonts and
-   motion are registered once in @theme below and used as ordinary Tailwind
-   utilities (bg-panel, rounded-md, shadow-neu, ...) by the building blocks in
-   src/ui. The look-only surfaces (panel, glass, tag, skeleton) are @utility
-   classes at the bottom of this file, so a card is one <div className="panel">
-   rather than a component; anything with behaviour stays a component in src/ui.
+   (docs/architecture/design-system.md). Colors, fonts and motion are registered once
+   in @theme below and used as ordinary Tailwind utilities (bg-panel, text-muted, ...).
+   The look-only surfaces (panel, keycap, well, edged, tag, ...) are @utility classes at
+   the bottom of this file, so a card is one <div className="panel"> rather than a
+   component; anything with behaviour is a component.
 
-   The world: dark, flat and crisp, like a game console menu. Surfaces are
-   separated by hairlines and a step of lightness, never by neumorphic glow;
-   one vivid accent carries every primary action; the Minecraft textures
-   supply the rest of the colour. Light and personalised themes are the same
-   tokens with other values.
+   The world: blocks on a night sky. Everything the player can touch is cut from the same
+   2px pixel the Minecraft textures are drawn with: corners step instead of curving, edges
+   are solid 2px lines, buttons have a lit top edge and a thick lower face that sinks when
+   pressed, fields are wells cut into the panel. No radii, no blur, no translucent hairlines.
 
    Colors that differ per theme stay runtime CSS variables (set in the
    :root / [data-theme='dark'] blocks further down) because Tailwind's
@@ -23,15 +21,10 @@
 
 @theme inline {
   /* Geist for everything you read, Geist Mono for versions, sizes and numbers,
-     Pixelify Sans only for the wordmark and the big progress figure. */
+     Pixelify Sans for the wordmark, page titles and the big progress figure. */
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --font-display: 'Pixelify Sans', 'Geist Variable', sans-serif;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
 
   /* Exponential ease-out: things arrive fast and settle. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -55,8 +48,10 @@
   --color-panel: var(--color-panel);
   --color-panel-2: var(--color-panel-2);
   --color-line: var(--color-line);
+  --color-edge: var(--color-edge);
+  --color-outline: var(--color-outline);
+  --color-well: var(--color-well);
   --color-glass: var(--color-glass);
-  --color-glass-border: var(--color-glass-border);
 
   /* Status accents, spent only on state. gold is "working" (a slow expected run,
      a server coming up, a beta build); green is "live": a game being played, a
@@ -73,38 +68,30 @@
   --color-error: var(--color-error);
   --color-error-soft: var(--color-error-soft);
 
-  /* Elevation: a hairline plus a short, soft drop. No glow. Filled buttons carry
-     a darker bottom edge instead (shadow-primary / shadow-secondary / shadow-edge),
-     like a block's lower face; pressing swaps it for an inset top edge. */
-  --shadow-neu: var(--shadow-neu);
-  --shadow-neu-inset: var(--shadow-neu-inset);
-  --shadow-primary: var(--shadow-primary);
-  --shadow-secondary: var(--shadow-secondary);
-  --shadow-edge: var(--shadow-edge);
-  --shadow-press: inset 0 2px 0 rgba(0, 0, 0, 0.22);
-  --shadow-glass: var(--shadow-pop);
-  --shadow-error-glow: 0 0 0 1px var(--color-error);
 }
 
 /* ── Dark: the reference theme ───────────────────────────────────────────── */
 :root, :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg: #0E1423;               /* deep night blue: dark, never black */
-  --color-panel: #161E2E;
-  --color-panel-2: #1F293C;
-  --color-line: rgba(150, 180, 255, 0.13);
+  --color-panel: #1A2335;
+  --color-panel-2: #232E46;
+  --color-line: #2A3650;
+  --color-edge: #34425F;             /* the 2px line around panels, rows and fields */
+  --color-outline: #070B14;          /* the darker line around buttons */
+  --color-well: #0B111E;             /* fields and anything cut into a panel */
   --color-primary: #336CEB;          /* blue: Play, selected, progress (white on it passes AA) */
   --color-primary-hover: #4E86F8;    /* also the readable blue for small text on dark */
   --color-on-primary: #FFFFFF;
   --color-feature: #2B4F9E;          /* the accent, muted: the last played card */
   --color-on-feature: #FFFFFF;
-  --color-secondary: #232D43;
-  --color-secondary-hover: #2D3953;
+  --color-secondary: #2C3957;
+  --color-secondary-hover: #37466A;
   --color-on-secondary: #EDF1FA;
-  --color-idle: #1D2638;
-  --color-idle-hover: #27324A;
+  --color-idle: #232E46;
+  --color-idle-hover: #2E3C5A;
   --color-on-idle: #E4E9F3;
-  --color-tag-gray: #27324A;
+  --color-tag-gray: #0B111E;
   --color-green-soft: #1F4127;
   --color-green: #5BE38A;
   --color-gold-soft: #43381E;
@@ -112,18 +99,10 @@
   --color-gold-deep: #D99A22;
   --color-ink: #E3E8F2;
   --color-text: #ECF0F7;
-  --color-muted: #8E98AE;
+  --color-muted: #9AA5BD;
   --color-error: #E5566B;
   --color-error-soft: #FF8794;
-  --color-glass: #18202F;
-  --color-glass-border: rgba(150, 180, 255, 0.15);
-  --shadow-neu: 0 0 0 1px rgba(150, 180, 255, 0.12), 0 8px 20px -14px rgba(0, 0, 0, 0.6);
-  --shadow-neu-inset: inset 0 0 0 1px rgba(150, 180, 255, 0.12);
-  --shadow-primary: inset 0 -2px 0 rgba(0, 0, 0, 0.28);
-  --shadow-secondary: inset 0 0 0 1px rgba(150, 180, 255, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.28);
-  --shadow-edge: inset 0 -2px 0 rgba(0, 0, 0, 0.24);
-  --shadow-pop: 0 0 0 1px rgba(150, 180, 255, 0.12), 0 18px 40px -12px rgba(0, 0, 0, 0.75);
-  --decor-glow: none;
+  --color-glass: #1A2335;
   --decor-opacity: 0.26;
 }
 
@@ -133,19 +112,22 @@
   --color-bg: #EEF3FC;               /* cool sky paper */
   --color-panel: #FFFFFF;
   --color-panel-2: #E8EEF9;
-  --color-line: rgba(30, 55, 110, 0.15);
+  --color-line: #CBD6EA;
+  --color-edge: #A9BADA;
+  --color-outline: #2B3C63;
+  --color-well: #EEF3FC;
   --color-primary: #2563EB;
   --color-primary-hover: #1D4ED8;
   --color-on-primary: #FFFFFF;
   --color-feature: #2A55B8;
   --color-on-feature: #FFFFFF;
-  --color-secondary: #E2E9F6;
-  --color-secondary-hover: #D5DEEF;
+  --color-secondary: #DCE5F5;
+  --color-secondary-hover: #CDD9EF;
   --color-on-secondary: #121A2B;
-  --color-idle: #E6ECF7;
-  --color-idle-hover: #DAE2F1;
+  --color-idle: #E3EAF7;
+  --color-idle-hover: #D5DFF1;
   --color-on-idle: #121A2B;
-  --color-tag-gray: #E4EAF5;
+  --color-tag-gray: #D5E0F4;
   --color-green-soft: #D6F0CF;
   --color-green: #15803D;
   --color-gold-soft: #F8E7BE;
@@ -155,26 +137,19 @@
   --color-text: #121A2B;
   --color-muted: #586379;
   --color-error: #C4344A;
-  --color-error-soft: #B42A40;       /* error text on its tinted fill: AA */
+  --color-error-soft: #A8253A;       /* error text on its tinted fill: AA */
   --color-glass: #FFFFFF;
-  --color-glass-border: rgba(30, 55, 110, 0.12);
-  --shadow-neu: 0 0 0 1px rgba(30, 55, 110, 0.14), 0 6px 16px -12px rgba(30, 55, 110, 0.3);
-  --shadow-neu-inset: inset 0 0 0 1px rgba(30, 55, 110, 0.1);
-  --shadow-primary: inset 0 -2px 0 rgba(15, 35, 90, 0.32);
-  --shadow-secondary: inset 0 0 0 1px rgba(30, 55, 110, 0.14), inset 0 -2px 0 rgba(30, 55, 110, 0.16);
-  --shadow-edge: inset 0 -2px 0 rgba(30, 55, 110, 0.14);
-  --shadow-pop: 0 0 0 1px rgba(30, 55, 110, 0.12), 0 18px 40px -12px rgba(30, 55, 110, 0.3);
-  --decor-glow: none;
   --decor-opacity: 0.22;
 }
 
 /* ── Custom: the player's own colours; utils/theme.ts sets every variable above inline. ── */
 
 *, *::before, *::after { box-sizing: border-box; }
-/* The sidebar is a fixed column; it folds to an icon rail below 1000px, or when the
-   player squeezes it (html[data-rail], components/organisms/Sidebar). The `rail:` variant styles
-   both cases. --nav-h stays for pages sized against a top bar; there is none now. */
-:root { --nav-h: 0px; --side-w: 232px; }
+/* The shell: our own title bar (components/organisms/TitleBar) over a fixed sidebar and the
+   page. --nav-h is the bar's height, for pages sized to the window. The sidebar folds to an
+   icon rail below 1000px, or when the player squeezes it (html[data-rail]). The `rail:`
+   variant styles both cases. */
+:root { --nav-h: 40px; --side-w: 232px; }
 @media (max-width: 1000px) { :root { --side-w: 68px; } }
 :root[data-rail] { --side-w: 68px; }
 @custom-variant rail {
@@ -209,35 +184,41 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* Layered, so the size/weight utilities on a control still win. */
 @layer base { button, input, select, textarea { font: inherit; } }
 code, kbd, samp, pre { font-family: var(--font-mono); font-size: 0.92em; }
-/* The shell: sidebar left, content right. Back row (when a page has one) over the page's <main>. */
-#root { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-#root > .sidebar { grid-column: 1; grid-row: 1 / span 2; }
-#root > .backrow { grid-column: 2; grid-row: 1; }
-#root > main { grid-column: 2; grid-row: 2; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+/* Title bar across the top; under it the sidebar left, content right. Back row (when a page has one) over the page's <main>. */
+#root { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: var(--nav-h) auto minmax(0, 1fr); }
+#root > .titlebar { grid-column: 1 / -1; grid-row: 1; }
+#root > .sidebar { grid-column: 1; grid-row: 2 / span 2; }
+#root > .backrow { grid-column: 2; grid-row: 2; }
+#root > main { grid-column: 2; grid-row: 3; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 /* No sidebar (login): the page takes the whole window. */
 #root[data-bare] { grid-template-columns: minmax(0, 1fr); }
 #root[data-bare] > main { grid-column: 1; }
-h1, h2, h3, h4, h5, h6 { font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; text-wrap-style: balance; /* the style only, so `truncate` (nowrap) still wins */ }
-h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; }
-h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.035em; }
-h3 { font-size: 20px; }
-h4 { font-size: 17px; }
-h5 { font-size: 15px; }
-h6 { font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--color-muted); }
-p { margin: 0 0 12px; text-wrap-style: pretty; }
-a { color: inherit; text-decoration-color: var(--color-primary); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
-img { display: block; max-width: 100%; }
+/* Layered, so a utility on the element (m-0, text-xl, font-sans) wins over these. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 { font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; text-wrap-style: balance; /* the style only, so `truncate` (nowrap) still wins */ }
+  h1, h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: 0; }
+  h1 { font-size: 46px; }
+  h2 { font-size: 32px; }
+  h3 { font-size: 20px; }
+  h4 { font-size: 17px; }
+  h5 { font-size: 15px; }
+  h6 { font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--color-muted); }
+  p { margin: 0 0 12px; text-wrap-style: pretty; }
+  a { color: inherit; text-decoration-color: var(--color-primary); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+  img { display: block; max-width: 100%; }
+}
 :focus { outline: none; }
-:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* Clear of the 2px outline every control stands in. */
+:focus-visible { outline: 2px solid var(--color-primary-hover); outline-offset: 4px; }
 ::selection { background: color-mix(in srgb, var(--color-primary) 45%, transparent); color: inherit; }
 input, textarea { caret-color: var(--color-primary); }
 .tnum, .tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* Scrollbars wear the palette: a thin rounded thumb, only visible on its track. */
-* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-text) 22%, transparent) transparent; }
+/* Scrollbars wear the palette: a thin square thumb, only visible on its track. */
+@layer base { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-text) 22%, transparent) transparent; } }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-text) 20%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-text) 20%, transparent); border: 3px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-text) 34%, transparent); background-clip: content-box; border: 3px solid transparent; }
 
 /* Keyframes Tailwind can't express without a name declared somewhere. */
@@ -280,59 +261,109 @@ input, textarea { caret-color: var(--color-primary); }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
-/* ── Surfaces: look only, no layout, so the caller writes its own flex/gap/padding. ── */
-/* Panel: a step lighter than the canvas with a hairline. Cards, forms, side panels.
-   `panel-hover` brightens a clickable card's fill and edge; it never moves it. */
-@utility panel { @apply rounded-lg bg-panel shadow-neu transition-[background-color,box-shadow]; }
-@utility panel-hover { @apply hover:bg-panel-2 hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-primary)_55%,transparent)]; }
-/* Feature: the one card that should be found first (the instance played last). A flat
-   fill of the muted accent (--color-feature), no wash and no glow: a different tone, not a
-   brighter panel. Text on it is on-feature (set by the caller on its content, so loaders and
-   chips inside keep their own colours); tags turn into translucent on-feature pills. */
-@utility panel-feature {
-  @apply rounded-lg bg-feature shadow-neu transition-[background-color];
-  &:hover { background-color: color-mix(in srgb, var(--color-feature) 88%, #000); }
-  & .tag { background-color: color-mix(in srgb, var(--color-on-feature) 18%, transparent); color: var(--color-on-feature); }
-  /* The accent outline would vanish on the accent tone. */
-  &:focus-visible, & :focus-visible { outline-color: var(--color-on-feature); }
+/* ── Surfaces: look only, no layout, so the caller writes its own flex/gap/padding. ──
+   Everything is plain paint (solid box-shadows, no blur, no clip-path), so WebKitGTK scrolls a
+   page of cards smoothly. The lines are drawn OUTSIDE the box: 2px around controls, 4px
+   around panels, so a scroll box needs that much padding.
+   --fill and --edge recolour one element (`[--edge:var(--color-error)]`) and never leak
+   into its children. */
+@property --fill { syntax: "*"; inherits: false; }
+@property --edge { syntax: "*"; inherits: false; }
+/* Edged: a 2px line with its corner pixels missing. Rows, chips, swatches. */
+@utility edged {
+  box-shadow: 0 -2px 0 var(--edge, var(--color-edge)), 0 2px 0 var(--edge, var(--color-edge)), 2px 0 0 var(--edge, var(--color-edge)), -2px 0 0 var(--edge, var(--color-edge));
 }
-/* Content standing on panel-feature: text, muted text and hairlines re-pointed at
-   on-feature, the live green at its bright value (light theme's deep green sinks into the
-   blue), and a progress bar's accent fill turned on-feature so it shows on the blue.
-   Put it on the content blocks, not the card, so opaque chips inside (launch strip,
-   Playing, a Stop button) keep the page's own colours. */
+/* Panel: cards, forms, side panels. The corner steps twice. `panel-hover` lights a
+   clickable card's fill and line; it never moves it. */
+@utility panel {
+  background-color: var(--fill, var(--color-panel));
+  box-shadow:
+    0 -2px 0 var(--fill, var(--color-panel)), 0 2px 0 var(--fill, var(--color-panel)), 2px 0 0 var(--fill, var(--color-panel)), -2px 0 0 var(--fill, var(--color-panel)),
+    0 0 0 2px var(--edge, var(--color-edge)), 0 -4px 0 var(--edge, var(--color-edge)), 0 4px 0 var(--edge, var(--color-edge)), 4px 0 0 var(--edge, var(--color-edge)), -4px 0 0 var(--edge, var(--color-edge));
+}
+@utility panel-hover { @apply hover:[--fill:var(--color-panel-2)] hover:[--edge:var(--color-primary)]; }
+/* Glass keeps its name for dialogs, popovers and notices: a panel lifted off the page. */
+@utility glass {
+  background-color: var(--color-glass);
+  box-shadow:
+    0 -2px 0 var(--color-glass), 0 2px 0 var(--color-glass), 2px 0 0 var(--color-glass), -2px 0 0 var(--color-glass),
+    0 0 0 2px var(--edge, var(--color-edge)), 0 -4px 0 var(--edge, var(--color-edge)), 0 4px 0 var(--edge, var(--color-edge)), 4px 0 0 var(--edge, var(--color-edge)), -4px 0 0 var(--edge, var(--color-edge)),
+    0 20px 40px rgba(0, 0, 0, 0.45);
+}
+/* Keycap: anything that presses. The caller sets --fill; the lit top, the thick lower face
+   (--lip) and the pressed look are mixed from it, so every theme and variant gets its own. */
+@utility keycap {
+  --lip: 4px;
+  background-color: var(--fill);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--fill) 78%, #fff), inset 0 calc(var(--lip) * -1) 0 color-mix(in srgb, var(--fill) 68%, #000),
+    0 -2px 0 var(--edge, var(--color-outline)), 0 2px 0 var(--edge, var(--color-outline)), 2px 0 0 var(--edge, var(--color-outline)), -2px 0 0 var(--edge, var(--color-outline));
+  & > span { position: relative; top: -1px; }
+  &:active {
+    box-shadow:
+      inset 0 var(--lip) 0 color-mix(in srgb, var(--fill) 68%, #000), inset 0 0 0 color-mix(in srgb, var(--fill) 68%, #000),
+      0 -2px 0 var(--edge, var(--color-outline)), 0 2px 0 var(--edge, var(--color-outline)), 2px 0 0 var(--edge, var(--color-outline)), -2px 0 0 var(--edge, var(--color-outline));
+    & > span { top: 2px; }
+  }
+}
+/* Well: cut into the surface. Fields, the console, skin previews, the segmented track. */
+@utility well {
+  background-color: var(--color-well);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--color-well) 82%, #000),
+    0 -2px 0 var(--edge, var(--color-edge)), 0 2px 0 var(--edge, var(--color-edge)), 2px 0 0 var(--edge, var(--color-edge)), -2px 0 0 var(--edge, var(--color-edge));
+}
+/* Content standing on the accent tone (a live server's card: `panel` with --fill feature):
+   text, muted text and lines re-pointed at on-feature, the live green at its bright value
+   (light theme's deep green sinks into the blue), and a progress bar's accent fill turned
+   on-feature so it shows on the blue. Put it on the content blocks, not the card, so opaque
+   chips inside (launch strip, Playing, a Stop button) keep the page's own colours. */
 @utility on-feature {
   --color-text: var(--color-on-feature);
   --color-muted: color-mix(in srgb, var(--color-on-feature) 80%, var(--color-feature));
-  --shadow-neu: inset 0 0 0 1px color-mix(in srgb, var(--color-on-feature) 30%, transparent);
+  --color-edge: color-mix(in srgb, var(--color-on-feature) 30%, var(--color-feature));
+  --color-panel-2: color-mix(in srgb, var(--color-feature) 78%, #000);
+  --color-tag-gray: color-mix(in srgb, var(--color-feature) 70%, #000);
+  --color-ink: var(--color-on-feature);
   --color-green: #5BE38A;
   color: var(--color-text);
   & [role=progressbar] > .bg-primary { background-color: var(--color-on-feature); }
 }
-/* Glass keeps its name for dialogs, popovers and notices; it is an opaque raised sheet. */
-@utility glass { @apply rounded-xl bg-glass shadow-glass; }
 /* Tag: add the fill. bg-tag-gray for every piece of metadata (version, loader,
    category, model); bg-green-soft only for a live state (In use), bg-gold-soft only
-   for working or not-final (beta). 24px tall so a 16px sprite sits in it at 1:1. */
-@utility tag { @apply inline-flex items-center gap-1.5 h-6 px-2.5 text-xs font-semibold leading-none text-ink rounded-full whitespace-nowrap; }
+   for working or not-final (beta). */
+@utility tag { @apply inline-flex items-center gap-1.5 h-6 px-2 text-xs font-semibold leading-none text-ink whitespace-nowrap; }
 /* Selected, everywhere a choice is picked from a set (chips, icon cells, list rows,
-   theme cards, the current page): the accent as a tint and a hairline, never a solid
+   theme cards, the current page): the accent as a tint and a line, never a solid
    blue fill. Solid blue stays for the one main action of a screen. It is a state laid
-   over whatever the element is (a panel, an idle button), so it wins over their fill. */
+   over whatever the element is, so it wins over its fill. On a `panel` use panel-selected. */
 @utility selected {
-  background-color: color-mix(in srgb, var(--color-primary) 16%, var(--color-panel-2)) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 60%, transparent) !important;
+  background-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-panel)) !important;
+  box-shadow: 0 -2px 0 var(--color-primary-hover), 0 2px 0 var(--color-primary-hover), 2px 0 0 var(--color-primary-hover), -2px 0 0 var(--color-primary-hover) !important;
   color: var(--color-text) !important;
 }
-/* A text button (Clear filters, Show details, more topics): underlined, with a taller
+@utility panel-selected {
+  --fill: color-mix(in srgb, var(--color-primary) 30%, var(--color-panel)) !important;
+  --edge: var(--color-primary-hover) !important;
+}
+/* A text button (Clear filters, Show details): underlined, with a taller
    hit area than its line. The caller sets its colour and size. */
-@utility link { @apply py-1 -my-1 cursor-pointer bg-transparent border-0 px-0 font-[inherit] underline decoration-1 underline-offset-3 transition-colors; }
+@utility link { @apply py-1 -my-1 cursor-pointer bg-transparent px-0 font-[inherit] underline decoration-2 underline-offset-3 transition-colors; }
 /* A list row (worlds, backups, players, versions, files): one shape for all of them. */
-@utility row { @apply flex items-center gap-4 px-4 py-3 rounded-md bg-panel-2 shadow-neu; }
+@utility row { @apply flex items-center gap-4 px-4 py-3 bg-panel edged; }
 /* A stat tile in a side panel: the label over a number with its item. */
-@utility stat { @apply flex flex-col min-w-0 px-2.5 py-1.5 rounded-md bg-panel-2; }
+@utility stat { @apply flex flex-col min-w-0 px-2.5 py-1.5 bg-tag-gray; }
 /* Skeleton: a flat placeholder in the result's shape that breathes (cards and rows). */
 @utility skeleton {
-  @apply rounded-md bg-panel-2;
+  @apply bg-panel-2;
   animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+/* Range inputs (memory, view distance): a square thumb on a well. */
+@utility slider {
+  appearance: none; height: 24px; background: transparent; cursor: pointer;
+  &::-webkit-slider-runnable-track { height: 8px; background: var(--color-well); box-shadow: 0 -2px 0 var(--color-edge), 0 2px 0 var(--color-edge), 2px 0 0 var(--color-edge), -2px 0 0 var(--color-edge); }
+  &::-webkit-slider-thumb {
+    appearance: none; width: 16px; height: 24px; margin-top: -8px; background: var(--thumb, var(--color-primary));
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--thumb, var(--color-primary)) 78%, #fff), inset 0 -4px 0 color-mix(in srgb, var(--thumb, var(--color-primary)) 68%, #000);
+  }
 }

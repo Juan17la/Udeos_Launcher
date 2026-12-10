@@ -16,9 +16,9 @@ export default function Servers() {
   return (
     <main className="flex flex-col gap-4 pt-8 px-8 pb-10">
       <h2 className="m-0 flex items-center gap-3"><PixelIcon name="end_crystal" size={32} />{t.servers.title}</h2>
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))' }}>
-        <NewTile label={t.servers.new} icon="end_crystal" onClick={create} />
+      <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))' }}>
         {servers.map((s) => <ServerCard key={s.id} server={s} />)}
+        <NewTile label={t.servers.new} icon="end_crystal" onClick={create} />
       </div>
     </main>
   )
@@ -26,8 +26,8 @@ export default function Servers() {
 
 /** One server: who it is, whether it is up, the full address friends type and one Start.
  *  The whole card opens the server (CardLink); everything else to set up lives there.
- *  A server that is up, coming up or shutting down stands on the feature tone (tokens.css
- *  panel-feature), like the instance played last, so the live ones are found at a glance. */
+ *  A server that is up, coming up or shutting down stands on the feature tone, so the live
+ *  ones are found at a glance. */
 function ServerCard({ server }: { server: Server }) {
   const { t, go } = useApp()
   const open = () => go({ name: 'server', id: server.id })
@@ -35,7 +35,7 @@ function ServerCard({ server }: { server: Server }) {
   const active = server.running || server.state.stopping
   const on = active ? 'on-feature' : ''
   return (
-    <div className={`${active ? 'panel-feature' : 'panel panel-hover'} relative flex flex-col gap-4 p-5`}>
+    <div className={`panel ${active ? '[--fill:var(--color-feature)] [--edge:color-mix(in_srgb,var(--color-feature)_60%,#fff)]' : 'panel-hover'} relative flex flex-col gap-4 p-5`}>
       <CardLink label={`${server.name}, ${server.version} ${server.loaderLabel}`} title={t.servers.manage} onClick={open} />
       <div className={`relative flex items-center gap-4 pointer-events-none ${on}`}>
         <InstanceIcon inst={server} size={48} />
@@ -46,7 +46,7 @@ function ServerCard({ server }: { server: Server }) {
       </div>
       <ServerStatus server={server} className={`relative pointer-events-none ${active ? on : 'text-muted'}`} />
       {/* The address is the one thing a casual host needs: in full, never cut, with Copy and where friends paste it. */}
-      <div className={`relative flex flex-col gap-2 px-4 py-3 rounded-md bg-panel-2 [&_button]:pointer-events-auto ${on}`}>
+      <div className={`relative flex flex-col gap-2 px-4 py-3 bg-tag-gray [&_button]:pointer-events-auto ${on}`}>
         {address
           ? <CopyAddress compact label={t.servers.addressKinds[address.kind]} address={address.address} />
           : <span className="text-sm text-muted">{t.servers.addressPending}</span>}

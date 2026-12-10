@@ -41,7 +41,7 @@ export default function ScreenshotsTab({ id }: { id: string }) {
             <div key={s.name} className="flex flex-col gap-4">
               <button
                 type="button" title={`${t.instance.view}: ${s.name}`} onClick={() => setOpen(s)}
-                className="relative aspect-16/10 rounded-md bg-panel shadow-neu flex items-center justify-center overflow-hidden p-0 border-0 cursor-zoom-in transition-shadow hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-primary)_55%,transparent)]"
+                className="relative aspect-16/10 bg-panel edged flex items-center justify-center overflow-hidden p-0 cursor-zoom-in hover:[--edge:var(--color-primary-hover)]"
               >
                 {failed.has(s.name) ? (
                   <span className="text-muted"><Camera /></span>
@@ -60,7 +60,7 @@ export default function ScreenshotsTab({ id }: { id: string }) {
           <Button variant="idle" onClick={() => save(open)}><Folder /> {t.instance.saveToDevice}</Button>
           <Button variant="primary" onClick={() => setOpen(null)}>{t.common.close}</Button>
         </>}>
-          <img src={src(open)} alt={open.name} className="block w-full max-h-[70vh] object-contain rounded-md bg-panel" />
+          <img src={src(open)} alt={open.name} className="block w-full max-h-[70vh] object-contain bg-panel" />
           <p className="mt-4 mb-0 text-xs text-muted">{bytes(open.sizeBytes)} · {ago(open.modTime, language)}</p>
         </Dialog>
       )}

@@ -56,7 +56,7 @@ export default function InternetTab({ server }: { server: Server }) {
           <p className="m-0 text-sm text-muted">{ti.publicHint}</p>
           {server.public && address
             ? <CopyAddress label={ti.public} address={address} />
-            : <div className="px-4 py-2 rounded-md bg-panel-2 shadow-neu flex flex-col"><span className="text-[11px] text-muted">{ti.public}</span><span className="text-sm font-bold">{status}</span></div>}
+            : <div className="px-4 py-2 bg-panel-2 edged flex flex-col"><span className="text-[11px] text-muted">{ti.public}</span><span className="text-sm font-bold">{status}</span></div>}
           {server.public && address && !publicAddress && <p className="m-0 text-xs text-muted">{status}</p>}
           {server.public && publicAddress && publicRaw && publicRaw !== publicAddress && (
             <p className="m-0 text-xs text-muted select-text">{fmt(ti.raw, { raw: publicRaw })}</p>

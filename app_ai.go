@@ -27,7 +27,7 @@ func (a *App) ResetAI() (ai.Status, error) { return a.ai.Reset() }
 type modrinthSearcher struct{ a *App }
 
 func (s modrinthSearcher) Search(_ context.Context, in ai.Intent, limit int) ([]modsearch.Result, int, error) {
-	page, err := s.a.SearchContent(in.Type, in.Query, in.GameVersion, in.Loader, in.Sort, in.Categories, 0, limit)
+	page, err := s.a.SearchContent(in.Type, in.Query, in.GameVersion, in.Loader, in.Sort, in.Categories, "", 0, limit)
 	return page.Results, page.Total, err
 }
 

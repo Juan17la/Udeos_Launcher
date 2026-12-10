@@ -54,7 +54,7 @@ export default function LaunchDialog() {
               <span className="text-xs font-semibold text-muted">{t.launch.gameSaid}</span>
               <Button variant="ghost" size="sm" onClick={copy}>{copied ? t.launch.copied : t.launch.copy}</Button>
             </div>
-            <pre className="m-0 max-h-48 overflow-auto rounded-md bg-panel-2 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all select-text">{launch.detail}</pre>
+            <pre className="m-0 max-h-48 overflow-auto bg-panel-2 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all select-text">{launch.detail}</pre>
           </div>
         )}
         <code className="text-[11px] text-muted break-all select-text">{launch.crashReport || launch.logPath}</code>

@@ -12,9 +12,8 @@ import type { Instance } from '../../api/types'
 
 /** Play for one instance. While this instance is being prepared it becomes the
  *  launch strip (phase, percentage, bar, Cancel); while it runs, a "Playing"
- *  chip with the time and Close game. Locked while another instance is preparing.
- *  `inverse`: the main Play standing on an accent surface (the last played card). */
-export default function PlayButton({ inst, size = 'md', className = '', compact, inverse }: { inst: Instance; size?: 'md' | 'lg'; className?: string; compact?: boolean; inverse?: boolean }) {
+ *  chip with the time and Close game. Locked while another instance is preparing. */
+export default function PlayButton({ inst, size = 'md', className = '', compact }: { inst: Instance; size?: 'md' | 'lg'; className?: string; compact?: boolean }) {
   const { t } = useApp()
   const { play, launch } = useLaunch()
   const busy = launch.status === 'preparing'
@@ -22,7 +21,7 @@ export default function PlayButton({ inst, size = 'md', className = '', compact,
   if (inst.running && inst.starting) return <Opening inst={inst} size={size} className={className} />
   if (inst.running) return <Playing inst={inst} size={size} className={className} />
   return (
-    <Button variant={inverse ? 'inverse' : 'primary'} size={size} block className={className} disabled={busy} onClick={() => play(inst.id)}>
+    <Button variant="primary" size={size} block className={className} disabled={busy} onClick={() => play(inst.id)}>
       <span className="flex"><Play size={size === 'lg' ? 15 : 12} /></span>{t.common.play}
     </Button>
   )
@@ -36,7 +35,7 @@ function Playing({ inst, size, className }: { inst: Instance; size: 'md' | 'lg';
   const [ask, setAsk] = useState(false)
   const [closing, setClosing] = useState(false)
   return (
-    <div role="status" className={`flex items-center gap-2.5 w-full min-w-0 ${size === 'lg' ? 'h-12 pl-4' : 'h-10 pl-3.5'} pr-1 rounded-md bg-green-soft shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-green)_55%,transparent)] ${className}`}>
+    <div role="status" className={`flex items-center gap-2.5 w-full min-w-0 ${size === 'lg' ? 'h-12 pl-4' : 'h-10 pl-3.5'} pr-1 bg-green-soft edged [--edge:color-mix(in_srgb,var(--color-green)_60%,var(--color-panel))] ${className}`}>
       <StatusDot tone="on" />
       <span className="flex-1 min-w-0 truncate text-sm font-bold text-text">{mins < 1 ? t.game.justStarted : fmt(t.game.playingFor, { n: mins })}</span>
       {/* Big chips (hero, instance page) spell it out: a frozen game is a panic moment. */}
@@ -57,7 +56,7 @@ function Opening({ inst, size, className }: { inst: Instance; size: 'md' | 'lg';
   const { t } = useApp()
   const { stop } = useLaunch()
   return (
-    <div role="status" aria-busy="true" className={`flex items-center gap-2.5 w-full min-w-0 ${size === 'lg' ? 'h-12 pl-4' : 'h-10 pl-3.5'} pr-1 rounded-md bg-panel-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-primary)_55%,transparent)] ${className}`}>
+    <div role="status" aria-busy="true" className={`flex items-center gap-2.5 w-full min-w-0 ${size === 'lg' ? 'h-12 pl-4' : 'h-10 pl-3.5'} pr-1 bg-panel-2 edged [--edge:var(--color-primary)] ${className}`}>
       <Spinner />
       <span className="flex-1 min-w-0 truncate text-sm font-bold text-text" title={t.game.opening}>{size === 'lg' ? t.game.opening : t.game.openingShort}</span>
       <Button variant="ghost" size="sm" square title={t.game.stop} aria-label={t.game.stop} onClick={() => stop(inst.id)}><Stop size={11} /></Button>

@@ -3,7 +3,7 @@
 // `window.runtime` (events, dialogs). When the page runs outside Wails
 // (`vite dev` in a browser), an in-memory mock stands in so the UI can be
 // worked on without building the desktop app.
-import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchGameVersion, SearchPage, Server, ServerPlayers, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, VersionChoice, VersionList, World } from './types'
+import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, VersionChoice, VersionList, World } from './types'
 
 type Backend = {
   GetAppInfo(): Promise<AppInfo>
@@ -61,7 +61,7 @@ type Backend = {
   OpenInstanceFolder(id: string, sub: string): Promise<void>
   /** loader is '' for any, or fabric|forge|quilt|neoforge; sortBy 'relevance' is the default order;
    *  categories are Modrinth category names, all must match. Cached, so it keeps working offline. */
-  SearchContent(projectType: ProjectType, text: string, gameVersion: string, loader: string, sortBy: SortBy, categories: string[], offset: number, limit: number): Promise<SearchPage>
+  SearchContent(projectType: ProjectType, text: string, gameVersion: string, loader: string, sortBy: SortBy, categories: string[], side: Side, offset: number, limit: number): Promise<SearchPage>
   AIStatus(): Promise<AIStatus>
   /** key '' keeps the saved key for the same provider (Groq without one = the built-in key);
    *  model is one of status.models[provider] ('' = the default). */
@@ -94,7 +94,7 @@ type Backend = {
   /** New instance from a join file; name '' = the server's name. Progress on 'content:progress'. */
   CreateInstanceFromFile(path: string, name: string, icon: string): Promise<Instance>
   /** Modrinth category names for one content type, for the search filter chips. */
-  ListCategories(projectType: ProjectType): Promise<string[]>
+  ListCategories(projectType: ProjectType): Promise<SearchCategory[]>
   /** New instance from a modpack: its build for gameVersion/loader ('' = newest), the loader it
    *  declares, every file and its overrides. name '' = the pack's name. Progress on 'content:progress'. */
   CreateInstanceFromModpack(projectId: string, name: string, icon: string, gameVersion: string, loader: string): Promise<Instance>
@@ -167,6 +167,10 @@ declare global {
       BrowserOpenURL(url: string): void
       ClipboardSetText(text: string): Promise<boolean>
       OnFileDrop(cb: () => void, useDropTarget?: boolean): void
+      WindowMinimise(): void
+      WindowToggleMaximise(): void
+      WindowIsMaximised(): Promise<boolean>
+      Quit(): void
     }
   }
 }
@@ -193,6 +197,15 @@ export const api: Backend = new Proxy({} as Backend, {
     }
   },
 })
+
+/** The window's own buttons (components/organisms/TitleBar). close goes through the backend's
+ *  OnBeforeClose like the system's ×, so running servers still ask first. No-ops in a browser. */
+export const appWindow = {
+  minimise: () => window.runtime?.WindowMinimise(),
+  toggleMaximise: () => window.runtime?.WindowToggleMaximise(),
+  isMaximised: async () => (inWails && window.runtime ? window.runtime.WindowIsMaximised() : false),
+  close: () => window.runtime?.Quit(),
+}
 
 /** Open a link in the system browser (a plain <a> would navigate the webview itself away). */
 export function openExternal(url: string) {

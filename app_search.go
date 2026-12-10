@@ -8,14 +8,15 @@ import (
 
 // searchSorts are the sort orders the frontend may ask for; relevance (the
 // provider's default) is the empty string, anything unknown falls back to it.
-var searchSorts = map[string]bool{"downloads": true, "newest": true, "updated": true}
+var searchSorts = map[string]bool{"downloads": true, "follows": true, "newest": true, "updated": true}
 
 // SearchContent browses one content type (mod, resourcepack, shader,
 // modpack) from Modrinth, optionally filtered by Minecraft version, mod
-// loader and Modrinth categories (all must match; unknown ones are dropped)
-// and sorted by sortBy ("" = relevance, downloads, newest, updated).
+// loader, Modrinth categories (all must match; unknown ones are dropped) and
+// side ("client" = only the player needs it, "server" = only the server),
+// sorted by sortBy ("" = relevance, downloads, follows, newest, updated).
 // Results are cached so the search page keeps working offline.
-func (a *App) SearchContent(projectType, text, gameVersion, ldr, sortBy string, categories []string, offset, limit int) (modsearch.Page, error) {
+func (a *App) SearchContent(projectType, text, gameVersion, ldr, sortBy string, categories []string, side string, offset, limit int) (modsearch.Page, error) {
 	if !searchSorts[sortBy] {
 		sortBy = ""
 	}
@@ -26,6 +27,7 @@ func (a *App) SearchContent(projectType, text, gameVersion, ldr, sortBy string, 
 		Loader:      strings.ToLower(ldr),
 		Index:       sortBy,
 		Categories:  a.knownCategories(projectType, categories),
+		Side:        side,
 		Offset:      offset,
 		Limit:       limit,
 	}
@@ -50,17 +52,18 @@ func (a *App) ListSearchGameVersions() ([]modsearch.GameVersion, error) {
 	return out, nil
 }
 
-// ListCategories returns the Modrinth category names (optimization, magic,
-// adventure, …) that apply to one content type, for the search page's filter chips.
-func (a *App) ListCategories(projectType string) ([]string, error) {
+// ListCategories returns the Modrinth categories (optimization, magic,
+// adventure, …) that apply to one content type, with the group each belongs
+// to, for the search page's filters.
+func (a *App) ListCategories(projectType string) ([]modsearch.Category, error) {
 	cats, err := a.launcher.Search.Categories(a.ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := []string{}
+	out := []modsearch.Category{}
 	for _, c := range cats {
 		if string(c.ProjectType) == categoryType(projectType) {
-			out = append(out, c.Name)
+			out = append(out, c)
 		}
 	}
 	return out, nil

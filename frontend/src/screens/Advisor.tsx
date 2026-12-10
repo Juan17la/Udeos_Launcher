@@ -137,7 +137,7 @@ export default function Advisor({ instanceId }: { instanceId?: string }) {
           <div className="flex flex-col items-center gap-5 text-center pt-10">
             <span aria-hidden className="flex flex-col items-center">
               <PixelIcon name="enchanted_book" size={64} />
-              <span className="mt-1.5 h-1.5 w-12 rounded-full bg-text/15" />
+              <span className="mt-1.5 h-1.5 w-12 bg-text/15" />
             </span>
             <h3 className="m-0">{a.heading}</h3>
             <p className="m-0 text-muted max-w-xl">{a.sub}</p>
@@ -149,7 +149,7 @@ export default function Advisor({ instanceId }: { instanceId?: string }) {
 
         {log.map((m, n) => {
           const isLast = n === log.length - 1
-          if (m.from === 'me') return <div key={n} className="self-end max-w-[85%] px-4 py-3 rounded-md bg-panel-2 shadow-neu text-sm">{m.text}</div>
+          if (m.from === 'me') return <div key={n} className="self-end max-w-[85%] px-4 py-3 bg-panel-2 edged text-sm">{m.text}</div>
           return (
             <div key={n} ref={isLast ? last : undefined} className="flex flex-col gap-4 scroll-mt-4">
               {m.error && <ErrorMessage message={m.error} action={m.retry && <Button size="sm" variant="primary" disabled={busy} onClick={() => send(m.retry!)}>{a.retry}</Button>} />}
@@ -233,7 +233,7 @@ function PickCard({ result, reason, state, where, onAdd, onDetails }: { result: 
     <div className="panel flex items-start gap-4 p-4 flex-wrap">
       <ProjectIcon url={result.iconUrl} size={48} />
       <div className="flex-[1_1_260px] min-w-0 flex flex-col gap-2">
-        <button type="button" onClick={onDetails} className="self-start max-w-full text-left text-base font-bold truncate bg-transparent border-0 p-0 cursor-pointer text-text hover:underline font-[inherit]">{result.title}</button>
+        <button type="button" onClick={onDetails} className="self-start max-w-full text-left text-base font-bold truncate bg-transparent p-0 cursor-pointer text-text hover:underline font-[inherit]">{result.title}</button>
         <p className="m-0 text-sm text-muted">{reason || result.description}</p>
         <div className="flex gap-2 flex-wrap">
           <VersionTag versions={result.gameVersions ?? []} />

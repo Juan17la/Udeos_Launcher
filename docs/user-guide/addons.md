@@ -17,10 +17,13 @@ The tabs at the top pick the kind of addon:
 | Shaders | Lighting, shadows and water effects. | A shader mod (Iris or Oculus) in a modded instance. |
 | Modpacks | A full set of mods and settings that work together. | Nothing. It can become a new instance. |
 
-Narrow the results with the search box, the Minecraft version, the loader (for
-mods and modpacks) and the topic chips (optimization, magic, decoration and so
-on; you can turn on several). The sort menu orders by relevance, downloads,
-newest or recently updated.
+Narrow the results with the search box and the filters beside them. Start with
+**Add to**: pick one of your instances and only what works on it is shown.
+Without one, choose the Minecraft version and the loader (for mods and modpacks)
+yourself. **Who needs it** finds mods that only you, or only the server, has to
+install. Topics (optimization, magic, decoration and so on) can be combined;
+shaders and resource packs have more groups, such as how heavy a shader is. The
+sort menu orders by relevance, downloads, follows, newest or recently updated.
 
 Each card shows the icon, author, download count, the versions and loaders it
 supports, and two buttons: Add and Details.
@@ -32,7 +35,7 @@ each:
 
 - From the navigation bar: you browse freely. Add asks which instance, and only
   lists the instances the addon can run on. One click installs it.
-- From an instance's tab (Add from Modrinth): the page is locked to that
+- From an instance's tab (Add from Modrinth), or after picking one under **Add to**: the page is locked to that
   instance. Version and loader are fixed, only compatible results are shown,
   and Add installs at once. Things the instance already has read Added.
 

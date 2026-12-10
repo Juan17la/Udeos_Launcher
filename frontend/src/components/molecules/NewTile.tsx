@@ -7,10 +7,10 @@ import PixelIcon from '../atoms/PixelIcon'
 export default function NewTile({ label, icon, onClick }: { label: string; icon: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className="flex flex-col items-center justify-center gap-3 min-h-40 p-5 rounded-lg cursor-pointer border-[1.5px] border-dashed border-text/20 bg-transparent text-muted font-[inherit] text-sm font-semibold transition-colors hover:border-primary hover:text-text">
+      className="flex flex-col items-center justify-center gap-3 min-h-40 p-5 cursor-pointer border-2 border-dashed border-edge bg-transparent text-muted font-[inherit] text-sm font-semibold transition-colors hover:border-primary hover:text-text">
       <span aria-hidden className="flex flex-col items-center">
         <PixelIcon name={icon} size={32} />
-        <span className="mt-1 h-1 w-7 rounded-full bg-text/15" />
+        <span className="mt-1 h-1 w-7 bg-text/15" />
       </span>
       {label}
     </button>

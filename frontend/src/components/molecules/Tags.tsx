@@ -1,17 +1,16 @@
-import PixelIcon from '../atoms/PixelIcon'
 import { Download } from '../atoms/icons'
 import { useApp } from '../../state'
 import { compact, loaderName, versionRange } from '../../utils/format'
 import type { Instance } from '../../api/types'
 
 /** The tags every card uses, formatted one way: neutral metadata, the Minecraft
- *  version(s) in Geist Mono behind a grass block, the loader beside it. No status
+ *  version(s) in Geist Mono, the loader beside it. No status
  *  colour here: green and gold are kept for things that are happening. */
 
 export function VersionTag({ versions }: { versions: string[] }) {
   const label = versionRange(versions)
   if (!label) return null
-  return <span className="tag bg-tag-gray pl-1 font-mono font-medium" title={versions.length > 1 ? versions.join(', ') : undefined}><PixelIcon name="grass_block_side" size={16} />{label}</span>
+  return <span className="tag bg-tag-gray font-mono font-medium" title={versions.length > 1 ? versions.join(', ') : undefined}>{label}</span>
 }
 
 /** Loader tags, at most `max` then "+N" (the rest in the title). */

@@ -1,7 +1,7 @@
 const en = {
   app: { name: 'Udeos Launcher' },
   nav: {
-    dashboard: 'Instances', servers: 'Servers', skins: 'Skins', search: 'Addons', newInstance: 'New Instance', privacy: 'Privacy & Terms', collapse: 'Collapse sidebar', expand: 'Expand sidebar',
+    dashboard: 'Instances', servers: 'Servers', skins: 'Skins', search: 'Addons', newInstance: 'New Instance', privacy: 'Privacy & Terms', collapse: 'Collapse sidebar', expand: 'Expand sidebar', minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore',
     theme: 'Theme',
     addProfile: 'Add profile', removeProfile: 'Remove profile',
   },
@@ -236,8 +236,12 @@ const en = {
     previous: 'Previous', next: 'Next',
     add: 'Add', details: 'Details', createInstance: 'Create instance',
     added: 'Added', adding: 'Adding…',
-    sort: { relevance: 'Relevance', downloads: 'Most downloaded', newest: 'Newest', updated: 'Recently updated' },
-    forInstance: 'Adding to {name}', onlyFits: 'Only what works on it:', topics: 'Topics', filters: 'Filters', clearFilters: 'Clear filters', topicNames: {} as Record<string, string>, moreTopics: '+{n} more topics', fewerTopics: 'Fewer topics',
+    sort: { relevance: 'Relevance', downloads: 'Most downloaded', follows: 'Most followed', newest: 'Newest', updated: 'Recently updated' },
+    forInstance: 'Adding to {name}', onlyFits: 'Showing only what works on it', topics: 'Topics', filters: 'Filters', clearFilters: 'Clear', sortBy: 'Sort by',
+    addTo: 'Add to', anyInstance: 'Any instance', version: 'Minecraft version', loader: 'Mod loader',
+    needs: 'Who needs it', sides: { client: 'Only me', server: 'Only the server' }, sideHints: { client: 'Works in your game on any server', server: 'Friends join without installing it' },
+    groups: { categories: 'Topics', features: 'Changes', resolutions: 'Resolution', 'performance impact': 'How heavy it is' } as Record<string, string>,
+    topicNames: { gui: 'GUI', pbr: 'PBR', locale: 'Languages', potato: 'Runs on anything', low: 'Light', high: 'Heavy', screenshot: 'For screenshots' } as Record<string, string>,
   },
   ai: {
     ask: 'Ask AI', title: 'AI search',

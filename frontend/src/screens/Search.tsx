@@ -9,22 +9,20 @@ import { fmt } from '../i18n/format'
 import Button from '../components/atoms/Button'
 import { Input, Select } from '../components/atoms/Field'
 import { Spinner } from '../components/atoms/Loader'
-import { ChevronDown, Plus, Search as SearchIcon, Sparkles, X } from '../components/atoms/icons'
+import { Plus, Search as SearchIcon, Sparkles } from '../components/atoms/icons'
 import CardLink from '../components/atoms/CardLink'
 import SegmentedControl from '../components/molecules/SegmentedControl'
 import { messageOf } from '../utils/errors'
 import { allowedTypes, loadSearchVersions, pageList } from '../utils/search'
 import { useAddAction } from '../hooks/useAddAction'
 import { useDelayed } from '../hooks/useDelayed'
+import SearchFilters from '../components/organisms/SearchFilters'
 import ProjectIcon from '../components/atoms/ProjectIcon'
 import { Downloads, LoaderTags, VersionTag } from '../components/molecules/Tags'
-import type { AIIntent, ProjectType, SearchGameVersion, SearchPage, SearchResult, SortBy } from '../api/types'
+import type { AIIntent, ProjectType, SearchCategory, SearchGameVersion, SearchPage, SearchResult, Side, SortBy } from '../api/types'
 
-const LOADERS = ['fabric', 'forge', 'quilt', 'neoforge']
-const SORTS: SortBy[] = ['relevance', 'downloads', 'newest', 'updated']
+const SORTS: SortBy[] = ['relevance', 'downloads', 'follows', 'newest', 'updated']
 const PAGE_SIZE = 30
-/** How many topic chips show before "more". */
-const TOPICS_SHOWN = 8
 
 type Props = { instanceId?: string; type?: ProjectType; /** Opens with this search (the AI page's "See all"). */ prefill?: AIIntent }
 
@@ -32,7 +30,9 @@ type Props = { instanceId?: string; type?: ProjectType; /** Opens with this sear
  *  Back (from a project's Details) puts it all back: search text, filters,
  *  page and the results themselves, so the scroll lands on the same card. */
 type Saved = {
-  instanceId?: string; type: ProjectType; text: string; gameVersion: string; loader: string; sortBy: SortBy; categories: string[]
+  /** The instance the page was opened for, and the one picked in the filters since. */
+  instanceId?: string; target?: string
+  type: ProjectType; text: string; gameVersion: string; loader: string; side: Side; sortBy: SortBy; categories: string[]
   pageIndex: number; page: SearchPage | null; loadedKey: string | null
 }
 let saved: Saved | null = null
@@ -40,7 +40,7 @@ let saved: Saved | null = null
 /** Two ways in. From the nav, browsing is unrestricted: version/loader
  *  narrow the catalog like any search, and Add asks which instance (only
  *  the compatible ones, one click). From an instance's "Add from Modrinth"
- *  button the results are locked to that instance's version (and loader,
+ *  button, or once an instance is picked under "Add to" in the filters, the results are locked to that instance's version (and loader,
  *  for mods), Add installs straight away and what is already in the
  *  instance shows as Added. Either way nothing is fetched per card: the
  *  compatibility check happens once, when Add is actually clicked. */
@@ -51,7 +51,8 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
   const seed = init ?? (prefill ? { type: prefill.type, text: prefill.query, gameVersion: prefill.gameVersion, loader: prefill.loader, sortBy: prefill.sort, categories: prefill.categories } : null)
   const { jobs } = useContent()
   // A deleted instance (id no longer listed) falls back to unrestricted browsing.
-  const inst = instanceId ? instances.find((i) => i.id === instanceId) ?? servers.find((s) => s.id === instanceId) : undefined
+  const [target, setTarget] = useState(init ? init.target : instanceId)
+  const inst = target ? instances.find((i) => i.id === target) ?? servers.find((s) => s.id === target) : undefined
   const types = allowedTypes(inst)
   const [rawType, setType] = useState<ProjectType>(seed?.type ?? initialType ?? 'mod')
   const type = types.includes(rawType) ? rawType : types[0]
@@ -59,16 +60,16 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
   const [debouncedText, setDebouncedText] = useState(seed?.text ?? '')
   const [gameVersion, setGameVersion] = useState(seed?.gameVersion ?? '')
   const [loader, setLoader] = useState(seed?.loader ?? '')
+  const [side, setSide] = useState<Side>(init?.side ?? '')
   const [sortBy, setSortBy] = useState<SortBy>(seed?.sortBy ?? 'relevance')
-  // Modrinth categories (set by the AI panel; shown as removable tags). They
+  // Modrinth categories (also set by the AI page's "See all"). They
   // belong to one project type, so picking another type clears them.
   const [categories, setCategories] = useState<string[]>(seed?.categories ?? [])
   const pickType = (k: ProjectType) => { setType(k); setCategories([]) }
-  const [topics, setTopics] = useState<string[]>([])
-  const [moreTopics, setMoreTopics] = useState(false)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [topics, setTopics] = useState<SearchCategory[]>([])
   // null until the instance's list is in, so the cards never show Add and then flip to Added.
-  const [installed, setInstalled] = useState<Set<string> | null>(() => (instanceId ? null : new Set()))
+  const [installed, setInstalled] = useState<Set<string> | null>(() => (target ? null : new Set()))
+  const pickInstance = (id: string) => { if (id === (target ?? '')) return; setInstalled(id ? null : new Set()); setTarget(id || undefined) }
   const { add, dialog } = useAddAction(inst?.id, { gameVersion, loader })
   const [versions, setVersions] = useState<SearchGameVersion[] | null>(null)
   const [pageIndex, setPageIndex] = useState(init?.pageIndex ?? 0)
@@ -84,7 +85,6 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
   // The categories Modrinth has for this kind of content (mods, packs, shaders, modpacks each have their own).
   useEffect(() => {
     let live = true
-    setMoreTopics(false)
     api.ListCategories(type).then((c) => { if (live) setTopics(c) }).catch(() => { if (live) setTopics([]) })
     return () => { live = false }
   }, [type])
@@ -112,6 +112,7 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
   // choice made on the Mods tab must not narrow resource packs or shaders.
   // With an instance in context both filters are locked to it.
   const effectiveVersion = inst ? inst.version : gameVersion
+  const effectiveSide = type === 'mod' ? side : ''
   const effectiveLoader = showLoaderFilter ? (inst ? inst.loader.toLowerCase() : loader) : ''
 
   // One page's worth of cards is ever mounted at a time: a new page REPLACES
@@ -119,22 +120,22 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
   // fixed size no matter how far the player pages through. Going back to a
   // page seen in the last few minutes is answered from Go's memory cache,
   // without a request.
-  const key = JSON.stringify([type, debouncedText, effectiveVersion, effectiveLoader, sortBy, categories])
+  const key = JSON.stringify([type, debouncedText, effectiveVersion, effectiveLoader, sortBy, categories, effectiveSide])
   const load = useCallback((offset: number) => {
     const mine = ++seq.current
     setError(null); setLoading(true)
-    api.SearchContent(type, debouncedText, effectiveVersion, effectiveLoader, sortBy, categories, offset, PAGE_SIZE)
+    api.SearchContent(type, debouncedText, effectiveVersion, effectiveLoader, sortBy, categories, effectiveSide, offset, PAGE_SIZE)
       .then((p) => { if (mine === seq.current) { setPage(p); loadedKey.current = key } })
       .catch((e) => { if (mine === seq.current) setError(messageOf(e)) })
       .finally(() => { if (mine === seq.current) setLoading(false) })
-  }, [type, debouncedText, effectiveVersion, effectiveLoader, sortBy, categories, key])
+  }, [type, debouncedText, effectiveVersion, effectiveLoader, sortBy, categories, effectiveSide, key])
 
   useEffect(() => {
     if (loadedKey.current === key) return
     // The old results stay (dimmed if it takes a moment) until the new ones arrive: clearing them made the grid blink on every keystroke.
     setPageIndex(0); load(0)
   }, [load, key])
-  useEffect(() => { saved = { instanceId, type, text, gameVersion, loader, sortBy, categories, pageIndex, page, loadedKey: loadedKey.current } })
+  useEffect(() => { saved = { instanceId, target, type, text, gameVersion, loader, side, sortBy, categories, pageIndex, page, loadedKey: loadedKey.current } })
   useEffect(() => () => { seq.current++ }, []) // unmount: drop whatever is still in flight
 
   // Paging replaces the grid, so land the player at the top of the new page.
@@ -154,15 +155,6 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
     return undefined
   }
 
-  // What is narrowing the results right now, each with its own way off (chips while Filters is folded).
-  const topicName = (c: string) => t.search.topicNames[c] ?? c.replace(/-/g, ' ')
-  const active: [string, () => void][] = [
-    ...(!inst && gameVersion ? [[gameVersion, () => setGameVersion('')] as [string, () => void]] : []),
-    ...(!inst && loader ? [[loader[0].toUpperCase() + loader.slice(1), () => setLoader('')] as [string, () => void]] : []),
-    ...(sortBy !== 'relevance' ? [[t.search.sort[sortBy], () => setSortBy('relevance')] as [string, () => void]] : []),
-    ...categories.map((c) => [topicName(c), () => setCategories(categories.filter((x) => x !== c))] as [string, () => void]),
-  ]
-  const activeFilters = active.length
   // Skeleton cards from the first frame until the first answer (and, in an instance, its
   // installed list) is in, held at least 400ms once shown so a quick answer does not flash them.
   const waiting = !error && (!page || installed === null)
@@ -170,10 +162,9 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
   // A later search keeps the old grid as it is (no dimming: an opacity change flickers in
   // WebKitGTK) and says "Searching" in the count line once the wait is one you would notice.
   const slow = useDelayed(loading, 250)
-  const clearAll = () => { if (!inst) { setGameVersion(''); setLoader('') } setSortBy('relevance'); setCategories([]) }
-
   return (
-    <main className="flex-1 flex flex-col gap-6 pt-8 px-10 pb-12">
+    <main className="p-7 grid grid-cols-[minmax(0,1fr)_248px] items-start gap-x-8">
+      <div className="min-w-0 flex flex-col gap-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-4 flex-wrap">
           <h2 className="m-0 flex items-center gap-3"><PixelIcon name="enchanted_book" size={32} />{t.nav.search}</h2>
@@ -182,83 +173,23 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
         <Button variant="idle" onClick={() => go({ name: 'ai', instanceId: inst?.id })}><Sparkles /> {t.ai.ask}</Button>
       </div>
 
-      <div className="scroll-mt-4">
-        <SegmentedControl options={types.map((k) => ({ value: k, label: t.search.types[k] }))} value={type} onChange={pickType} />
-      </div>
-
-      {/* One row: the search box and one Filters button (version, loader, sort and topics fold behind it),
-          so the results come right after; what is on shows as removable chips while it is folded. */}
-      <div className="flex gap-3 flex-wrap items-center">
-        <Input className="flex-[2_1_240px]" icon={<SearchIcon />} type="search" placeholder={t.search.searchPlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
-        <Button variant={filtersOpen ? 'secondary' : 'idle'} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
-          {t.search.filters}{activeFilters > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-tag-gray text-ink font-mono text-xs leading-5 tabular-nums">{activeFilters}</span>}
-          <span className={`flex transition-transform ${filtersOpen ? 'rotate-180' : ''}`}><ChevronDown size={13} /></span>
-        </Button>
-        {inst && (
-          // With an instance in context the results are already limited to what runs on it: say so once, instead of two disabled menus.
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-muted">{t.search.onlyFits}</span>
-            <VersionTag versions={[inst.version]} />
-            {showLoaderFilter && inst.loader !== 'Vanilla' && <span className="tag bg-tag-gray">{inst.loaderLabel}</span>}
-          </div>
-        )}
-      </div>
-      {!filtersOpen && activeFilters > 0 && (
-        <div className="flex gap-2 flex-wrap items-center -mt-2">
-          {active.map(([label, clear]) => (
-            <button key={label} type="button" onClick={clear} title={t.search.clearFilters}
-              className="tag selected h-8 px-3 gap-1.5 cursor-pointer border-0 font-[inherit]">{label}<X size={10} /></button>
-          ))}
-          <button type="button" className="link text-xs text-muted hover:text-text" onClick={clearAll}>{t.search.clearFilters}</button>
-        </div>
-      )}
-      {filtersOpen && (
-      <div className="panel flex flex-col gap-4 p-4 -mt-2">
-      <div className="flex gap-3 flex-wrap items-center">
-        {!inst && (
-          <>
-            <Select className="flex-[1_1_160px] min-w-[160px]" value={gameVersion} onChange={(e) => setGameVersion(e.target.value)}>
-              <option value="">{t.search.anyVersion}</option>
-              {versions?.map((v) => <option key={v.version} value={v.version}>{v.version}</option>)}
-            </Select>
-            {showLoaderFilter && (
-              <Select className="flex-[1_1_190px] min-w-[190px]" value={loader} onChange={(e) => setLoader(e.target.value)}>
-                <option value="">{t.search.anyLoader}</option>
-                {LOADERS.map((l) => <option key={l} value={l}>{l[0].toUpperCase() + l.slice(1)}</option>)}
-              </Select>
-            )}
-          </>
-        )}
-        <Select className="flex-[1_1_150px] min-w-[150px]" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
-          {SORTS.map((k) => <option key={k} value={k}>{t.search.sort[k]}</option>)}
-        </Select>
-      </div>
-      {/* Topics: Modrinth's own categories for this kind of content, any number can be on. */}
-      {topics.length > 0 && (
-        <div className="flex gap-2 flex-wrap items-center" role="group" aria-label={t.search.topics}>
-          {(moreTopics ? topics : topics.slice(0, TOPICS_SHOWN)).map((c) => (
-            <button key={c} type="button" aria-pressed={categories.includes(c)} onClick={() => setCategories(categories.includes(c) ? categories.filter((x) => x !== c) : [...categories, c])}
-              className={`tag h-8 px-3 cursor-pointer border-0 font-[inherit] transition-colors ${categories.includes(c) ? 'selected' : 'bg-tag-gray hover:bg-idle-hover'}`}>{topicName(c)}</button>
-          ))}
-          {topics.length > TOPICS_SHOWN && (
-            <button type="button" className="link text-xs text-muted hover:text-text" onClick={() => setMoreTopics(!moreTopics)}>
-              {moreTopics ? t.search.fewerTopics : fmt(t.search.moreTopics, { n: topics.length - TOPICS_SHOWN })}
-            </button>
-          )}
-        </div>
-      )}
-      </div>
-      )}
+      <SegmentedControl className="self-start" options={types.map((k) => ({ value: k, label: t.search.types[k] }))} value={type} onChange={pickType} />
+      <Input icon={<SearchIcon />} type="search" placeholder={t.search.searchPlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
 
       {error && <ErrorMessage message={error} />}
       {/* First load: skeleton cards. A new search or page keeps the old grid until the answer arrives, with
           "Searching" in the count line (a loader block above the grid pushed it down and back up). The line always holds its row. */}
-      <p className="m-0 h-5 flex items-center gap-2 text-[13px] text-muted" role="status" aria-live="polite">
-        {skeletons ? null : slow ? <><Spinner />{t.search.searching}</> : page && page.total > 0 && fmt(t.search.showing, { from: (pageIndex * PAGE_SIZE + 1).toLocaleString(), to: Math.min((pageIndex + 1) * PAGE_SIZE, page.total).toLocaleString(), total: page.total.toLocaleString() })}
-      </p>
+      <div className="flex items-center justify-between gap-4">
+        <p className="m-0 flex items-center gap-2 text-[13px] text-muted" role="status" aria-live="polite">
+          {skeletons ? null : slow ? <><Spinner />{t.search.searching}</> : page && page.total > 0 && fmt(t.search.showing, { from: (pageIndex * PAGE_SIZE + 1).toLocaleString(), to: Math.min((pageIndex + 1) * PAGE_SIZE, page.total).toLocaleString(), total: page.total.toLocaleString() })}
+        </p>
+        <Select className="w-48 flex-none" aria-label={t.search.sortBy} title={t.search.sortBy} value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
+          {SORTS.map((k) => <option key={k} value={k}>{t.search.sort[k]}</option>)}
+        </Select>
+      </div>
       {!skeletons && page?.results.length === 0 && <Empty icon="ender_eye">{t.search.empty}</Empty>}
 
-      <div className="grid gap-6" aria-busy={loading} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))' }}>
+      <div className="grid gap-6" aria-busy={loading} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
         {!skeletons && page?.results.map((r) => (
           <ResultCard key={r.id} result={r} state={stateOf(r)} onAdd={() => add(r)}
             onDetails={() => go({ name: 'detail', result: r, instanceId: inst?.id })} />
@@ -266,9 +197,18 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
         {skeletons && Array.from({ length: 6 }, (_, n) => <SkeletonCard key={n} />)}
       </div>
 
-      {dialog}
-
       {!skeletons && pages > 1 && <Pager index={pageIndex} pages={pages} disabled={loading} onGo={goToPage} />}
+      </div>
+
+      <SearchFilters type={type} inst={inst} onInstance={pickInstance} versions={versions ?? []} topics={topics}
+        filters={{ gameVersion, loader, side: effectiveSide, categories }}
+        onChange={(f) => {
+          if (f.gameVersion !== undefined) setGameVersion(f.gameVersion)
+          if (f.loader !== undefined) setLoader(f.loader)
+          if (f.side !== undefined) setSide(f.side)
+          if (f.categories) setCategories(f.categories)
+        }} />
+      {dialog}
     </main>
   )
 }

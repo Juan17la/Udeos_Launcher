@@ -57,7 +57,7 @@ export default function FilesTab({ id, kind, world = '' }: { id: string; kind: F
     <DropArea className="flex flex-col gap-4">
       <Toolbar id={id} kind={kind} onPick={pick} modrinth={source.modrinth}>
         {(items?.length ?? 0) > 6 && (
-          <Input className="w-44!" icon={<SearchIcon />} type="search" placeholder={t.instance.filter} aria-label={t.instance.filter} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input className="w-36!" icon={<SearchIcon />} type="search" placeholder={t.instance.filter} aria-label={t.instance.filter} value={query} onChange={(e) => setQuery(e.target.value)} />
         )}
         <SegmentedControl options={[{ value: 'card', label: <Tiles size={15} />, title: t.instance.views.card }, { value: 'compact', label: <List size={15} />, title: t.instance.views.compact }]} value={view} onChange={pickView} />
         <FolderLink id={id} sub={source.folder} compact />

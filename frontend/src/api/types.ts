@@ -105,7 +105,7 @@ export type FileEntry = { name: string; sizeBytes: number; modTime: string; isDi
 
 export type ProjectType = 'mod' | 'resourcepack' | 'shader' | 'modpack' | 'datapack'
 /** Search sort order; 'relevance' is Modrinth's default. There is no ascending order. */
-export type SortBy = 'relevance' | 'downloads' | 'newest' | 'updated'
+export type SortBy = 'relevance' | 'downloads' | 'follows' | 'newest' | 'updated'
 export type AIProvider = 'groq' | 'claude' | 'openai' | 'gemini' | 'grok'
 /** free: the provider's free plan covers it (rate-limited); otherwise it needs paid API credit. */
 export type AIModel = { id: string; name: string; free: boolean }
@@ -141,6 +141,10 @@ export type SearchResult = {
   gameVersions?: string[]
 }
 export type SearchPage = { results: SearchResult[]; total: number; offset: number }
+/** Who needs a mod: 'client' = only the player, 'server' = only the server, '' = any. */
+export type Side = '' | 'client' | 'server'
+/** A Modrinth tag and the heading it belongs to ("categories", "features", "resolutions", "performance impact"). */
+export type SearchCategory = { name: string; group: string }
 export type SearchGameVersion = { version: string; type: 'release' | 'snapshot' | 'old_beta' | 'old_alpha' }
 
 /** One downloadable release of a project, fetched only when it is added to an instance. */

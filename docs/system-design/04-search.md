@@ -92,8 +92,9 @@ A `Query` is provider-agnostic; the Modrinth adapter turns it into facets.
 | **Text** | Search box (debounced 350 ms) | `query=` | Under 3 characters is not saved to disk |
 | **Minecraft version** | Dropdown | `versions:<v>` | Locked to the instance in instance mode |
 | **Loader** | Dropdown (Mods & Modpacks only) | `categories:<loader>` (Quilt → `quilt` or `fabric`) | Never narrows resource packs/shaders; locked in instance mode |
-| **Categories** | Removable tags (set by AI "See all") | one `categories:<name>` group each | All must match; unknown names dropped in Go; cleared when the type changes |
-| **Sort** | Dropdown | `index=` `downloads` \| `newest` \| `updated` (omitted = relevance) | No ascending order exists in Modrinth |
+| **Side** | "Who needs it": Only me · Only the server (Mods only) | `client_side:` and `server_side:` groups | The side that needs it must support it, the other must not require it |
+| **Categories** | Chips grouped by Modrinth's own headings (also set by AI "See all") | one `categories:<name>` group each | All must match; unknown names dropped in Go; cleared when the type changes |
+| **Sort** | Dropdown | `index=` `downloads` \| `follows` \| `newest` \| `updated` (omitted = relevance) | No ascending order exists in Modrinth |
 | **Page** | Pager (Previous / numbers / Next / jump-to) | `offset`, `limit=30` | New page *replaces* the grid |
 
 ### How facets combine

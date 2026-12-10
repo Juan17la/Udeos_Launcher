@@ -195,6 +195,11 @@ func TestCacheKeyDistinguishesSortOrder(t *testing.T) {
 	if cacheKey(base) == cacheKey(byDownloads) {
 		t.Errorf("sorted and unsorted pages share a cache key: %s", cacheKey(base))
 	}
+	client, server := base, base
+	client.Side, server.Side = "client", "server"
+	if cacheKey(client) == cacheKey(base) || cacheKey(client) == cacheKey(server) {
+		t.Error("pages filtered by side share a cache key")
+	}
 	if cacheKey(base) != cacheKey(Query{Type: TypeMod, Text: "sodium", Index: ""}) {
 		t.Errorf("key must be stable for the same query")
 	}

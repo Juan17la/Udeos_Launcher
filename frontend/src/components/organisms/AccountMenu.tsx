@@ -33,7 +33,7 @@ export default function AccountMenu() {
   return (
     <div className="relative flex-none" ref={ref}>
       <button type="button" title={nickname} aria-expanded={open} onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-3 w-full h-12 px-2 rounded-md border-0 bg-transparent text-text cursor-pointer text-left transition-colors hover:bg-panel-2 rail:justify-center">
+        className="flex items-center gap-3 w-full h-12 px-2 bg-transparent text-text cursor-pointer text-left transition-colors hover:bg-panel-2 rail:justify-center">
         <span className="flex-none flex w-8 justify-center"><SkinFace png={face} size={24} /></span>
         <span className="flex-1 min-w-0 flex flex-col leading-tight rail:hidden">
           <span className="truncate text-sm font-semibold">{nickname || '?'}</span>
@@ -43,16 +43,16 @@ export default function AccountMenu() {
       </button>
       {open && (
         <div role="menu" className="glass absolute bottom-[calc(100%+8px)] left-0 z-9001 w-72 flex flex-col gap-1 p-2">
-          <Button variant="idle" block className="justify-start bg-transparent" onClick={() => { setProfilesOpen(true); setOpen(false) }}>
+          <Button variant="ghost" block className="justify-start" onClick={() => { setProfilesOpen(true); setOpen(false) }}>
             <User size={16} /> {t.profiles.switch}
           </Button>
-          <div className="h-px bg-line my-1" />
-          <Button variant="idle" block className="justify-start bg-transparent" onClick={() => { setThemeOpen(true); setOpen(false) }}>
+          <div className="h-0.5 bg-line my-1" />
+          <Button variant="ghost" block className="justify-start" onClick={() => { setThemeOpen(true); setOpen(false) }}>
             {scheme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
             {t.nav.theme}
           </Button>
-          <div className="h-px bg-line my-1" />
-          <Button variant="idle" block className="justify-start bg-transparent" onClick={() => setLangOpen((v) => !v)}>
+          <div className="h-0.5 bg-line my-1" />
+          <Button variant="ghost" block className="justify-start" onClick={() => setLangOpen((v) => !v)}>
             <Globe size={16} />
             {currentLanguage?.name ?? language}
             <span className={`ml-auto inline-flex transition-transform ${langOpen ? 'rotate-180' : ''}`}><ChevronDown size={14} /></span>
@@ -60,15 +60,15 @@ export default function AccountMenu() {
           {langOpen && (
             <div className="flex flex-col gap-2 max-h-40 overflow-y-auto pl-4">
               {LANGUAGES.map((l) => (
-                <Button variant="idle" size="sm" block className="justify-start bg-transparent" key={l.code} onClick={() => { setLanguage(l.code); setLangOpen(false) }}>
+                <Button variant="ghost" size="sm" block className="justify-start" key={l.code} onClick={() => { setLanguage(l.code); setLangOpen(false) }}>
                   <span className="w-3.5 flex-none inline-flex">{language === l.code && <Check size={12} />}</span>
                   {l.name}
                 </Button>
               ))}
             </div>
           )}
-          <div className="h-px bg-line my-1" />
-          <Button variant="idle" block className="justify-start bg-transparent" onClick={() => { setPrivacyOpen(true); setOpen(false) }}>
+          <div className="h-0.5 bg-line my-1" />
+          <Button variant="ghost" block className="justify-start" onClick={() => { setPrivacyOpen(true); setOpen(false) }}>
             <Shield size={16} /> {t.nav.privacy}
           </Button>
         </div>

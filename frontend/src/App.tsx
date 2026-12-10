@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { AppProvider, useApp } from './state'
 import BackButton from './components/molecules/BackButton'
 import Sidebar from './components/organisms/Sidebar'
+import TitleBar from './components/organisms/TitleBar'
 import PrivacyDialog from './components/organisms/PrivacyDialog'
 import LaunchDialog from './components/organisms/LaunchDialog'
 import CloseDialog from './components/organisms/CloseDialog'
@@ -38,9 +39,10 @@ function Shell() {
   // Login has no sidebar: the page takes the whole window (tokens.css, #root[data-bare]).
   useEffect(() => { document.getElementById('root')?.toggleAttribute('data-bare', screen.name === 'login') }, [screen.name])
   // Boot (profile + instance list) is an async state like any other: a loader, not a blank window.
-  if (!ready) return <AutoLoader overlay active />
+  if (!ready) return <><TitleBar /><AutoLoader overlay active /></>
   return (
     <>
+      <TitleBar />
       <Backdrop />
       {/* Keyed by language: changing it remounts the nav and the page, so every size and border is laid out fresh for the new text instead of carrying over the old language's. Login is excluded (its own language picker would wipe the typed nickname) and remounts itself instead. */}
       <Fragment key={screen.name === 'login' ? 'login' : language}>
