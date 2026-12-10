@@ -84,6 +84,10 @@ export type Skin = { id: string; name: string; model: SkinModel; createdAt: stri
 export type SkinLibrary = { skins: Skin[]; equipped: Record<string, string>; faces: Record<string, string> }
 /** A skin file read from disk, not saved yet: its file name and the model its pixels suggest. */
 export type SkinFile = { name: string; model: SkinModel; png: string }
+/** A public skin on laby.net: `image` is a ready-made render, `uses` how many players wear it. */
+export type GallerySkin = { hash: string; name: string; model: SkinModel; uses: number; image: string }
+/** One page of them; `next` is the following page's offset, 0 = no more. */
+export type GalleryPage = { skins: GallerySkin[]; next: number }
 
 export type VersionOption = { id: string; type: 'release' | 'snapshot' | 'old_beta' | 'old_alpha'; releaseTime: string }
 export type VersionList = { latestRelease: string; latestSnapshot: string; versions: VersionOption[] }

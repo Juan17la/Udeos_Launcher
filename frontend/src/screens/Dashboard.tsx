@@ -38,7 +38,7 @@ export default function Dashboard() {
         </div>
         {view === 'cards' ? (
           // Columns follow the room the grid has (beside the panel), not the window: 3 when there is space, 2 down to a tight width, 1 only when two would crush the cards.
-          <div className="grid gap-6 grid-cols-1 @min-[360px]:grid-cols-2 @min-[640px]:grid-cols-3">
+          <div className="grid gap-6 grid-cols-1 @min-[360px]:grid-cols-2 @min-[720px]:grid-cols-3">
             {pending.map((j) => <PendingCard key={j.id} job={j} />)}
             {sorted.map((inst) => <InstanceCard key={inst.id} inst={inst} />)}
             <NewTile label={t.nav.newInstance} icon="grass_block_side" onClick={() => go({ name: 'create' })} />

@@ -603,6 +603,15 @@ export function createMock() {
       if (!path.toLowerCase().endsWith('.png')) throw new Error('a skin must be a 64×64 or 64×32 PNG image')
       return { name: path.split('/').pop()!.replace(/\.png$/i, ''), model: 'slim' as const, png: await sampleSkin('slim', '#c77dba') }
     },
+    // Real laby.net renders, so the page looks like itself in a browser; the pictures behind them are the mock's.
+    async SearchSkins(text: string, _trending: boolean, offset: number) {
+      await sleep(400)
+      const all = ([['0fea5ca0b2d2d3d588bdf9454344d8d8', 'Knight', 18240], ['d7345ef14418f5badbfe24462b32dd91', 'Santa Hat', 146], ['714c3ed48a621a41e294f1f41ace63c5', 'Hoodie', 96], ['a1573f3204d08a92619cc70950c761ae', 'Emo', 41], ['72b71616449da69827066100e096fee1', 'Blue Shirt', 60], ['031d10f71d55aa220cd61b5c004287f7', '', 12]] as [string, string, number][])
+        .filter(([, name]) => name.toLowerCase().includes(text.toLowerCase()))
+        .map(([hash, name, uses], i) => ({ hash, name, model: (i % 2 ? 'slim' : 'classic') as SkinModel, uses, image: `https://laby.net/api/v3/render/skin/${hash}.webp?width=256&height=256` }))
+      return { skins: all.slice(offset, offset + 4), next: offset + 4 < all.length ? offset + 4 : 0 }
+    },
+    async DownloadSkin(_hash: string, name: string, model: SkinModel) { await sleep(500); return { name, model, png: await sampleSkin(model, '#3b6fd4') } },
     async PickSkinFile() { await sleep(300); return backend.ReadSkinFile('/home/player/Downloads/Cherry Blossom.png') },
   }
 

@@ -241,7 +241,8 @@ server already in the multiplayer list.
 
 The Skins page shows the worn skin on a turnable 3D model and a library of
 cards. A `.png` can be dropped anywhere or browsed; the model (Classic or Slim)
-is guessed; old 64 by 32 skins are converted. Click to wear, hover to Edit or
+is guessed; old 64 by 32 skins are converted. Find skins browses public skins
+from laby.net (by tag, trending, most worn) and adds one without leaving the launcher. Click to wear, hover to Edit or
 Delete. Steve is always present. The worn skin's face becomes the profile
 avatar.
 

@@ -4,6 +4,7 @@ import SkinView from '../components/atoms/SkinView'
 import Button from '../components/atoms/Button'
 import Dialog, { ConfirmDialog } from '../components/molecules/Dialog'
 import DropZone from '../components/molecules/DropZone'
+import SkinBrowser from '../components/organisms/SkinBrowser'
 import { Checkbox, Input, Label } from '../components/atoms/Field'
 import SegmentedControl from '../components/molecules/SegmentedControl'
 import { Folder, Pencil, X } from '../components/atoms/icons'
@@ -20,7 +21,8 @@ import type { Skin, SkinFile, SkinModel } from '../api/types'
  *  zone for skins downloaded from the web (the main way in; the whole window
  *  takes the drop while this page is open, with an overlay while a file is
  *  over it), and the
- *  library, where a click on a card wears it. Steve, the default, is the
+ *  library, where a click on a card wears it, beside Find skins (SkinBrowser), where a
+ *  click downloads one into the same "Add skin" dialog. Steve, the default, is the
  *  first card; New skin (the sidebar button) opens the editor. */
 export default function Skins() {
   const { t, nickname, skins, refreshSkins, go } = useApp()
@@ -28,6 +30,9 @@ export default function Skins() {
   const [file, setFile] = useState<SkinFile | null>(null)
   const [deleting, setDeleting] = useState<Skin | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [tab, setTab] = useState<'library' | 'find'>('library')
+  const clearNote = useCallback(() => setNote(null), [])
   const [dragging, setDragging] = useState(false)
   const worn = skins?.skins.find((k) => k.id === skins.equipped[nickname])
 
@@ -92,28 +97,34 @@ export default function Skins() {
       </aside>
 
       <section className="min-h-0 flex flex-col gap-4">
-        <DropZone prominent text={s.drop} hint={s.dropHint}>
-          <Button variant="secondary" onClick={() => read(api.PickSkinFile)}><Folder /> {s.browse}</Button>
-        </DropZone>
-        <Feedback error={error} note={null} onClearNote={() => {}} />
-        <div className="flex items-center justify-between gap-4">
-          <h4 className="m-0">{s.library} <span className="font-mono text-sm font-normal text-muted tabular-nums">{(skins?.skins.length ?? 0) + 1}</span></h4>
-        </div>
-        {/* Padded so the cards' shadows and the worn card's outline are not clipped by the scroll box. */}
-        <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-3 py-2">
-          <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-            <SkinCard name="Steve" model="classic" worn={!worn} onSelect={() => act(() => api.EquipSkin(''))} />
-            {skins?.skins.map((k) => (
-              <SkinCard key={k.id} name={k.name} png={k.png} model={k.model} worn={k.id === worn?.id} onSelect={() => act(() => api.EquipSkin(k.id))}
-                onEdit={() => go({ name: 'skinEditor', id: k.id })} onDelete={() => setDeleting(k)} />
-            ))}
+        <SegmentedControl className="self-start" aria-label={s.title} value={tab} onChange={(v) => { setTab(v); setError(null) }} options={[
+          { value: 'library', label: `${s.library} (${(skins?.skins.length ?? 0) + 1})` },
+          { value: 'find', label: s.find.tab },
+        ]} />
+        <Feedback error={error} note={null} onClearNote={clearNote} />
+        {tab === 'find' && <SkinBrowser onPick={(k) => read(() => api.DownloadSkin(k.hash, k.name || s.models[k.model], k.model))} />}
+        {tab === 'library' && <>
+          <DropZone prominent text={s.drop} hint={s.dropHint}>
+            <Button variant="secondary" onClick={() => read(api.PickSkinFile)}><Folder /> {s.browse}</Button>
+          </DropZone>
+          {/* Padded so the cards' shadows and the worn card's outline are not clipped by the scroll box. */}
+          <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-3 py-2">
+            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+              <SkinCard name="Steve" model="classic" worn={!worn} onSelect={() => act(() => api.EquipSkin(''))} />
+              {skins?.skins.map((k) => (
+                <SkinCard key={k.id} name={k.name} png={k.png} model={k.model} worn={k.id === worn?.id} onSelect={() => act(() => api.EquipSkin(k.id))}
+                  onEdit={() => go({ name: 'skinEditor', id: k.id })} onDelete={() => setDeleting(k)} />
+              ))}
+            </div>
           </div>
-        </div>
+        </>}
       </section>
 
+      {/* Over the page, not in it: a notice in the flow would push the grid from under the pointer while browsing. */}
+      <div className="fixed bottom-5 right-8 z-60 w-80"><Feedback error={null} note={note} onClearNote={clearNote} /></div>
       {file && (
         <AddSkinDialog file={file} onClose={() => setFile(null)} onAdded={(k, wear) => {
-          setFile(null)
+          setFile(null); setNote(fmt(s.find.added, { name: k.name }))
           act(async () => { if (wear) await api.EquipSkin(k.id) })
         }} />
       )}

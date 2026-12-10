@@ -13,6 +13,10 @@ account. Every profile has its own library.
   and you can wear it right away.
 - Library: click a card to wear that skin. Edit and Delete appear when you hover
   over a card. Steve is always there as the default.
+- Find skins: browse public skins from [laby.net](https://laby.net/skins).
+  Search with one English word (knight, hoodie, creeper) or look at what is
+  Trending or Most worn. Click one to see it turn, name it and wear it. It needs
+  an internet connection; skins you added stay with you offline.
 - New skin opens the editor on a blank Steve (or Alex for a Slim skin).
 
 The skin you wear is used by every instance of your profile from the next Play,
