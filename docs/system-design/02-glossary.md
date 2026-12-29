@@ -15,6 +15,8 @@ reads; code name is what appears in the source.
 | **Server** | An instance you *host* (`Server = true`): its `.minecraft` is the server folder. Listed on the Servers page. Same store as instances. |
 | **Owner** | The profile that owns an instance. Each profile only sees its own. |
 | **Dashboard** | Code name of the Instances page (grid of instance cards + "last played" panel). |
+| **Play / Develop** | The two modes of the sidebar. Play has the pages for playing, Develop the creator tools. Code: `Mode` in `utils/modes.ts`. |
+| **Texture pack** | A resource pack made in the launcher (Develop, code: `development` and `packEditor`). Belongs to a profile. |
 | **Skin** | A player texture (PNG, *classic* or *slim* model) in the skin library. One skin is *equipped* per profile. |
 
 ## Minecraft concepts

@@ -1,7 +1,7 @@
 # Developer mode: plan
 
-Status: planned, nothing on this page is built yet. The texture pack maker it
-builds on is done and merged. Phase 0 is done except for one check on Windows and
+Status: the Play and Develop modes (phase 1) are built, the rest is planned. The
+texture pack maker it builds on is done and merged. Phase 0 is done except for one check on Windows and
 macOS: see its [results](phase-0.md) and the
 [mockups](../design-planning/developer-mode.html).
 
@@ -110,7 +110,7 @@ Two words that are easy to mix up:
 
 | ID | Name | Actor | Priority |
 |----|------|-------|----------|
-| UC-17 | Switch between Play and Develop | Player | Must |
+| [UC-17](../product/use-cases.md#uc-17-switch-between-play-and-develop) | Switch between Play and Develop (built) | Player | Must |
 | UC-18 | Make a block or item model | Creator | Must |
 | UC-19 | Make a large block | Creator | Must |
 | UC-20 | Make and animate a mob model | Creator | Should |
@@ -121,17 +121,6 @@ Two words that are easy to mix up:
 | UC-25 | Add behaviour by hand | Modder | Must |
 | UC-26 | Test the mod in Minecraft | Creator | Must |
 | UC-27 | Export the finished mod | Creator | Must |
-
-### UC-17 Switch between Play and Develop
-
-Requirements: FR-11
-
-1. The player presses **Develop** in the Play | Develop switch.
-2. The sidebar changes to Texture packs, Models, GUIs and Mods.
-3. The launcher opens the page last used in that mode.
-
-- 1a. A game, server, download or build is running: it continues, and Activity
-  shows it in both modes.
 
 ### UC-18 Make a block or item model
 
@@ -281,16 +270,8 @@ Requirements: FR-18.7 to FR-18.9
 Must: the feature does not work without it. Should: important, but it can come
 later. Could: nice to have.
 
-### FR-11 Modes (F-35)
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-11.1 | The sidebar shall have a Play \| Develop switch at its top, also in its folded form. | Must |
-| FR-11.2 | Play shall show Instances, Servers, Skins and Addons. Develop shall show Texture packs, Models, GUIs and Mods. | Must |
-| FR-11.3 | The main button shall follow the page: New model, New GUI, New mod, New texture pack. | Must |
-| FR-11.4 | A new profile shall start in Play. The mode and its last page shall be remembered per profile. | Must |
-| FR-11.5 | Activity and the account menu shall be the same in both modes, and switching shall never stop anything. | Must |
-| FR-11.6 | Projects shall belong to a profile. Removing the profile shall move them to the remaining one, like skins. | Must |
+FR-11 (the two modes) is built: see the
+[functional requirements](../product/functional-requirements.md#fr-11-play-and-develop).
 
 ### FR-12 Model maker (F-36, F-37)
 
@@ -552,10 +533,12 @@ section 1.
 
 ### Phase 1: Play and Develop (F-35)
 
-- [ ] Add the switch to the sidebar, with both page lists and their main button.
-- [ ] Remember the mode and page per profile.
-- [ ] Move Texture packs from its own sidebar entry into Develop.
-- [ ] Update Back, the glossary and the navigation page.
+- [x] Add the switch to the sidebar, with both page lists and their main button.
+      Models, GUIs and Mods say "Soon" and cannot be opened until their phase
+      gives them a `page` in `Sidebar.tsx` and `utils/modes.ts`.
+- [x] Remember the mode and page per profile.
+- [x] Move Texture packs from its own sidebar entry into Develop.
+- [x] Update Back, the glossary and the navigation page.
 
 ### Phase 2: Block and item models (F-36, F-37)
 

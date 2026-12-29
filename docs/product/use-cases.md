@@ -45,9 +45,10 @@ flowchart LR
     UC14([UC-14 Manage skins])
     UC15([UC-15 Update the launcher])
     UC16([UC-16 Close with servers running])
+    UC17([UC-17 Switch between Play and Develop])
   end
 
-  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15
+  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15 & UC17
   Host --- UC11 & UC12 & UC13 & UC16
   Friend --- UC12
 
@@ -76,6 +77,7 @@ flowchart LR
 | UC-14 | Manage skins | Player | Should |
 | UC-15 | Update the launcher | Player | Should |
 | UC-16 | Close with servers running | Host | Must |
+| UC-17 | Switch between Play and Develop | Player | Must |
 
 ---
 
@@ -412,3 +414,20 @@ Main flow
 Alternative flows
 
 - 3a. Cancel: nothing changes.
+
+## UC-17 Switch between Play and Develop
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-11 |
+
+Main flow
+
+1. The player presses Develop in the Play | Develop switch.
+2. The sidebar changes to Texture packs, Models, GUIs and Mods.
+3. The system opens the page last used in that mode.
+
+Alternative flows
+
+- 1a. A game, server or download is running: it continues, and Activity shows it in both modes.

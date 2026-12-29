@@ -14,10 +14,10 @@ What the launcher is and what it must do. Start here to understand the app.
 | Page | What it covers |
 |------|----------------|
 | [Product overview](product/overview.md) | What Udeos is, the problem it solves, audience, core concepts, scope and limits |
-| [Feature catalogue](product/features.md) | Every feature (F-01 to F-32), screen by screen |
-| [Functional requirements](product/functional-requirements.md) | What the system must do, numbered and prioritised (FR-01 to FR-09) |
+| [Feature catalogue](product/features.md) | Every feature (F-01 to F-35), screen by screen |
+| [Functional requirements](product/functional-requirements.md) | What the system must do, numbered and prioritised (FR-01 to FR-11) |
 | [Non-functional requirements](product/non-functional-requirements.md) | Performance, reliability, security, usability, i18n, portability (NFR-01 to NFR-43) |
-| [Use cases](product/use-cases.md) | Actors, the use case diagram and sixteen use cases with their flows |
+| [Use cases](product/use-cases.md) | Actors, the use case diagram and seventeen use cases with their flows |
 
 ## Design planning
 
@@ -37,7 +37,7 @@ repository so the textures load.
 
 | Page | What it covers |
 |------|----------------|
-| [Developer mode](developer-mode/README.md) | Play and Develop modes, the 3D model maker, the mod maker and the GUI maker: use cases, requirements and tasks |
+| [Developer mode](developer-mode/README.md) | What is planned for Develop: the 3D model maker, the mod maker and the GUI maker: use cases, requirements and tasks |
 | [Developer mode: phase 0](developer-mode/phase-0.md) | What was measured and tried by hand before building it |
 
 ## User guide

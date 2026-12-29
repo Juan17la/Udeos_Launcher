@@ -41,8 +41,9 @@ Every feature of Udeos Launcher, grouped by area. Each feature carries an ID
 | F-30 | Shell | Safe close with running servers |
 | F-31 | Shell | Privacy and terms |
 | F-32 | Tooling | Command line tool (`udeoscli`) |
-| F-33 | Development | Texture pack maker |
-| F-34 | Development | Test a texture pack in Minecraft |
+| F-33 | Develop | Texture pack maker |
+| F-34 | Develop | Test a texture pack in Minecraft |
+| F-35 | Shell | Play and Develop modes |
 
 ## Account and profiles
 
@@ -261,7 +262,7 @@ A local Yggdrasil-compatible skin server and authlib-injector make the worn
 skin visible in singleplayer on every version and on the player's own servers
 set to Udeos players.
 
-## Development
+## Develop
 
 ### F-33 Texture pack maker
 
@@ -285,11 +286,18 @@ open game (with F3+T before 1.14.4). Minecraft 1.8 and newer.
 ### F-27 Sidebar and navigation
 
 The launcher draws its own title bar: sidebar toggle, brand, minimize, maximize
-and close (macOS keeps its own buttons). Under it, a left sidebar with a contextual primary button (New Instance, New
-Server, New skin, New texture pack), Instances, Servers, Skins, Addons and Development, then
+and close (macOS keeps its own buttons). Under it, a left sidebar with the Play | Develop switch, a contextual primary button
+(New Instance, New Server, New skin, New texture pack), the pages of the open mode, then
 Activity and the profile. Below 1000 px, or when collapsed (remembered),
 it folds to an icon rail. Pages with a parent show "Back to ..." that
 restores the previous page, its tab, filters and scroll position.
+
+### F-35 Play and Develop modes
+
+A switch at the top of the sidebar. Play has Instances, Servers, Skins and
+Addons; Develop has Texture packs, and Models, GUIs and Mods marked Soon until
+they are built. Each profile returns to the mode and page it left, also after
+closing the launcher. Switching never stops a game, a server or a download.
 
 ### F-28 Activity tray and notices
 

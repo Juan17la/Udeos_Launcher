@@ -55,6 +55,8 @@ notification in the corner so you can keep using the launcher.
 
 ## The main screens
 
+The switch at the top of the sidebar has two sides. Play is for playing:
+
 | Screen | What it is for |
 |--------|----------------|
 | Instances | Your instances, with the last one you played on the left. |
@@ -62,7 +64,10 @@ notification in the corner so you can keep using the launcher.
 | Skins | Your skin library and editor. See [Skins](skins.md). |
 | Addons | Mods, datapacks, resource packs, shaders and modpacks from Modrinth. See [Addons](addons.md). |
 
-The Activity button in the navigation bar shows everything that is running in
+Develop is for making your own things: [texture packs](texture-packs.md) today, and
+models, GUIs and mods later. The launcher opens where you left it.
+
+The Activity button in the sidebar shows everything that is running in
 the background: downloads, installs and new servers being prepared.
 
 ## Profiles

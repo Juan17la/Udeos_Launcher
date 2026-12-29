@@ -136,7 +136,7 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 
 | ID | Requirement | Priority | Feature |
 |----|-------------|----------|---------|
-| FR-09.1 | The system shall provide persistent navigation to Instances, Servers, Skins, Addons and Development, plus a contextual primary action. | Must | F-27 |
+| FR-09.1 | The system shall provide persistent navigation to the pages of the open mode (FR-11), plus a contextual primary action. | Must | F-27 |
 | FR-09.2 | The sidebar shall fold to an icon rail below 1000 px wide or on request, and remember the choice. | Should | F-27 |
 | FR-09.3 | Every non-root page shall offer Back to the previous page, restoring its tab and scroll position; Back from an empty history shall go to Instances. | Must | F-27 |
 | FR-09.4 | The system shall list running jobs, open games and running servers in an always-present Activity tray, with Cancel and Close game. | Must | F-28 |
@@ -146,7 +146,7 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | FR-09.8 | The system shall show the privacy terms on demand, listing every external service. | Must | F-31 |
 | FR-09.9 | Backend failures shall reach the player as a short headline plus the detailed message. | Must | all |
 
-## FR-10 Development
+## FR-10 Texture packs
 
 | ID | Requirement | Priority | Feature |
 |----|-------------|----------|---------|
@@ -161,3 +161,14 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | FR-10.9 | The system shall show the latest changes in the open game on request (1.14.4 and newer; F3+T before). | Must | F-34 |
 | FR-10.10 | The editor shall make a selected area, slot or part of a screen fully or partly transparent. | Must | F-33 |
 | FR-10.11 | The editor shall change the look, color, opacity and edge of all, some or one of a screen's slots, and keep them over images that cover the screen. | Must | F-33 |
+
+## FR-11 Play and Develop
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-11.1 | The sidebar shall have a Play \| Develop switch at its top, also in its folded form. | Must | F-35 |
+| FR-11.2 | Play shall show Instances, Servers, Skins and Addons. Develop shall show Texture packs, Models, GUIs and Mods; those not built yet shall say so and not open. | Must | F-35 |
+| FR-11.3 | The main button shall follow the page. | Must | F-35 |
+| FR-11.4 | A new profile shall start in Play. The mode and the last page of each mode shall be remembered per profile. | Must | F-35 |
+| FR-11.5 | Activity and the account menu shall be the same in both modes, and switching shall never stop anything. | Must | F-35 |
+| FR-11.6 | Projects shall belong to a profile. Removing the profile shall move them to the remaining one, like skins. | Must | F-35 |

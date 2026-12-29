@@ -2,7 +2,7 @@
 
 ## What the player sees
 
-The Skins page (nav: Instances · Servers · Skins · Addons · Development) fits the
+The Skins page (in Play: Instances · Servers · Skins · Addons) fits the
 window: the page itself never scrolls, only the library does, inside its
 box. It shows:
 

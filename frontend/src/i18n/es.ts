@@ -3,7 +3,7 @@ import type { Dict } from './en'
 const es: Dict = {
   app: { name: 'Udeos Launcher' },
   nav: {
-    dashboard: 'Instancias', servers: 'Servidores', skins: 'Skins', development: 'Desarrollo', search: 'Complementos', newInstance: 'Nueva instancia', privacy: 'Privacidad y términos', collapse: 'Contraer barra lateral', expand: 'Expandir barra lateral', minimize: 'Minimizar', maximize: 'Maximizar', restore: 'Restaurar',
+    mode: 'Modo', play: 'Jugar', develop: 'Crear', dashboard: 'Instancias', servers: 'Servidores', skins: 'Skins', search: 'Complementos', models: 'Modelos', guis: 'GUIs', mods: 'Mods', soon: 'Pronto', newInstance: 'Nueva instancia', privacy: 'Privacidad y términos', collapse: 'Contraer barra lateral', expand: 'Expandir barra lateral', minimize: 'Minimizar', maximize: 'Maximizar', restore: 'Restaurar',
     addProfile: 'Añadir perfil', removeProfile: 'Quitar perfil',
     theme: 'Tema',
   },
@@ -233,7 +233,6 @@ const es: Dict = {
     },
   },
   dev: {
-    title: 'Desarrollo', subtitle: 'Crea tus propias cosas para Minecraft.',
     packs: 'Paquetes de texturas', packsHint: 'Repinta objetos, bloques y pantallas, y míralos en el juego con un clic.',
     new: 'Nuevo paquete', open: 'Abrir un paquete existente', drop: 'Suelta un paquete de texturas para seguir trabajando en él', settings: 'Ajustes del paquete',
     changed: 'Cambiadas: {n}', untouched: 'Aún sin cambios', edited: 'Editado {when}',

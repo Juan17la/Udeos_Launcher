@@ -1,7 +1,6 @@
 # Texture packs: the editor and the test game
 
-The Development page holds the creator tools. The first is the texture pack
-maker. The Go side is `internal/texpack` (storage, the game's textures and
+Texture packs is the first page of Develop. The Go side is `internal/texpack` (storage, the game's textures and
 models, versions, the finished pack) and `internal/core/testpack.go` (the test
 instance); the editor is `frontend/src/screens/development/`.
 

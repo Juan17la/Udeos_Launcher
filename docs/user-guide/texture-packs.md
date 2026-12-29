@@ -1,15 +1,15 @@
 # Make a texture pack
 
-Development, in the sidebar, is where you make your own things for Minecraft.
-Its first tool is the texture pack maker: repaint items, blocks and the game's
-screens, and see them in Minecraft with one click. It works with Minecraft 1.8
-and newer.
+Develop, at the top of the sidebar, is where you make your own things for
+Minecraft; Play takes you back to your instances. The first tool in Develop is the
+texture pack maker: repaint items, blocks and the game's screens, and see them in
+Minecraft with one click. It works with Minecraft 1.8 and newer.
 
 ![The texture pack editor](../assets/screenshots/texture-pack.png)
 
 ## Start a pack
 
-1. Open Development and press New texture pack.
+1. Press Develop at the top of the sidebar, then New texture pack.
 2. Give it a name and choose the Minecraft version it is for.
 3. Choose a texture size. 16×16 is Minecraft's own; larger sizes give you more
    pixels to draw with. Screens start at 1024 pixels wide at most. You can change
@@ -41,7 +41,7 @@ tells you when that happens: paint those in greys.
   brush size move under the picture, and so does Make transparent when something
   is selected. The launcher's own sidebar is folded while you paint; the button in
   the title bar opens it.
-- **Back**: the texture you had open before, then the list, then Development.
+- **Back**: the texture you had open before, then the list, then Texture packs.
 
 ## Paint
 

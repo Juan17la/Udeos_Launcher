@@ -6,6 +6,7 @@ import { api, inWails, on } from '../api/bridge'
 import type { AIIntent, CustomColors, Instance, Profile, ProjectType, SearchResult, Server, SkinLibrary } from '../api/types'
 import { useLaunchController, LaunchController } from './useLaunchController'
 import { useContentQueue, ContentQueue } from './useContentQueue'
+import { forgetPlace, keepPlace, readPlace, visit } from '../utils/modes'
 import { applyTheme, DEFAULT_COLORS, isDark, Theme } from '../utils/theme'
 
 export type { LaunchState } from './useLaunchController'
@@ -35,7 +36,7 @@ export type Screen =
   | { name: 'skins' }
   /** id: the library skin to edit; none paints a new one. */
   | { name: 'skinEditor'; id?: string }
-  /** The creator tools. create: opens on the New pack form (a new number each time it is asked for). */
+  /** Texture packs, in Develop. create: opens on the New pack form (a new number each time it is asked for). */
   | { name: 'development'; create?: number }
   /** texture: the one being painted; none shows the list to choose from. */
   | { name: 'packEditor'; id: string; texture?: string }
@@ -111,6 +112,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Two frames: the restored screen commits, then its (cached) content lays out.
     requestAnimationFrame(() => requestAnimationFrame(() => scroller()?.scrollTo({ top: last?.scrollY ?? 0 })))
   }, [history])
+  /** Where the profile left off, with nothing behind it: at start, and after changing profile. */
+  const resume = useCallback((nickname: string) => {
+    const place = readPlace(nickname)
+    setNav({ screen: { name: place[place.mode] }, history: [], cameBack: false })
+  }, [])
   const [instances, setInstances] = useState<Instance[]>([])
   const [servers, setServers] = useState<Server[]>([])
   const [privacyOpen, setPrivacyOpen] = useState(false)
@@ -130,7 +136,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const launch = useLaunchController(refreshInstances)
   const content = useContentQueue(refreshInstances)
 
-  // Boot: load the profile; go straight to the dashboard when one exists.
+  // Boot: load the profile; go straight to where it left off when one exists.
   useEffect(() => {
     api.GetProfile().then(async (st) => {
       setThemeState(st.profile.theme); setColorsState(st.profile.colors ?? DEFAULT_COLORS)
@@ -138,7 +144,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (st.exists) {
         setProfile(st.profile)
         await refreshInstances()
-        go({ name: 'dashboard' })
+        resume(st.profile.nickname)
       }
       // Dev only (vite in a browser): ?screen=login | create | search | skins | skinEditor[:<id>] | development | packEditor:<id> | instance:<id> jumps straight to a screen.
       if (!inWails) {
@@ -161,6 +167,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = language
   }, [theme, colors, language])
 
+  useEffect(() => {
+    if (profile && screen.name !== 'login') keepPlace(profile.nickname, visit(readPlace(profile.nickname), screen))
+  }, [profile, screen])
+
   const persistPrefs = useCallback(async (patch: Partial<Profile>) => {
     if (!profile) return
     const saved = await api.SaveProfile({ ...profile, ...patch })
@@ -182,7 +192,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Each profile has its own instances, skins, language and theme: after a
   // switch (or a removal, whose instances and skins move to the active
   // profile) they are reloaded (skins follow `profile`) and the player lands
-  // on the dashboard, since the page they were on may belong to the other profile.
+  // where that profile left off, since the page they were on may belong to the other one.
   // Everything is read first and set together, so the page changes once: never the new name over
   // the old instances, or the new instances with the old face.
   const switchTo = useCallback(async (patch: Partial<Profile>) => {
@@ -191,13 +201,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [i, s, k] = await Promise.all([api.ListInstances(), api.ListServers(), api.ListSkins()])
     setProfile(saved); setThemeState(saved.theme); setColorsState(saved.colors); setLanguageState(saved.language)
     setInstances(i); setServers(s); setSkins(k)
-    go({ name: 'dashboard' })
-  }, [profile, go])
+    resume(saved.nickname)
+  }, [profile, resume])
   const setNickname = useCallback((name: string, prefs?: { language: Language; theme: Theme; colors: CustomColors }) => switchTo({ nickname: name, nicknames: [name, ...(profile?.nicknames ?? [])], ...prefs }), [switchTo, profile])
-  const removeNickname = useCallback((name: string) => {
+  const removeNickname = useCallback(async (name: string) => {
     const rest = (profile?.nicknames ?? []).filter((n) => n !== name)
-    if (rest.length === 0) return Promise.resolve()
-    return switchTo({ nicknames: rest, nickname: name === profile?.nickname ? rest[0] : profile?.nickname })
+    if (rest.length === 0) return
+    await switchTo({ nicknames: rest, nickname: name === profile?.nickname ? rest[0] : profile?.nickname })
+    forgetPlace(name) // the same name added again is a new profile
   }, [switchTo, profile])
 
   const saveProfile = useCallback(async (p: Profile) => {

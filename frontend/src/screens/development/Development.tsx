@@ -16,7 +16,7 @@ import { DropArea } from '../instance/TabParts'
 import type { PackImport, TexturePack } from '../../api/types'
 import PackForm from './PackForm'
 
-/** The creator tools, a section each. For now: texture packs, as cards that open the editor. */
+/** Texture packs, as cards that open the editor. */
 export default function Development({ create }: { create?: number }) {
   const { t, go, cameBack } = useApp()
   const d = t.dev
@@ -36,16 +36,15 @@ export default function Development({ create }: { create?: number }) {
   useEffect(() => onFileDrop((paths) => { read(paths[0]) }), [read])
   return (
     <main className="flex flex-col gap-6 pt-8 px-8 pb-10">
-      <div>
-        <h2 className="mb-1 flex items-center gap-3"><PixelIcon name="diamond_pickaxe" size={32} />{d.title}</h2>
-        <p className="m-0 text-muted">{d.subtitle}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="mb-1 flex items-center gap-3"><PixelIcon name="diamond_pickaxe" size={32} />{d.packs}</h2>
+          <p className="m-0 text-muted">{d.packsHint}</p>
+        </div>
+        <Button variant="secondary" size="sm" title={d.drop} onClick={() => api.PickTexturePack().then(read, (e) => setError(messageOf(e)))}><span className="flex text-primary-hover"><Folder size={13} /></span>{d.open}</Button>
       </div>
       {error && <ErrorMessage message={error} onDismiss={() => setError(null)} />}
       <DropArea className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div><h3 className="mb-1">{d.packs}</h3><p className="m-0 text-sm text-muted">{d.packsHint}</p></div>
-          <Button variant="secondary" size="sm" title={d.drop} onClick={() => api.PickTexturePack().then(read, (e) => setError(messageOf(e)))}><span className="flex text-primary-hover"><Folder size={13} /></span>{d.open}</Button>
-        </div>
         <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))' }}>
           {packs?.map((p) => <PackCard key={p.id} pack={p} onSettings={() => setForm({ pack: p })} onDelete={() => setDeleting(p)} />)}
           {packs && <NewTile label={d.new} icon="diamond_pickaxe" onClick={() => setForm({})} />}

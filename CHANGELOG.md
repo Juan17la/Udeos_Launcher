@@ -7,7 +7,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- Make your own texture packs. The new Development section has a pixel editor
+- Play and Develop: a switch at the top of the sidebar. Play is the launcher you
+  know; Develop is for making your own things, starting with texture packs. The
+  launcher now opens where you left it, for each profile.
+- Make your own texture packs. Texture packs, in Develop, has a pixel editor
   for items, blocks and the game's screens, starting from Minecraft's own
   textures and at any size you like. Paint flat or right on the 3D model, use
   layers, shading and mirror painting, or drop in your own images and make them

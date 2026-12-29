@@ -1,7 +1,7 @@
 const en = {
   app: { name: 'Udeos Launcher' },
   nav: {
-    dashboard: 'Instances', servers: 'Servers', skins: 'Skins', development: 'Development', search: 'Addons', newInstance: 'New Instance', privacy: 'Privacy & Terms', collapse: 'Collapse sidebar', expand: 'Expand sidebar', minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore',
+    mode: 'Mode', play: 'Play', develop: 'Develop', dashboard: 'Instances', servers: 'Servers', skins: 'Skins', search: 'Addons', models: 'Models', guis: 'GUIs', mods: 'Mods', soon: 'Soon', newInstance: 'New Instance', privacy: 'Privacy & Terms', collapse: 'Collapse sidebar', expand: 'Expand sidebar', minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore',
     theme: 'Theme',
     addProfile: 'Add profile', removeProfile: 'Remove profile',
   },
@@ -232,7 +232,6 @@ const en = {
     },
   },
   dev: {
-    title: 'Development', subtitle: 'Make your own things for Minecraft.',
     packs: 'Texture packs', packsHint: 'Repaint items, blocks and screens, and see them in the game with one click.',
     new: 'New texture pack', open: 'Open an existing pack', drop: 'Drop a texture pack to keep working on it', settings: 'Pack settings',
     changed: 'Changed: {n}', untouched: 'Nothing changed yet', edited: 'Edited {when}',

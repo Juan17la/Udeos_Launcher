@@ -80,8 +80,8 @@ derived with contrast checked) use the same tokens with other values.
   the hops, drops and nudges.
 - **Shell.** Our own title bar (`organisms/TitleBar`: sidebar toggle, brand,
   minimize, maximize, close; the whole bar drags the window, a double click
-  maximizes it) over a left sidebar (the contextual New button, Instances,
-  Servers, Skins, Addons, then Activity and the profile at the bottom). `main.go`
+  maximizes it) over a left sidebar (the Play | Develop switch, the contextual New button, the
+  pages of that mode, then Activity and the profile at the bottom). `main.go`
   opens the window frameless; macOS keeps its traffic lights over the bar. Under
   1000px, or with the toggle (remembered in
   `udeos.sideRail`; the texture editor starts folded and has its own, `udeos.editor.sideRail`), the sidebar folds to an icon rail; style both with the `rail:` variant. A page that has a parent shows a Back row

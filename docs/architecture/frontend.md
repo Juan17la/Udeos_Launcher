@@ -125,13 +125,20 @@ from a project's Details returns to Addons with its instance lock intact,
 and from there to the instance page. Login and the dashboard are roots:
 nothing behind them, and Back never returns to the login screen.
 
+The sidebar has two modes, Play and Develop, each with its own pages
+(`utils/modes.ts`). The open mode is not stored in the state: it follows from the
+screen, so Back crosses between them by itself. The mode and the last page of each
+are kept per profile in `localStorage` (`udeos.place.<nickname>`), read at start and
+after changing profile. Develop's pages are loaded when first opened (`lazy` in
+`App.tsx`), so Play does not pay for them.
+
 The navigation bar carries Instances, Addons, the account menu (theme,
 language, Privacy & Terms) and New Instance. It is `sticky top-0` on the
 canvas colour, so the main options stay in view while a page scrolls; the
 sticky side panels sit under it (`top-24`), or under the back button on
 pages that have one (`top-30`).
 
-- **Development**: a card per texture pack, New texture pack, Open an existing
+- **Texture packs** (`development/Development`, in Develop): a card per texture pack, New texture pack, Open an existing
   pack. A pack opens the editor (`development/PackEditor`): named tools on
   the left (Arrange, Paint; the names fold away), the flat canvas and the 3D model
   (or the game screen) in the middle, and the options on the right, in tabs (Tool,
