@@ -109,7 +109,7 @@ func (s *Store) saveVersionLocked(id, label, kind string) error {
 		if err != nil {
 			return err
 		}
-		if err := writeFile(dst, raw); err != nil {
+		if err := WriteFile(dst, raw); err != nil {
 			return err
 		}
 	}
@@ -117,7 +117,7 @@ func (s *Store) saveVersionLocked(id, label, kind string) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(s.path(id, "versions", strconv.Itoa(v.ID)+".json"), raw)
+	return WriteFile(s.path(id, "versions", strconv.Itoa(v.ID)+".json"), raw)
 }
 
 // Versions lists the saved versions, newest first.

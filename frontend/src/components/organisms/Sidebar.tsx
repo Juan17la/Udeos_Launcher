@@ -18,6 +18,7 @@ export default function Sidebar() {
   const make = current === 'servers' ? { label: t.servers.new, go: () => go({ name: 'create', server: true }) }
     : current === 'skins' ? { label: t.skins.new, go: () => go({ name: 'skinEditor' }) }
     : current === 'development' ? { label: t.dev.new, go: () => go({ name: 'development', create: Date.now() }) }
+    : current === 'models' ? { label: t.models.new, go: () => go({ name: 'models', create: Date.now() }) }
     : { label: t.nav.newInstance, go: () => go({ name: 'create' }) }
   // No page: planned (docs/developer-mode), shown so the player knows what is coming.
   const items: { page?: Page; label: string; icon: ReactNode }[] = mode === 'play' ? [
@@ -27,7 +28,7 @@ export default function Sidebar() {
     { page: 'search', label: t.nav.search, icon: <Package /> },
   ] : [
     { page: 'development', label: t.dev.packs, icon: <Brush size={18} /> },
-    { label: t.nav.models, icon: <Cube /> },
+    { page: 'models', label: t.nav.models, icon: <Cube /> },
     { label: t.nav.guis, icon: <Tiles size={18} /> },
     { label: t.nav.mods, icon: <Package /> },
   ]

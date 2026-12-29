@@ -6,7 +6,8 @@ import { signal } from '../../hooks/useSignal'
 import { encodeAway } from '../../utils/encodeAway'
 import { compose, docOf, resizeDoc, type Doc, type Pixels } from '../../utils/pixels'
 import { dropCanvas, passCanvas, readPicture, unpackLayers } from '../../utils/picture'
-import type { TexturePack } from '../../api/types'
+import type { TextureFile } from '../../api/types'
+import type { Model } from '../../utils/model'
 
 /** What undo may keep: this many steps, and about this many bytes of pictures. */
 const UNDO_STEPS = 200, UNDO_BYTES = 256e6
@@ -14,6 +15,12 @@ const UNDO_STEPS = 200, UNDO_BYTES = 256e6
  *  screens are 256 pixels to begin with, and four times that is as sharp as most
  *  windows show them. A large screen shows more: the size can be raised by hand. */
 const START_SIDE = 1024
+
+/** Where textures are read from and saved to: a texture pack, or a 3D model, which comes with its shape. */
+export type TextureHome = { read: (id: string, path: string) => Promise<TextureFile & { model?: Model }>; save: (id: string, path: string, doc: Doc, png: string, layers: string) => Promise<void> }
+const PACK: TextureHome = { read: (id, path) => api.GetTexture(id, path, false), save: (id, path, _doc, png, layers) => api.SaveTexture(id, path, png, layers) }
+/** The save made when an editor closes: a list that shows pictures waits for it. */
+export const lastSave = { done: Promise.resolve() }
 
 /** The newest steps that fit. Layers that did not change are the same bytes in every step, so they count once. */
 function trimmed(steps: Doc[]): Doc[] {
@@ -32,7 +39,7 @@ function trimmed(steps: Doc[]): Doc[] {
  *  canvases draw from without rendering anything; `commit` makes it a step in
  *  undo and saves it shortly after. Everything that leaves the texture or
  *  hands the pack to the game calls `flush` first. */
-export function useTexture(pack: TexturePack | undefined, onSaved: (path: string, edited: boolean, size: { w: number; h: number }) => void) {
+export function useTexture(pack: { id: string; scale: number } | undefined, onSaved: (path: string, edited: boolean, size: { w: number; h: number }) => void, home = PACK) {
   const { t } = useApp()
   const [path, setPath] = useState<string | null>(null)
   const [doc, setDoc] = useState<Doc | null>(null)
@@ -59,7 +66,7 @@ export function useTexture(pack: TexturePack | undefined, onSaved: (path: string
       chain.current = chain.current.then(async () => {
         try {
           const { png, layers } = await encodeAway(doc)
-          await api.SaveTexture(id, path, png, layers)
+          await home.save(id, path, doc, png, layers)
           setError(null); saved.current(path, true, doc)
         } catch (e) {
           pending.current ??= todo // kept, so the next change or flush tries again
@@ -69,8 +76,8 @@ export function useTexture(pack: TexturePack | undefined, onSaved: (path: string
       })
     }
     return chain.current
-  }, [id])
-  useEffect(() => () => { flush() }, [flush])
+  }, [id, home])
+  useEffect(() => () => { lastSave.done = flush() }, [flush])
 
   const show = (d: Doc | null) => { committed.current = d; setDoc(d); shown.set(d) }
   const changed = (d: Doc) => {
@@ -108,15 +115,16 @@ export function useTexture(pack: TexturePack | undefined, onSaved: (path: string
     await flush()
     if (!next) { setPath(null); show(null); return }
     try {
-      const f = await api.GetTexture(id, next, false)
+      const f = await home.read(id, next)
       let d = f.layers ? await unpackLayers(f.layers) : docOf(await readPicture(f.png), t.dev.editor.base)
       const k = Math.min(scale, Math.max(1, Math.floor(START_SIDE / Math.max(d.w, d.h))))
       if (!f.edited && k > 1 && next !== 'pack.png') d = resizeDoc(d, d.w * k, d.h * k)
+      if (f.model) d = { ...d, model: f.model }
       if (wanted.current !== next) return
       undo.current = []; redo.current = []
       setPath(next); show(d); setError(null)
     } catch (e) { setError(messageOf(e)) }
-  }, [id, scale, flush, t])
+  }, [id, scale, flush, t, home])
 
   return {
     path, /** The last finished state, what everything but the canvases shows. */ doc,

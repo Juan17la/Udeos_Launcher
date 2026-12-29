@@ -19,6 +19,7 @@ import (
 	"udeos/launcher/internal/jre"
 	"udeos/launcher/internal/launch"
 	"udeos/launcher/internal/loader"
+	"udeos/launcher/internal/models"
 	"udeos/launcher/internal/modinstall"
 	"udeos/launcher/internal/modpack"
 	"udeos/launcher/internal/modsearch"
@@ -58,6 +59,7 @@ type Launcher struct {
 	Modpacks  *modpack.Manager
 	Skins     *skin.Library
 	Packs     *texpack.Store
+	Models    *models.Store
 	OnGame    func(GameEvent)
 	// OnServer receives a server's console lines, and line == "" when its state changed.
 	OnServer func(id, line string)
@@ -95,6 +97,10 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 	if err != nil {
 		return nil, err
 	}
+	made, err := models.Open(dirs.ModelsDir())
+	if err != nil {
+		return nil, err
+	}
 	search := modsearch.New(dirs)
 	var l *Launcher
 	// Install progress also feeds servers that are getting ready (see feedServers).
@@ -112,6 +118,7 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 		Modpacks: modpack.New(dirs, search.Provider, store, reportContent),
 		Skins:    skins,
 		Packs:    packs,
+		Models:   made,
 		OnGame:   onGame, running: map[string]*exec.Cmd{}, ready: map[string]bool{}, stopped: map[string]bool{}, reloads: map[string]bool{}, servers: map[string]*serverProc{},
 	}
 	l.skinServer = sync.OnceValues(func() (*skin.Server, error) {

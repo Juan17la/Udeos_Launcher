@@ -137,7 +137,7 @@ func (s *Store) saveLocked(p *Project) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(filepath.Join(s.dir, p.ID, "project.json"), raw)
+	return WriteFile(filepath.Join(s.dir, p.ID, "project.json"), raw)
 }
 
 // Update applies fn to the pack and saves it.
@@ -169,6 +169,18 @@ func checkInfo(name string, scale int) (string, error) {
 
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 
+// Slug is a name as file names and the game's own names take it; "" when nothing of it is left.
+func Slug(name string) string {
+	return strings.Trim(slugRe.ReplaceAllString(strings.ToLower(name), "-"), "-")
+}
+
+// NewID makes a folder name no other project has.
+func NewID(name string) string {
+	slug, b := Slug(name), make([]byte, 3)
+	_, _ = rand.Read(b)
+	return strings.TrimPrefix(slug[:min(len(slug), 24)]+"-"+hex.EncodeToString(b), "-")
+}
+
 // Create starts a pack. src is an existing pack (.zip or folder) to go on editing, or "" for an empty one.
 func (s *Store) Create(owner, name, description, version string, scale int, src string) (Project, error) {
 	name, err := checkInfo(name, scale)
@@ -178,11 +190,8 @@ func (s *Store) Create(owner, name, description, version string, scale int, src 
 	if version == "" {
 		return Project{}, errors.New("pick a Minecraft version")
 	}
-	slug := strings.Trim(slugRe.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	b := make([]byte, 3)
-	_, _ = rand.Read(b)
 	now := time.Now()
-	p := Project{ID: strings.TrimPrefix(slug[:min(len(slug), 24)]+"-"+hex.EncodeToString(b), "-"), Name: name, Description: strings.TrimSpace(description), Version: version, Scale: scale, CreatedAt: now, UpdatedAt: now, Owner: owner}
+	p := Project{ID: NewID(name), Name: name, Description: strings.TrimSpace(description), Version: version, Scale: scale, CreatedAt: now, UpdatedAt: now, Owner: owner}
 	if err := os.MkdirAll(s.path(p.ID, "pack"), 0o755); err != nil {
 		return Project{}, err
 	}
@@ -338,7 +347,7 @@ func (s *Store) SaveTexture(id, path string, raw []byte, layers string) error {
 	// The game reads a texture's animation or border settings (.mcmeta) from the same pack as the picture.
 	if _, err := os.Stat(dst + ".mcmeta"); err != nil && s.jars[p.Version] != nil {
 		if meta, err := s.jars[p.Version].Read(path + ".mcmeta"); err == nil {
-			if err := writeFile(dst+".mcmeta", meta); err != nil {
+			if err := WriteFile(dst+".mcmeta", meta); err != nil {
 				return err
 			}
 		}
@@ -346,10 +355,10 @@ func (s *Store) SaveTexture(id, path string, raw []byte, layers string) error {
 	// Layers first: if the disk fills up in between, the older flat picture is still there.
 	if layers == "" {
 		_ = os.Remove(s.layersFile(id, path))
-	} else if err := writeFile(s.layersFile(id, path), []byte(layers)); err != nil {
+	} else if err := WriteFile(s.layersFile(id, path), []byte(layers)); err != nil {
 		return err
 	}
-	if err := writeFile(dst, raw); err != nil {
+	if err := WriteFile(dst, raw); err != nil {
 		return err
 	}
 	p.UpdatedAt = time.Now()
@@ -510,10 +519,24 @@ func (s *Store) Sync(id, dir string) error {
 	if err := mirror(dir, files, "pack.mcmeta"); err != nil {
 		return err
 	}
-	return writeFile(filepath.Join(dir, "pack.mcmeta"), meta)
+	return WriteFile(filepath.Join(dir, "pack.mcmeta"), meta)
 }
 
 var unsafeName = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]+`)
+
+// FreeZip is where <name>.zip can go in dir without replacing a file. fallback names it when nothing of name can be used.
+func FreeZip(dir, name, fallback string) string {
+	if name = strings.Trim(unsafeName.ReplaceAllString(name, " "), " ."); name == "" {
+		name = fallback
+	}
+	dst := filepath.Join(dir, name+".zip")
+	for n := 2; ; n++ {
+		if _, err := os.Stat(dst); errors.Is(err, fs.ErrNotExist) {
+			return dst
+		}
+		dst = filepath.Join(dir, fmt.Sprintf("%s (%d).zip", name, n))
+	}
+}
 
 // Export writes the finished pack as a .zip into dir, never over an existing file, and returns its path.
 func (s *Store) Export(id, dir string) (string, error) {
@@ -532,17 +555,7 @@ func (s *Store) Export(id, dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	name := strings.Trim(unsafeName.ReplaceAllString(p.Name, " "), " .")
-	if name == "" {
-		name = p.ID
-	}
-	dst := filepath.Join(dir, name+".zip")
-	for n := 2; ; n++ {
-		if _, err := os.Stat(dst); errors.Is(err, fs.ErrNotExist) {
-			break
-		}
-		dst = filepath.Join(dir, fmt.Sprintf("%s (%d).zip", name, n))
-	}
+	dst := FreeZip(dir, p.Name, p.ID)
 	if err := content.ZipDir(filepath.Join(tmp, "pack"), dst); err != nil {
 		_ = os.Remove(dst)
 		return "", err
@@ -579,7 +592,7 @@ func mirror(dir string, files map[string]string, keep ...string) error {
 		if have, err := os.ReadFile(dst); err == nil && bytes.Equal(have, raw) {
 			continue
 		}
-		if err := writeFile(dst, raw); err != nil {
+		if err := WriteFile(dst, raw); err != nil {
 			return err
 		}
 	}
@@ -595,8 +608,8 @@ func mirror(dir string, files map[string]string, keep ...string) error {
 
 const tmpSuffix = ".udeos-tmp"
 
-// writeFile replaces a file in one step, so a crash or a full disk never leaves half a picture.
-func writeFile(dst string, raw []byte) error {
+// WriteFile replaces a file in one step, so a crash or a full disk never leaves half a picture.
+func WriteFile(dst string, raw []byte) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}

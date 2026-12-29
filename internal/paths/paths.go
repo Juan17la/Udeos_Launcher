@@ -81,6 +81,9 @@ func (d Dirs) SkinsDir() string { return filepath.Join(d.Root, "skins") }
 // PacksDir holds the texture packs being made: one <id>/ per project.
 func (d Dirs) PacksDir() string { return filepath.Join(d.Root, "texturepacks") }
 
+// ModelsDir holds the 3D models being made: one <id>/ per model.
+func (d Dirs) ModelsDir() string { return filepath.Join(d.Root, "models") }
+
 // TestWorldFile is the texture pack test world built for a version, kept so the next pack gets a copy.
 func (d Dirs) TestWorldFile(version string) string {
 	return filepath.Join(d.Root, "cache", "testworlds", version+".zip")

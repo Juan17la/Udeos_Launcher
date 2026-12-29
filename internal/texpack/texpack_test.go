@@ -233,7 +233,7 @@ func TestModels(t *testing.T) {
 		t.Errorf("sword: %+v", ms)
 	}
 	// The pack's own model wins over the game's.
-	_ = writeFile(s.path(p.ID, "pack", "assets/minecraft/models/block/stone.json"), []byte(`{"parent":"block/cube_all","textures":{"all":"block/fire_0"}}`))
+	_ = WriteFile(s.path(p.ID, "pack", "assets/minecraft/models/block/stone.json"), []byte(`{"parent":"block/cube_all","textures":{"all":"block/fire_0"}}`))
 	if got := names(stone); !slices.Equal(got, []string{"block/a_stairs"}) {
 		t.Errorf("with the pack's model, stone is on %v", got)
 	}

@@ -172,3 +172,24 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | FR-11.4 | A new profile shall start in Play. The mode and the last page of each mode shall be remembered per profile. | Must | F-35 |
 | FR-11.5 | Activity and the account menu shall be the same in both modes, and switching shall never stop anything. | Must | F-35 |
 | FR-11.6 | Projects shall belong to a profile. Removing the profile shall move them to the remaining one, like skins. | Must | F-35 |
+
+## FR-12 Model maker
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-12.1 | The system shall create block and item models. No mod shall be needed. | Must | F-36 |
+| FR-12.2 | The editor shall add, copy, delete, move, resize and turn cubes, by mouse and by number, snapping to pixels (16 per block). | Must | F-36 |
+| FR-12.3 | The editor shall group cubes and set the pivot point of a cube or group. | Must | F-36 |
+| FR-12.4 | The editor shall offer undo and redo, mirror, hide and lock, and copy and paste between models. | Must | F-36 |
+| FR-12.5 | The editor shall paint on the model and on its flat texture with the texture pack maker's tools. | Must | F-36 |
+| FR-12.6 | The system shall lay out the texture automatically and keep the paint when cubes change. | Must | F-36 |
+| FR-12.7 | The editor shall apply Minecraft 26.3's limits and explain them. | Must | F-36 |
+| FR-12.8 | The editor shall start from ready-made shapes and from the game's own block and item models. | Should | F-36 |
+| FR-12.10 | A block model shall have a size in spaces, from 1 × 1 × 1 up to 8 per side. | Must | F-37 |
+| FR-12.11 | The system shall split a large block into one model per space by itself, with no visible seams. | Must | F-37 |
+| FR-12.12 | The system shall work out the block's solid shape from its cubes. Full and empty shall also be offered. | Must | F-37 |
+| FR-12.17 | The library shall show every model as a card with a preview, its name and type, and a search box. | Must | F-36 |
+| FR-12.18 | The system shall export a model as the game's files (`.json` and `.png`). | Should | F-36 |
+| FR-12.19 | The system shall import Minecraft `.json` models. | Should | F-36 |
+
+Numbers missing here are still [planned](../developer-mode/README.md#fr-12-model-maker-f-36-f-37).

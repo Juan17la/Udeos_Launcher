@@ -3,7 +3,7 @@
 // `window.runtime` (events, dialogs). When the page runs outside Wails
 // (`vite dev` in a browser), an in-memory mock stands in so the UI can be
 // worked on without building the desktop app.
-import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
+import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, MadeModel, ModelFile, ModelWork, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
 import { ICONS } from '../assets'
 
 type Backend = {
@@ -182,6 +182,22 @@ type Backend = {
   TestTexturePack(id: string): Promise<string>
   /** Sends the pack as it is now to the test instance; a running game reloads. */
   UpdateTexturePack(id: string): Promise<PackUpdate>
+  /** The active profile's 3D models, the last changed first, without their layers. */
+  ListModels(): Promise<MadeModel[]>
+  GetModel(id: string): Promise<MadeModel>
+  CreateModel(name: string, work: ModelWork): Promise<MadeModel>
+  SaveModel(id: string, work: ModelWork): Promise<void>
+  RenameModel(id: string, name: string): Promise<void>
+  DeleteModel(id: string): Promise<void>
+  /** Writes Minecraft's own files as a .zip into Downloads and returns its path. */
+  ExportModel(id: string): Promise<string>
+  /** File chooser for a .json; '' when cancelled. */
+  PickModelFile(): Promise<string>
+  ReadModelFile(path: string): Promise<ModelFile>
+  /** What the game has to start from. The first call downloads its jar (CancelDownload('models') stops it). */
+  GameModels(): Promise<string[]>
+  GameModel(name: string): Promise<PackModel>
+  GameTextures(): Promise<PackTexture[]>
   /** Stops a download: 'launch:<instance id>' (Play installing the game), 'content' (the running Addons install).
    *  The call it belongs to rejects with "context canceled" (see isCanceled). */
   CancelDownload(key: string): Promise<void>
@@ -250,6 +266,8 @@ export const appWindow = {
 /** A texture's picture for an <img>: as the pack has it now, or as a saved version had it. `stamp` changes when the pack does. */
 export const textureURL = (pack: string, path: string, stamp: string | number, version = 0) =>
   inWails ? `/media/texpack/${pack}/${version}/${path.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(stamp)}` : mockTextureURL(path)
+/** One of the game's own textures (Models). */
+export const gameTextureURL = (path: string) => (inWails ? `/media/gametex/${path.split('/').map(encodeURIComponent).join('/')}` : mockTextureURL(path))
 /** The browser mock has the launcher's own icons only. */
 const mockTextureURL = (path: string) => ICONS[path.split('/').pop()!.replace('.png', '')] ?? ''
 

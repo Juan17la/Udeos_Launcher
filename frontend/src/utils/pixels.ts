@@ -2,6 +2,8 @@
  * it, as plain functions over RGBA bytes (no DOM, see tests/pixels.test.ts).
  * A Doc is never changed in place, so undo is a list of the ones before it. */
 
+import type { Model } from './model.ts'
+
 export type Pixels = Uint8ClampedArray
 export type RGBA = [number, number, number, number]
 export type Point = [number, number]
@@ -14,7 +16,7 @@ export type Rect = [x: number, y: number, w: number, h: number]
 export type Float = { src: Image; x: number; y: number; w: number; h: number; angle: number; flipX: boolean; flipY: boolean; /** Averages when shrinking (photos); off keeps hard pixels. */ smooth: boolean }
 export type Layer = { id: number; name: string; visible: boolean; opacity: number; px: Pixels; float?: Float; /** The one the slots of a screen are drawn on (slots.ts). */ slots?: true }
 /** layers[0] is the bottom one; active is a layer id. */
-export type Doc = { w: number; h: number; layers: Layer[]; active: number }
+export type Doc = { w: number; h: number; layers: Layer[]; active: number; /** The model it is the texture of (model.ts): both change together, so they are one step in undo. */ model?: Model }
 /** Selected pixels (1), or null: everything. */
 export type Mask = Uint8Array | null
 

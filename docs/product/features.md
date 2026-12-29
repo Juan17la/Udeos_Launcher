@@ -44,6 +44,8 @@ Every feature of Udeos Launcher, grouped by area. Each feature carries an ID
 | F-33 | Develop | Texture pack maker |
 | F-34 | Develop | Test a texture pack in Minecraft |
 | F-35 | Shell | Play and Develop modes |
+| F-36 | Develop | Model maker |
+| F-37 | Develop | Large blocks |
 
 ## Account and profiles
 
@@ -281,13 +283,27 @@ Play opens the pack in an instance of its own, with a test world that has every
 block and item of the version. Update in game shows the latest changes in the
 open game (with F3+T before 1.14.4). Minecraft 1.8 and newer.
 
+### F-36 Model maker
+
+Blocks and items built from cubes, for Minecraft 26.3. Build moves, resizes,
+turns, mirrors and groups cubes by mouse or by number; Paint has the texture pack
+maker's tools, on the model and on its flat texture, which lays itself out. A model
+starts from a ready-made shape, one of the game's own or a `.json` file. A side can
+show the player's paint, a game texture or nothing. Work saves itself, and Download
+writes Minecraft's own files as a `.zip`.
+
+### F-37 Large blocks
+
+A block model can fill up to 8 spaces per side. The launcher splits it into one
+model per space and works out what of it is solid.
+
 ## Shell
 
 ### F-27 Sidebar and navigation
 
 The launcher draws its own title bar: sidebar toggle, brand, minimize, maximize
 and close (macOS keeps its own buttons). Under it, a left sidebar with the Play | Develop switch, a contextual primary button
-(New Instance, New Server, New skin, New texture pack), the pages of the open mode, then
+(New Instance, New Server, New skin, New texture pack, New model), the pages of the open mode, then
 Activity and the profile. Below 1000 px, or when collapsed (remembered),
 it folds to an icon rail. Pages with a parent show "Back to ..." that
 restores the previous page, its tab, filters and scroll position.
@@ -295,7 +311,7 @@ restores the previous page, its tab, filters and scroll position.
 ### F-35 Play and Develop modes
 
 A switch at the top of the sidebar. Play has Instances, Servers, Skins and
-Addons; Develop has Texture packs, and Models, GUIs and Mods marked Soon until
+Addons; Develop has Texture packs and Models, and GUIs and Mods marked Soon until
 they are built. Each profile returns to the mode and page it left, also after
 closing the launcher. Switching never stops a game, a server or a download.
 

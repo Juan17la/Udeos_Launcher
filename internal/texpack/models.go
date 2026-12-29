@@ -3,6 +3,9 @@ package texpack
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
+	"maps"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -143,6 +146,48 @@ func resolve(all map[string]model, name string) (Model, bool) {
 	}
 	return out, len(out.Elements)+len(out.Layers) > 0
 }
+
+// Shapes lists the blocks and items made of boxes, by the names models use. The
+// ones the game builds in code (chests, beds) and flat items have no boxes to start from.
+func (j *Jar) Shapes() []string {
+	all, out := j.models(), []string{}
+	for name := range all {
+		if m, ok := resolve(all, name); ok && len(m.Elements) > 0 {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Shape is one of them, ready to draw.
+func (j *Jar) Shape(name string) (Model, error) {
+	m, ok := resolve(j.models(), name)
+	if !ok || len(m.Elements) == 0 {
+		return Model{}, os.ErrNotExist
+	}
+	return m, nil
+}
+
+// ReadShape reads a model file that is not the game's, whose parents may be.
+func (j *Jar) ReadShape(raw []byte) (Model, error) {
+	var file model
+	if json.Unmarshal(raw, &file) != nil {
+		return Model{}, errors.New("this file is not a Minecraft model")
+	}
+	const self = "\x00file"
+	all := maps.Clone(j.models())
+	all[self] = file
+	m, ok := resolve(all, self)
+	if !ok || len(m.Elements) == 0 {
+		return Model{}, errors.New("this model has no cubes of its own, or a texture it needs is not set in the file")
+	}
+	m.Name = ""
+	return m, nil
+}
+
+// Textures lists the game's own pictures.
+func (j *Jar) Textures() []Texture { return j.textures() }
 
 func (m Model) uses(texture string) bool {
 	if slices.Contains(m.Layers, texture) {

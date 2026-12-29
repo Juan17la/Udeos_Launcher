@@ -80,6 +80,7 @@ order a Play click goes through them.
 | `modinstall` | Plans and applies addon installs: version choice, dependencies, conflicts, `content.json`. |
 | `modpack` | `.mrpack` modpacks into new instances or servers, and the `.udeos` join file. |
 | `skin` | The skin library and the local Yggdrasil-compatible skin server. |
+| `models` | The model maker: 3D models with their textures, and the game's own files made from them. |
 | `texpack` | The texture pack maker: packs and their versions, the game's textures and models, the test world's commands, the texture reload agent. |
 | `server` | `server.properties` and the player lists of a dedicated server. |
 | `tunnel` | Client for the bore relay protocol (servers on the internet without router setup). |

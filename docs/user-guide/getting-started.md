@@ -64,8 +64,8 @@ The switch at the top of the sidebar has two sides. Play is for playing:
 | Skins | Your skin library and editor. See [Skins](skins.md). |
 | Addons | Mods, datapacks, resource packs, shaders and modpacks from Modrinth. See [Addons](addons.md). |
 
-Develop is for making your own things: [texture packs](texture-packs.md) today, and
-models, GUIs and mods later. The launcher opens where you left it.
+Develop is for making your own things: [texture packs](texture-packs.md) and
+[3D models](models.md) today, GUIs and mods later. The launcher opens where you left it.
 
 The Activity button in the sidebar shows everything that is running in
 the background: downloads, installs and new servers being prepared.

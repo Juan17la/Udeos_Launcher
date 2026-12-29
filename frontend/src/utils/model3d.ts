@@ -10,10 +10,11 @@ import type { Image } from './pixels'
 
 type Vec = [number, number, number]
 /** A flat side: corner o, edges du and dv; the texture pixel at (s, t) along them is uv + s·us + t·ut. */
-type Quad = { path: string; o: Vec; du: Vec; dv: Vec; uv: [number, number]; us: [number, number]; ut: [number, number]; shade: number; tint: [number, number, number] | null }
+type Quad = { /** Which element it is a side of (-1: a flat item), and which side. */ el: number; side: string; path: string; o: Vec; du: Vec; dv: Vec; uv: [number, number]; us: [number, number]; ut: [number, number]; shade: number; tint: [number, number, number] | null }
 export type Camera = { yaw: number; pitch: number; zoom: number; panX: number; panY: number }
 export type Hit = { path: string; x: number; y: number }
-export type Scene = { quads: Quad[]; flat: boolean }
+/** center and span: what the view turns around and how much of it fits, for models larger than a block. */
+export type Scene = { quads: Quad[]; flat: boolean; center?: Vec; span?: number }
 
 /** The inventory's angle for blocks; almost face on for flat items. */
 export const startCamera = (flat: boolean): Camera => ({ yaw: flat ? -0.45 : (225 * Math.PI) / 180, pitch: flat ? 0.2 : Math.PI / 6, zoom: 1, panX: 0, panY: 0 })
@@ -45,7 +46,7 @@ export const frameOf = (img: Image, animated: boolean) => ({ w: img.w, h: animat
 export function sceneOf(model: PackModel, textures: Map<string, Image>, animated: ReadonlySet<string>): Scene {
   const quads: Quad[] = []
   for (const path of model.layers) { const img = textures.get(path); if (img) extrude(quads, path, img, animated.has(path)) }
-  for (const e of model.elements) {
+  for (const [el, e] of model.elements.entries()) {
     const [x1, y1, z1] = e.from, [x2, y2, z2] = e.to
     const r = e.rotation, origin = (r?.origin ?? [8, 8, 8]) as Vec
     const rad = (d = 0) => (d * Math.PI) / 180
@@ -77,7 +78,7 @@ export function sceneOf(model: PackModel, textures: Map<string, Image>, animated
       const at = (i: number) => corners[(i + (f.rotation ?? 0) / 90) % 4]
       const from = (i: number): [number, number] => [at(i)[0] - at(0)[0], at(i)[1] - at(0)[1]]
       const [tdu, tdv] = [spin(du), spin(dv)]
-      quads.push({ path: f.texture, o: add(spin(add(o, origin, -1)), origin), du: tdu, dv: tdv, uv: at(0), us: from(3), ut: from(1), shade: shadeOf(tdu, tdv), tint: f.tintindex === undefined ? null : tintOf(model.name) })
+      quads.push({ el, side: name, path: f.texture, o: add(spin(add(o, origin, -1)), origin), du: tdu, dv: tdv, uv: at(0), us: from(3), ut: from(1), shade: shadeOf(tdu, tdv), tint: f.tintindex === undefined ? null : tintOf(model.name) })
     }
   }
   return { quads, flat: model.elements.length === 0 }
@@ -87,7 +88,7 @@ export function sceneOf(model: PackModel, textures: Map<string, Image>, animated
 function extrude(quads: Quad[], path: string, img: Image, animated: boolean) {
   const { w, h } = frameOf(img, animated), kx = 16 / w, ky = 16 / h, [front, back] = [8.5, 7.5]
   const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && img.px[(y * img.w + x) * 4 + 3] > 25
-  const push = (o: Vec, du: Vec, dv: Vec, uv: [number, number], us: [number, number], ut: [number, number]) => quads.push({ path, o, du, dv, uv, us, ut, shade: shadeOf(du, dv), tint: null })
+  const push = (o: Vec, du: Vec, dv: Vec, uv: [number, number], us: [number, number], ut: [number, number]) => quads.push({ el: -1, side: '', path, o, du, dv, uv, us, ut, shade: shadeOf(du, dv), tint: null })
   push([0, 16, front], [16, 0, 0], [0, -16, 0], [0, 0], [w, 0], [0, h])
   push([16, 16, back], [-16, 0, 0], [0, -16, 0], [w, 0], [-w, 0], [0, h])
   /** Runs of pixels that are solid with nothing beyond them, so a long edge is one side. */
@@ -107,18 +108,29 @@ function extrude(quads: Quad[], path: string, img: Image, animated: boolean) {
 /** What was drawn, for hit tests and the light: the side on each canvas pixel, its texture pixel, and how to get from there to its texture. */
 export type Frame = { w: number; h: number; id: Int32Array; texel: Int32Array; at: (i: number, x: number, y: number) => Hit }
 
+const scaleOf = (scene: Scene, w: number, h: number, cam: Camera) => (Math.min(w, h) / (scene.span ?? (scene.flat ? 20 : 28))) * cam.zoom
+/** Where a point of the model is on a w×h canvas, for what is drawn over the picture. */
+export function projector(scene: Scene, w: number, h: number, cam: Camera): (v: Vec) => [number, number] {
+  const scale = scaleOf(scene, w, h, cam), center = scene.center ?? [8, 8, 8]
+  return (v) => { const p = turn(turn(add(v, center, -1), 'y', cam.yaw), 'x', cam.pitch); return [w / 2 + cam.panX + p[0] * scale, h / 2 + cam.panY - p[1] * scale] }
+}
+
 /** Draws the scene onto out (w×h RGBA, cleared first). `grid` lines the texture's pixels once they are large. */
 export function draw(out: Uint8ClampedArray, w: number, h: number, scene: Scene, textures: Map<string, Image>, cam: Camera, grid: boolean): Frame {
   out.fill(0)
   const depth = new Float32Array(w * h).fill(-Infinity), id = new Int32Array(w * h).fill(-1), texel = new Int32Array(w * h)
-  const scale = (Math.min(w, h) / (scene.flat ? 20 : 28)) * cam.zoom
+  const scale = scaleOf(scene, w, h, cam), center = scene.center ?? [8, 8, 8]
   const view = (v: Vec) => turn(turn(v, 'y', cam.yaw), 'x', cam.pitch)
   const placed = scene.quads.map((q, i) => {
-    const o = view(add(q.o, [8, 8, 8], -1)), a = view(q.du), b = view(q.dv)
+    const o = view(add(q.o, center, -1)), a = view(q.du), b = view(q.dv)
     const [ox, oy] = [w / 2 + cam.panX + o[0] * scale, h / 2 + cam.panY - o[1] * scale]
     const [ax, ay, bx, by] = [a[0] * scale, -a[1] * scale, b[0] * scale, -b[1] * scale]
     return { q, i, ox, oy, oz: o[2], ax, ay, az: a[2], bx, by, bz: b[2], det: ax * by - ay * bx, mid: o[2] + (a[2] + b[2]) / 2, img: textures.get(q.path)! }
   }).filter((p) => cross(view(p.q.dv), view(p.q.du))[2] > 1e-6 && Math.abs(p.det) > 1e-6)
+
+  // Near sides first, so what they hide is skipped before its texture is read. Sides in one plane keep their order.
+  const near = (p: { oz: number; az: number; bz: number }) => p.oz + Math.max(0, p.az) + Math.max(0, p.bz)
+  placed.sort((a, b) => near(b) - near(a) || a.i - b.i)
 
   // Solid pixels first; see-through ones (glass, water) over them, far to near.
   const pass = (list: typeof placed, clear: boolean) => {
@@ -131,7 +143,13 @@ export function draw(out: Uint8ClampedArray, w: number, h: number, scene: Scene,
       const across = Math.hypot(p.ax, p.ay) / (Math.hypot(...q.us) || 1), line = grid && across >= 7 ? 1 / across : 0
       const [tr, tg, tb] = (q.tint ?? [1, 1, 1]).map((n) => n * q.shade), [u0, v0] = q.uv, [us, vs] = q.us, [ut, vt] = q.ut
       const sx = p.by / p.det, sy = -p.bx / p.det, tx = -p.ay / p.det, ty = p.ax / p.det
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) {
+        // Where the side starts and ends on this row: most of the box around a turned side is not in it.
+        const ey = y + 0.5 - p.oy, s0 = ey * sy - p.ox * sx, t0 = ey * ty - p.ox * tx
+        let lo = x0 + 0.5, hi = x1 + 0.5
+        if (Math.abs(sx) > 1e-12) { const a = -s0 / sx, b = (1 - s0) / sx; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)) }
+        if (Math.abs(tx) > 1e-12) { const a = -t0 / tx, b = (1 - t0) / tx; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)) }
+        for (let x = Math.max(x0, Math.floor(lo - 0.5)), end = Math.min(x1, Math.ceil(hi - 0.5)); x <= end; x++) {
         const dx = x + 0.5 - p.ox, dy = y + 0.5 - p.oy, s = dx * sx + dy * sy, t = dx * tx + dy * ty
         if (s < 0 || t < 0 || s >= 1 || t >= 1) continue
         const z = p.oz + s * p.az + t * p.bz, k = y * w + x
@@ -151,6 +169,7 @@ export function draw(out: Uint8ClampedArray, w: number, h: number, scene: Scene,
           out[o + 3] = 255 * (f + back * (1 - f))
         } else { out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255 }
         depth[k] = z; id[k] = p.i; texel[k] = iy * tw + ix
+        }
       }
     }
     return more

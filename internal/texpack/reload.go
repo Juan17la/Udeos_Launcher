@@ -70,7 +70,7 @@ func ParseMappings(r io.Reader) (ReloadNames, error) {
 // makes the game reload its textures whenever trigger changes.
 func ReloadAgent(libraries string, names ReloadNames, trigger string) (string, error) {
 	jar := filepath.Join(libraries, "udeos", "texture-reload", "reload.jar")
-	if err := writeFile(jar, reloadJar); err != nil {
+	if err := WriteFile(jar, reloadJar); err != nil {
 		return "", err
 	}
 	return "-javaagent:" + jar + "=" + string(names) + "|" + trigger, nil

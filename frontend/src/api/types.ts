@@ -1,3 +1,5 @@
+import type { Baked, Model } from '../utils/model'
+
 // Mirrors of the Go structs returned by the App bindings (see launcher/app_*.go).
 
 /** The five colours a player picks for the custom theme; the rest is derived (utils/theme.ts). */
@@ -227,6 +229,12 @@ export type ModelFace = { uv?: number[]; texture: string; rotation?: number; tin
 export type ModelElement = { from: number[]; to: number[]; rotation?: { origin: number[]; axis?: 'x' | 'y' | 'z'; angle?: number; rescale?: boolean; x?: number; y?: number; z?: number }; faces: Record<string, ModelFace> }
 /** A block or item a texture appears on; a flat item has layers instead of elements. */
 export type PackModel = { name: string; elements: ModelElement[]; layers: string[] }
+/** What the model editor saves (internal/models): the shape and its texture, and the same as the game takes it. */
+export type ModelWork = { shape: Model; png: string; layers: string; baked: { kind: Model['kind']; parts: Baked[]; textures: Record<string, string> } }
+/** A 3D model being made. The list leaves layers empty. */
+export type MadeModel = ModelWork & { id: string; name: string; createdAt: string; updatedAt: string }
+/** A Minecraft model file, with the pictures found beside it, base64 by path. */
+export type ModelFile = { name: string; model: PackModel; pictures: Record<string, string> }
 export type PackVersionKind = 'update' | 'export' | 'manual' | 'restore'
 export type PackVersion = { id: number; label: string; kind: PackVersionKind; createdAt: string; textures: number; changed: string[]; current: boolean }
 /** running: the test game is open; auto: and reloads its textures by itself (otherwise F3+T). */

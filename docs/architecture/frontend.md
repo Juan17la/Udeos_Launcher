@@ -138,6 +138,10 @@ canvas colour, so the main options stay in view while a page scrolls; the
 sticky side panels sit under it (`top-24`), or under the back button on
 pages that have one (`top-30`).
 
+- **Models** (`models/Models`, in Develop): a card per model. The editor
+  (`models/ModelEditor`) has two steps, Build and Paint, over one 3D view
+  (`models/Stage`); Paint reuses the texture editor's tools. See
+  [3D models](../internals/models.md).
 - **Texture packs** (`development/Development`, in Develop): a card per texture pack, New texture pack, Open an existing
   pack. A pack opens the editor (`development/PackEditor`): named tools on
   the left (Arrange, Paint; the names fold away), the flat canvas and the 3D model

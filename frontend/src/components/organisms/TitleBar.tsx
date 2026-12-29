@@ -25,7 +25,7 @@ export default function TitleBar() {
   const { t, screen, ready } = useApp()
   // Painting a texture needs the room: there the sidebar starts folded, and has a choice of its own.
   const pages = useRemembered('udeos.sideRail', false), painting = useRemembered('udeos.editor.sideRail', true)
-  const [rail, setRail] = screen.name === 'packEditor' && screen.texture ? painting : pages
+  const [rail, setRail] = (screen.name === 'packEditor' && screen.texture) || screen.name === 'modelEditor' ? painting : pages
   const [max, setMax] = useState(false)
   // On <html>, so the --side-w token and the `rail:` variant (tokens.css) follow it.
   useEffect(() => {

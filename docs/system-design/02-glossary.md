@@ -17,6 +17,7 @@ reads; code name is what appears in the source.
 | **Dashboard** | Code name of the Instances page (grid of instance cards + "last played" panel). |
 | **Play / Develop** | The two modes of the sidebar. Play has the pages for playing, Develop the creator tools. Code: `Mode` in `utils/modes.ts`. |
 | **Texture pack** | A resource pack made in the launcher (Develop, code: `development` and `packEditor`). Belongs to a profile. |
+| **Model** | A block or item built from cubes in Develop (code: `models`, `modelEditor`). A *large block* fills several spaces. |
 | **Skin** | A player texture (PNG, *classic* or *slim* model) in the skin library. One skin is *equipped* per profile. |
 
 ## Minecraft concepts

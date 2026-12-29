@@ -26,6 +26,8 @@ import SkinEditor from './screens/SkinEditor'
 // Develop's pages load when first opened: whoever only plays never pays for them.
 const Development = lazy(() => import('./screens/development/Development'))
 const PackEditor = lazy(() => import('./screens/development/PackEditor'))
+const Models = lazy(() => import('./screens/models/Models'))
+const ModelEditor = lazy(() => import('./screens/models/ModelEditor'))
 
 /** A page that throws while rendering shows the error instead of a blank window; Back or the nav leave it. */
 class PageGuard extends Component<{ screen: unknown; children: ReactNode }, { error?: Error }> {
@@ -72,6 +74,8 @@ function Shell() {
       {screen.name === 'development' && <Development create={screen.create} />}
       {/* Its own header holds the Back button: every pixel of height goes to the canvas. */}
       {screen.name === 'packEditor' && <PackEditor key={screen.id} id={screen.id} texture={screen.texture} />}
+      {screen.name === 'models' && <Models create={screen.create} />}
+      {screen.name === 'modelEditor' && <ModelEditor key={screen.id} id={screen.id} />}
       </Suspense>
       </PageGuard>
       </Fragment>

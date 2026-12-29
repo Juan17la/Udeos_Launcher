@@ -19,4 +19,5 @@ test('a page outside the sidebar list keeps the last one', () => {
   const p = visit(visit(parsePlace(null), { name: 'servers' }), { name: 'instance', id: 'i' })
   assert.deepEqual(p, { ...fresh, play: 'servers' })
   assert.equal(modeOf({ name: 'instance', id: 'i' }), 'play')
+  assert.deepEqual(visit(p, { name: 'modelEditor', id: 'm' }), { mode: 'develop', play: 'servers', develop: 'models' })
 })

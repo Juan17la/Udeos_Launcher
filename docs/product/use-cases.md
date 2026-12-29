@@ -46,9 +46,10 @@ flowchart LR
     UC15([UC-15 Update the launcher])
     UC16([UC-16 Close with servers running])
     UC17([UC-17 Switch between Play and Develop])
+    UC18([UC-18 Make a block or item model])
   end
 
-  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15 & UC17
+  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15 & UC17 & UC18
   Host --- UC11 & UC12 & UC13 & UC16
   Friend --- UC12
 
@@ -78,6 +79,7 @@ flowchart LR
 | UC-15 | Update the launcher | Player | Should |
 | UC-16 | Close with servers running | Host | Must |
 | UC-17 | Switch between Play and Develop | Player | Must |
+| UC-18 | Make a block or item model | Player | Must |
 
 ---
 
@@ -431,3 +433,24 @@ Main flow
 Alternative flows
 
 - 1a. A game, server or download is running: it continues, and Activity shows it in both modes.
+
+## UC-18 Make a block or item model
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-12 |
+
+Main flow
+
+1. The player presses New model, names it and chooses Block or Item.
+2. They start from a ready-made shape or one of the game's models.
+3. In Build they add cubes, then move, resize and turn them with the mouse or by typing numbers.
+4. In Paint they paint on the model, or in Build they give a side a game texture.
+5. The model saves itself and appears in Models.
+
+Alternative flows
+
+- 2a. Open a model file: the model starts from a `.json` and the pictures found with it.
+- 3a. A cube goes past what the game allows: it stops there and the system says why.
+- 4a. They paint a side that shows a game texture: the system offers to replace it with their own paint.

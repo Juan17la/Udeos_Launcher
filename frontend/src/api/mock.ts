@@ -1,6 +1,6 @@
 // Browser-only stand-in for the Go backend (never loaded inside Wails).
 import type { AIAnswer, AIIntent, AIProvider, AIStatus, ContentEntry, ContentPlan, ContentPlanItem, ContentType, FileEntry, GameEvent, Instance, LaunchSettings, Loader, PlayerList, Profile, ProjectDetail, ProjectType, ProjectVersion, Progress, SearchGameVersion, SearchResult, Server, Side, StartProgress, Skin, SkinModel, SortBy, World } from './types'
-import type { PackVersion, TextureFile, TexturePack, AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
+import type { MadeModel, ModelWork, PackModel, PackVersion, TextureFile, TexturePack, AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
 import { SkinTexture, boxes, faces } from '../utils/skin'
 import { DEFAULT_SKINS, ICONS } from '../assets'
 import { loadImg, readPicture, toPNG } from '../utils/picture'
@@ -671,9 +671,26 @@ export function createMock() {
       await sleep(300); saveVersion(id, '', 'update')
       return { running: !!instances.find((i) => i.id === packOf(id).instanceId)?.running, auto: true }
     },
+    async ListModels() { return [...models].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((m) => ({ ...m, layers: '' })) },
+    async GetModel(id: string) { return structuredClone(modelOf(id)) },
+    async CreateModel(name: string, work: ModelWork) { const now = new Date().toISOString(), m = { ...structuredClone(work), id: `model${Date.now()}`, name, createdAt: now, updatedAt: now }; models.push(m); return m },
+    async SaveModel(id: string, work: ModelWork) { await sleep(60); Object.assign(modelOf(id), structuredClone(work), { updatedAt: new Date().toISOString() }) },
+    async RenameModel(id: string, name: string) { modelOf(id).name = name },
+    async DeleteModel(id: string) { models.splice(models.indexOf(modelOf(id)), 1) },
+    async ExportModel(id: string) { await sleep(300); return `/home/player/Downloads/${modelOf(id).name}.zip` },
+    async PickModelFile() { await sleep(200); return '/home/player/Downloads/crate.json' },
+    async ReadModelFile(_path: string) { return { name: 'crate', model: await backend.GameModel('block/crafting_table'), pictures: { [texturePath('oak_planks')]: await gameTexture(texturePath('oak_planks')) } } },
+    async GameModels() { await sleep(500); return ['block/crafting_table', 'block/oak_slab', 'block/stone_stairs'] },
+    async GameModel(name: string): Promise<PackModel> {
+      const all = (from: number[], to: number[], tex: string) => ({ from, to, faces: Object.fromEntries(['up', 'down', 'north', 'south', 'east', 'west'].map((f) => [f, { texture: texturePath(tex) }])) })
+      return { name, layers: [], elements: name.includes('stairs') ? [all([0, 0, 0], [16, 8, 16], 'stone'), all([8, 8, 0], [16, 16, 16], 'stone')] : [all([0, 0, 0], [16, name.includes('slab') ? 8 : 16, 16], 'oak_planks')] }
+    },
+    async GameTextures() { await sleep(200); return Object.keys(ICONS).map((n) => ({ path: texturePath(n), w: 16, h: 16, edited: false })) },
     async PickSkinFile() { await sleep(300); return backend.ReadSkinFile('/home/player/Downloads/Cherry Blossom.png') },
   }
 
+  const models: MadeModel[] = []
+  const modelOf = (id: string) => { const m = models.find((x) => x.id === id); if (!m) throw new Error('model not found'); return m }
   // The mock's game has the launcher's own icons as textures, and one screen drawn here.
   const packs: TexturePack[] = [{ id: 'p1', name: 'Cozy Blocks', description: 'Warm wood and stone', version: '1.21.1', scale: 1, createdAt: new Date(Date.now() - 3 * 864e5).toISOString(), updatedAt: new Date(Date.now() - 2 * 36e5).toISOString(), edited: ['oak_planks', 'stone', 'diamond_sword'].map((n) => texturePath(n)) }]
   const painted = new Map<string, TextureFile>()

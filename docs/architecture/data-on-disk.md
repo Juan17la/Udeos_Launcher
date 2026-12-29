@@ -85,6 +85,9 @@ changed textures, the editor's layers and every saved version. This is the
 player's own work: it exists nowhere else until they download the pack. See
 [Texture packs](../internals/texture-packs.md).
 
+`models/` holds the 3D models being made, one `<id>/model.json` each with the cubes,
+the texture and its layers together. See [3D models](../internals/models.md).
+
 ## Reading worlds and screenshots
 
 The instance page does not keep its own database; it reads the game folder

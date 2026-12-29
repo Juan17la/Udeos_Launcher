@@ -1,6 +1,7 @@
 # Developer mode: plan
 
-Status: the Play and Develop modes (phase 1) are built, the rest is planned. The
+Status: the Play and Develop modes (phase 1) and block and item models (phase 2)
+are built, the rest is planned. The
 texture pack maker it builds on is done and merged. Phase 0 is done except for one check on Windows and
 macOS: see its [results](phase-0.md) and the
 [mockups](../design-planning/developer-mode.html).
@@ -111,7 +112,7 @@ Two words that are easy to mix up:
 | ID | Name | Actor | Priority |
 |----|------|-------|----------|
 | [UC-17](../product/use-cases.md#uc-17-switch-between-play-and-develop) | Switch between Play and Develop (built) | Player | Must |
-| UC-18 | Make a block or item model | Creator | Must |
+| [UC-18](../product/use-cases.md#uc-18-make-a-block-or-item-model) | Make a block or item model (built) | Creator | Must |
 | UC-19 | Make a large block | Creator | Must |
 | UC-20 | Make and animate a mob model | Creator | Should |
 | UC-21 | Create a mod | Creator | Must |
@@ -121,23 +122,6 @@ Two words that are easy to mix up:
 | UC-25 | Add behaviour by hand | Modder | Must |
 | UC-26 | Test the mod in Minecraft | Creator | Must |
 | UC-27 | Export the finished mod | Creator | Must |
-
-### UC-18 Make a block or item model
-
-Requirements: FR-12
-
-1. The creator presses **New model** and chooses Block, Item or Mob.
-2. They start from an empty space, a ready-made shape (slab, chair, table, lamp)
-   or a model from the game.
-3. They add cubes, then move, resize and turn them with the mouse or by typing
-   numbers.
-4. They paint on the model or give a cube an existing texture.
-5. They name it. It saves itself and appears in **Models**.
-
-- 3a. A cube goes past what the game allows: it stops at the limit and the
-  launcher says why.
-- 4a. The model uses a game texture as it is: it points to the game's file
-  instead of copying it.
 
 ### UC-19 Make a large block
 
@@ -275,27 +259,21 @@ FR-11 (the two modes) is built: see the
 
 ### FR-12 Model maker (F-36, F-37)
 
+Block and item models are built: see the
+[functional requirements](../product/functional-requirements.md#fr-12-model-maker).
+Left to do:
+
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-12.1 | The system shall create models of three types: block, item and mob. No mod shall be needed. | Must |
-| FR-12.2 | The editor shall add, copy, delete, move, resize and turn cubes, by mouse and by number, snapping to pixels (16 per block). | Must |
-| FR-12.3 | The editor shall group cubes and set the pivot point of a cube or group. | Must |
-| FR-12.4 | The editor shall offer undo and redo, mirror, hide and lock, and copy and paste between models. | Must |
-| FR-12.5 | The editor shall paint on the model and on its flat texture with the texture pack maker's tools. | Must |
-| FR-12.6 | The system shall lay out the texture automatically (UV). Moving faces by hand shall be optional. | Must |
-| FR-12.7 | The editor shall show and apply the limits of the chosen Minecraft version, such as size and rotation, and explain them. | Must |
-| FR-12.8 | The editor shall start from ready-made shapes and from the game's own block and item models. | Should |
-| FR-12.9 | The editor shall set how the model looks in the hand, in the inventory, on the ground and in an item frame, with good defaults. | Should |
-| FR-12.10 | A block model shall have a size in spaces, from 1 × 1 × 1 up to 8 per side. | Must |
-| FR-12.11 | The system shall split a large block into one model per space by itself, with no visible seams. | Must |
-| FR-12.12 | The system shall work out the block's solid shape (collision) from its cubes. Full and empty shall also be offered. | Must |
+| FR-12.1 | The system shall also create mob models. | Must |
+| FR-12.6 | Moving a side's place on the texture by hand shall be possible. | Must |
+| FR-12.9 | The editor shall set how the model looks in the hand, in the inventory, on the ground and in an item frame. Until then it looks like any block of the game. | Should |
 | FR-12.13 | Mob models shall start from body types whose groups and pivot points are ready. | Should |
 | FR-12.14 | The editor shall animate groups with keyframes for position, rotation and size, on a timeline with playback and looping. | Should |
 | FR-12.15 | The editor shall suggest the animation names the mod maker knows: idle, walk, attack, hurt. | Should |
 | FR-12.16 | The editor shall play an animation without opening the game. | Should |
-| FR-12.17 | The library shall show every model as a card with a preview, its name and type, a search box and the mods that use it. | Must |
-| FR-12.18 | The system shall export a model as the game's files (`.json` and `.png`, or `.java` for mobs). | Should |
-| FR-12.19 | The system shall import Minecraft `.json` models. | Should |
+| FR-12.17 | A model's card shall name the mods that use it. | Must |
+| FR-12.18 | The system shall export mob models as `.java`. | Should |
 | FR-12.20 | The system shall import Blockbench `.bbmodel` files. | Could |
 
 ### FR-13 Mod projects (F-38)
@@ -443,7 +421,7 @@ themes, 960 × 640 minimum window.
 ### Projects on disk
 
 ```
-models/<id>/            model.json, texture.png, animations
+models/<id>/            model.json: cubes, texture and what the game takes
 guis/<id>/              gui.json, background.png
 modprojects/<id>/
 ├── udeos.json          name, mod ID, loader, version, and which models and GUIs it uses
@@ -534,7 +512,7 @@ section 1.
 ### Phase 1: Play and Develop (F-35)
 
 - [x] Add the switch to the sidebar, with both page lists and their main button.
-      Models, GUIs and Mods say "Soon" and cannot be opened until their phase
+      GUIs and Mods say "Soon" and cannot be opened until their phase
       gives them a `page` in `Sidebar.tsx` and `utils/modes.ts`.
 - [x] Remember the mode and page per profile.
 - [x] Move Texture packs from its own sidebar entry into Develop.
@@ -542,13 +520,15 @@ section 1.
 
 ### Phase 2: Block and item models (F-36, F-37)
 
-- [ ] Make `model3d.ts` faster: visit only the pixels of each side, draw near sides
+- [x] Make `model3d.ts` faster: visit only the pixels of each side, draw near sides
       first, half resolution while moving.
-- [ ] Storage and library page.
-- [ ] Editor: cubes, groups, pivot points, undo, mirror.
-- [ ] Painting on the model, with automatic UV.
-- [ ] Large blocks: size in spaces and splitting, with a test for the split.
-- [ ] Ready-made shapes, starting from game models, `.json` import and export.
+- [x] Storage and library page.
+- [x] Editor: cubes, groups, pivot points, undo, mirror.
+- [x] Painting on the model, with automatic UV.
+- [x] Large blocks: size in spaces and splitting, with a test for the split.
+- [x] Ready-made shapes, starting from game models, `.json` import and export.
+- [ ] What was left out: moving a side on the texture by hand (FR-12.6) and how the
+      model looks in the hand and the inventory (FR-12.9).
 
 ### Phase 3: First mod (F-38, F-42)
 
