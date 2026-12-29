@@ -136,7 +136,7 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 
 | ID | Requirement | Priority | Feature |
 |----|-------------|----------|---------|
-| FR-09.1 | The system shall provide persistent navigation to Instances, Servers, Skins and Addons, plus a contextual primary action. | Must | F-27 |
+| FR-09.1 | The system shall provide persistent navigation to Instances, Servers, Skins, Addons and Development, plus a contextual primary action. | Must | F-27 |
 | FR-09.2 | The sidebar shall fold to an icon rail below 1000 px wide or on request, and remember the choice. | Should | F-27 |
 | FR-09.3 | Every non-root page shall offer Back to the previous page, restoring its tab and scroll position; Back from an empty history shall go to Instances. | Must | F-27 |
 | FR-09.4 | The system shall list running jobs, open games and running servers in an always-present Activity tray, with Cancel and Close game. | Must | F-28 |
@@ -145,3 +145,19 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | FR-09.7 | Closing the window while servers run shall ask for confirmation, then stop every server and wait for its save. | Must | F-30 |
 | FR-09.8 | The system shall show the privacy terms on demand, listing every external service. | Must | F-31 |
 | FR-09.9 | Backend failures shall reach the player as a short headline plus the detailed message. | Must | all |
+
+## FR-10 Development
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-10.1 | The system shall keep texture packs per profile, new or opened from an existing pack, without changing the original file. | Must | F-33 |
+| FR-10.2 | The editor shall start from the chosen version's own textures and store only what the player changes. | Must | F-33 |
+| FR-10.3 | The editor shall paint items and blocks flat and on their 3D model, both showing every change at once. | Must | F-33 |
+| FR-10.4 | The editor shall show what each part of a known game screen is, and the screen as the game draws it. | Must | F-33 |
+| FR-10.5 | The editor shall place, move, resize and turn imported images (PNG, JPG, SVG, WebP, GIF, BMP). | Must | F-33 |
+| FR-10.6 | The system shall save every change by itself, keep versions, and save the current state before going back to one. | Must | F-33 |
+| FR-10.7 | The system shall write the finished pack as a `.zip` to the Downloads folder without overwriting a file. | Must | F-33 |
+| FR-10.8 | The system shall open the pack in Minecraft with one click, switched on, with a test world of every block and item. | Must | F-34 |
+| FR-10.9 | The system shall show the latest changes in the open game on request (1.14.4 and newer; F3+T before). | Must | F-34 |
+| FR-10.10 | The editor shall make a selected area, slot or part of a screen fully or partly transparent. | Must | F-33 |
+| FR-10.11 | The editor shall change the look, color, opacity and edge of all, some or one of a screen's slots, and keep them over images that cover the screen. | Must | F-33 |

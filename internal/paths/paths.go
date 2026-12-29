@@ -78,6 +78,14 @@ func (d Dirs) ProfileFile() string { return filepath.Join(d.Root, "profile.json"
 // SkinsDir holds the skin library: library.json and one <id>.png per skin.
 func (d Dirs) SkinsDir() string { return filepath.Join(d.Root, "skins") }
 
+// PacksDir holds the texture packs being made: one <id>/ per project.
+func (d Dirs) PacksDir() string { return filepath.Join(d.Root, "texturepacks") }
+
+// TestWorldFile is the texture pack test world built for a version, kept so the next pack gets a copy.
+func (d Dirs) TestWorldFile(version string) string {
+	return filepath.Join(d.Root, "cache", "testworlds", version+".zip")
+}
+
 // InstancesFile stores the list of instances.
 func (d Dirs) InstancesFile() string { return filepath.Join(d.Root, "instances.json") }
 

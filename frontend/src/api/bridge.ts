@@ -3,7 +3,8 @@
 // `window.runtime` (events, dialogs). When the page runs outside Wails
 // (`vite dev` in a browser), an in-memory mock stands in so the UI can be
 // worked on without building the desktop app.
-import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, VersionChoice, VersionList, World } from './types'
+import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
+import { ICONS } from '../assets'
 
 type Backend = {
   GetAppInfo(): Promise<AppInfo>
@@ -146,6 +147,41 @@ type Backend = {
   SearchSkins(text: string, trending: boolean, offset: number): Promise<GalleryPage>
   /** Downloads one of them, checked like ReadSkinFile; nothing is saved yet. */
   DownloadSkin(hash: string, name: string, model: SkinModel): Promise<SkinFile>
+  /** The active profile's texture packs being made, the last changed first. */
+  ListTexturePacks(): Promise<TexturePack[]>
+  /** path: an existing pack to go on editing, '' for an empty one. */
+  CreateTexturePack(name: string, description: string, version: string, scale: number, path: string): Promise<TexturePack>
+  /** File chooser for a .zip; '' when cancelled. */
+  PickTexturePack(): Promise<string>
+  /** What a pack holds, for the form; nothing is saved. */
+  ReadTexturePack(path: string): Promise<PackImport>
+  SetTexturePack(id: string, name: string, description: string, scale: number): Promise<TexturePack>
+  /** Its versions go too; the instance it was tested in stays. */
+  DeleteTexturePack(id: string): Promise<void>
+  /** Every texture the pack can change. The first pack of a Minecraft version downloads the game's jar
+   *  ('install:progress'; CancelDownload('texpack:<id>') stops it). */
+  OpenTexturePack(id: string): Promise<PackTexture[]>
+  /** As the pack has it, or (vanilla) the game's own. */
+  GetTexture(id: string, path: string, vanilla: boolean): Promise<TextureFile>
+  SaveTexture(id: string, path: string, png: string, layers: string): Promise<void>
+  /** Takes the texture out of the pack: the game's own shows again. */
+  ResetTexture(id: string, path: string): Promise<void>
+  /** The blocks and items the texture appears on, the closest first. */
+  TextureModels(id: string, path: string): Promise<PackModel[]>
+  ListPackVersions(id: string): Promise<PackVersion[]>
+  SavePackVersion(id: string, label: string): Promise<void>
+  /** The current state is saved as a version first. */
+  RestorePackVersion(id: string, version: number): Promise<void>
+  /** Writes the .zip into Downloads and returns its path. */
+  ExportTexturePack(id: string): Promise<string>
+  OpenDownloads(): Promise<void>
+  /** A picture to lay on a texture; url '' when cancelled. */
+  PickImage(): Promise<{ name: string; url: string }>
+  ReadImage(path: string): Promise<{ name: string; url: string }>
+  /** Puts the pack into its test instance (made the first time); returns the instance's id for LaunchInstance. */
+  TestTexturePack(id: string): Promise<string>
+  /** Sends the pack as it is now to the test instance; a running game reloads. */
+  UpdateTexturePack(id: string): Promise<PackUpdate>
   /** Stops a download: 'launch:<instance id>' (Play installing the game), 'content' (the running Addons install).
    *  The call it belongs to rejects with "context canceled" (see isCanceled). */
   CancelDownload(key: string): Promise<void>
@@ -210,6 +246,12 @@ export const appWindow = {
   isMaximised: async () => (inWails && window.runtime ? window.runtime.WindowIsMaximised() : false),
   close: () => window.runtime?.Quit(),
 }
+
+/** A texture's picture for an <img>: as the pack has it now, or as a saved version had it. `stamp` changes when the pack does. */
+export const textureURL = (pack: string, path: string, stamp: string | number, version = 0) =>
+  inWails ? `/media/texpack/${pack}/${version}/${path.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(stamp)}` : mockTextureURL(path)
+/** The browser mock has the launcher's own icons only. */
+const mockTextureURL = (path: string) => ICONS[path.split('/').pop()!.replace('.png', '')] ?? ''
 
 /** Open a link in the system browser (a plain <a> would navigate the webview itself away). */
 export function openExternal(url: string) {

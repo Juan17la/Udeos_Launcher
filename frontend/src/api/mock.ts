@@ -1,8 +1,10 @@
 // Browser-only stand-in for the Go backend (never loaded inside Wails).
 import type { AIAnswer, AIIntent, AIProvider, AIStatus, ContentEntry, ContentPlan, ContentPlanItem, ContentType, FileEntry, GameEvent, Instance, LaunchSettings, Loader, PlayerList, Profile, ProjectDetail, ProjectType, ProjectVersion, Progress, SearchGameVersion, SearchResult, Server, Side, StartProgress, Skin, SkinModel, SortBy, World } from './types'
-import type { AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
+import type { PackVersion, TextureFile, TexturePack, AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
 import { SkinTexture, boxes, faces } from '../utils/skin'
-import { DEFAULT_SKINS } from '../assets'
+import { DEFAULT_SKINS, ICONS } from '../assets'
+import { loadImg, readPicture, toPNG } from '../utils/picture'
+import { blank } from '../utils/pixels'
 import { DEFAULT_COLORS } from '../utils/theme'
 
 export function createMock() {
@@ -612,7 +614,91 @@ export function createMock() {
       return { skins: all.slice(offset, offset + 4), next: offset + 4 < all.length ? offset + 4 : 0 }
     },
     async DownloadSkin(_hash: string, name: string, model: SkinModel) { await sleep(500); return { name, model, png: await sampleSkin(model, '#3b6fd4') } },
+    async ListTexturePacks() { return packs.map((p) => ({ ...p })) },
+    async CreateTexturePack(name: string, description: string, version: string, scale: number, path: string) {
+      await sleep(300)
+      const now = new Date().toISOString(), p: TexturePack = { id: `pack${Date.now()}`, name, description, version, scale, createdAt: now, updatedAt: now, edited: path ? [texturePath('stone')] : [] }
+      packs.unshift(p)
+      return p
+    },
+    async PickTexturePack() { await sleep(300); return '/home/player/Downloads/Cozy Blocks.zip' },
+    async ReadTexturePack(path: string) {
+      if (!path.toLowerCase().endsWith('.zip')) throw new Error('not a texture pack: it has no pack.mcmeta')
+      return { path, name: path.split('/').pop()!.replace(/\.zip$/i, ''), description: 'Warm wood and stone', format: 34, textures: 48 }
+    },
+    async SetTexturePack(id: string, name: string, description: string, scale: number) { return Object.assign(packOf(id), { name, description, scale }) },
+    async DeleteTexturePack(id: string) { packs.splice(packs.findIndex((p) => p.id === id), 1) },
+    async OpenTexturePack(id: string) {
+      const p = packOf(id)
+      await sleep(400)
+      return Promise.all([...Object.keys(ICONS).map(texturePath), 'pack.png', GUI].map(async (path) => {
+        const { w, h } = await backend.GetTexture(id, path, false).then((f) => readPicture(f.png))
+        return { path, w, h, edited: p.edited.includes(path), animated: h > w }
+      }))
+    },
+    async GetTexture(id: string, path: string, vanilla: boolean) {
+      const own = vanilla ? undefined : painted.get(id + path)
+      return own ?? { png: await gameTexture(path), layers: '', edited: false }
+    },
+    async SaveTexture(id: string, path: string, png: string, layers: string) {
+      await sleep(80)
+      painted.set(id + path, { png, layers, edited: true })
+      const p = packOf(id)
+      p.edited = [...new Set([...p.edited, path])]; p.updatedAt = new Date().toISOString()
+    },
+    async ResetTexture(id: string, path: string) { painted.delete(id + path); const p = packOf(id); p.edited = p.edited.filter((x) => x !== path) },
+    async TextureModels(_id: string, path: string) {
+      const name = path.split('/').pop()!.replace('.png', '')
+      if (path.includes('/item/')) return [{ name: `item/${name}`, elements: [], layers: [path] }]
+      if (!path.includes('/block/')) return []
+      const top = name === 'grass_block_side' ? texturePath('emerald_block') : path
+      const faces = Object.fromEntries(['up', 'down', 'north', 'south', 'east', 'west'].map((f) => [f, { texture: f === 'up' ? top : path }]))
+      return [{ name: `block/${name}`, elements: [{ from: [0, 0, 0], to: [16, 16, 16], faces }], layers: [] }, { name: `block/${name}_slab`, elements: [{ from: [0, 0, 0], to: [16, 8, 16], faces }], layers: [] }]
+    },
+    async ListPackVersions(id: string) { return packVersions.filter((v) => v.pack === id) },
+    async SavePackVersion(id: string, label: string) { saveVersion(id, label, 'manual') },
+    async RestorePackVersion(id: string, version: number) { saveVersion(id, '', 'restore'); packVersions.forEach((v) => { if (v.pack === id) v.current = v.id === version }) },
+    async ExportTexturePack(id: string) { await sleep(400); saveVersion(id, '', 'export'); return `/home/player/Downloads/${packOf(id).name}.zip` },
+    async OpenDownloads() {},
+    async PickImage() { await sleep(200); return backend.ReadImage('/home/player/Pictures/diamond_sword.png') },
+    async ReadImage(path: string) { return { name: path.split('/').pop()!.replace(/\.\w+$/, ''), url: 'data:image/png;base64,' + await gameTexture(texturePath('diamond_sword')) } },
+    async TestTexturePack(id: string) {
+      const p = packOf(id)
+      if (!p.instanceId) p.instanceId = (await backend.CreateInstance(`${p.name} (test)`, p.version, 'Vanilla', '', 'stone')).id
+      return p.instanceId
+    },
+    async UpdateTexturePack(id: string) {
+      await sleep(300); saveVersion(id, '', 'update')
+      return { running: !!instances.find((i) => i.id === packOf(id).instanceId)?.running, auto: true }
+    },
     async PickSkinFile() { await sleep(300); return backend.ReadSkinFile('/home/player/Downloads/Cherry Blossom.png') },
+  }
+
+  // The mock's game has the launcher's own icons as textures, and one screen drawn here.
+  const packs: TexturePack[] = [{ id: 'p1', name: 'Cozy Blocks', description: 'Warm wood and stone', version: '1.21.1', scale: 1, createdAt: new Date(Date.now() - 3 * 864e5).toISOString(), updatedAt: new Date(Date.now() - 2 * 36e5).toISOString(), edited: ['oak_planks', 'stone', 'diamond_sword'].map((n) => texturePath(n)) }]
+  const painted = new Map<string, TextureFile>()
+  const packVersions: (PackVersion & { pack: string })[] = []
+  const packOf = (id: string) => { const p = packs.find((x) => x.id === id); if (!p) throw new Error('texture pack not found'); return p }
+  const saveVersion = (pack: string, label: string, kind: PackVersion['kind']) => {
+    const p = packOf(pack)
+    packVersions.forEach((v) => { if (v.pack === pack) v.current = false })
+    packVersions.unshift({ pack, id: packVersions.length + 1, label, kind, createdAt: new Date().toISOString(), textures: p.edited.length, changed: p.edited.slice(0, 5), current: true })
+  }
+  const GUI = 'assets/minecraft/textures/gui/container/crafting_table.png'
+  function texturePath(name: string) { return `assets/minecraft/textures/${/block|planks|ore|bricks|stone$|log|dirt|sand|obsidian|bedrock|sponge|side|^ice/.test(name) ? 'block' : 'item'}/${name}.png` }
+  async function gameTexture(path: string) {
+    if (path === GUI) {
+      const px = blank(256, 256), box = (x: number, y: number, w: number, h: number, c: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) px.set([c, c, c, 255], (j * 256 + i) * 4) }
+      box(0, 0, 176, 166, 198)
+      const slot = (x: number, y: number) => { box(x - 1, y - 1, 18, 18, 55); box(x, y, 17, 17, 255); box(x, y, 16, 16, 139) }
+      for (let c = 0; c < 9; c++) { for (let r = 0; r < 3; r++) { slot(8 + c * 18, 84 + r * 18); if (c < 3) slot(30 + c * 18, 17 + r * 18) } slot(8 + c * 18, 142) }
+      slot(124, 35)
+      return toPNG({ w: 256, h: 256, px })
+    }
+    const img = await loadImg(ICONS[path.split('/').pop()!.replace('.png', '')] ?? ICONS.stone), c = document.createElement('canvas')
+    c.width = img.width; c.height = img.height
+    c.getContext('2d')!.drawImage(img, 0, 0)
+    return c.toDataURL().split(',')[1]
   }
 
   // The mock has no skin files: its skins are Minecraft's Steve and Alex, the shirt of one recoloured.

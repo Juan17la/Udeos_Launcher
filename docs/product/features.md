@@ -41,6 +41,8 @@ Every feature of Udeos Launcher, grouped by area. Each feature carries an ID
 | F-30 | Shell | Safe close with running servers |
 | F-31 | Shell | Privacy and terms |
 | F-32 | Tooling | Command line tool (`udeoscli`) |
+| F-33 | Development | Texture pack maker |
+| F-34 | Development | Test a texture pack in Minecraft |
 
 ## Account and profiles
 
@@ -259,13 +261,32 @@ A local Yggdrasil-compatible skin server and authlib-injector make the worn
 skin visible in singleplayer on every version and on the player's own servers
 set to Udeos players.
 
+## Development
+
+### F-33 Texture pack maker
+
+A pixel editor for Minecraft's items, blocks and screens, starting from the
+game's own textures, at any size from 16 pixels up. Items and blocks are painted
+flat or on their 3D model; screens show what each part is and how they look in
+the game. Slots can be given another look, color, opacity and edge, over any image,
+and any part or slot can be made transparent. Brushes, shapes, fills, gradients, selections, mirror painting, layers,
+undo, and images that can be moved, resized and turned. Existing packs can be
+opened. Work saves itself, versions can be gone back to, and Download writes the
+`.zip` to the Downloads folder.
+
+### F-34 Test in Minecraft
+
+Play opens the pack in an instance of its own, with a test world that has every
+block and item of the version. Update in game shows the latest changes in the
+open game (with F3+T before 1.14.4). Minecraft 1.8 and newer.
+
 ## Shell
 
 ### F-27 Sidebar and navigation
 
 The launcher draws its own title bar: sidebar toggle, brand, minimize, maximize
 and close (macOS keeps its own buttons). Under it, a left sidebar with a contextual primary button (New Instance, New
-Server, New skin), Instances, Servers, Skins and Addons, then
+Server, New skin, New texture pack), Instances, Servers, Skins, Addons and Development, then
 Activity and the profile. Below 1000 px, or when collapsed (remembered),
 it folds to an icon rail. Pages with a parent show "Back to ..." that
 restores the previous page, its tab, filters and scroll position.

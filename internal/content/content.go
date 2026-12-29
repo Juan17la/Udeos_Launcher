@@ -105,7 +105,7 @@ func AddWorld(gameDir, src string) (World, error) {
 	if !strings.EqualFold(filepath.Ext(src), ".zip") {
 		return World{}, errors.New("worlds must be .zip files or folders")
 	}
-	prefix, ok := zipWorldPrefix(src)
+	prefix, ok := zipPrefix(src, "level.dat")
 	if !ok {
 		return World{}, ErrNotWorld
 	}
@@ -145,19 +145,19 @@ func freeWorldDir(gameDir, name string) string {
 	}
 }
 
-// zipWorldPrefix finds where level.dat sits in the archive: "" for the root,
-// "Folder/" when everything is inside one top-level folder.
-func zipWorldPrefix(archive string) (string, bool) {
+// zipPrefix finds where marker (a world's level.dat, a pack's pack.mcmeta) sits in the archive:
+// "" for the root, "Folder/" when everything is inside one top-level folder.
+func zipPrefix(archive, marker string) (string, bool) {
 	r, err := zip.OpenReader(archive)
 	if err != nil {
 		return "", false
 	}
 	defer r.Close()
 	for _, f := range r.File {
-		if f.Name == "level.dat" {
+		if f.Name == marker {
 			return "", true
 		}
-		if dir, file := path.Split(f.Name); file == "level.dat" && dir != "" && !strings.Contains(strings.TrimSuffix(dir, "/"), "/") {
+		if dir, file := path.Split(f.Name); file == marker && dir != "" && !strings.Contains(strings.TrimSuffix(dir, "/"), "/") {
 			return dir, true
 		}
 	}
@@ -231,9 +231,12 @@ func ZipWorld(src, dst string) error {
 	return zipDir(src, dst, filepath.Base(src))
 }
 
+// ZipDir zips the contents of src into dst.
+func ZipDir(src, dst string) error { return zipDir(src, dst, "") }
+
 // UnzipWorld extracts the world in a zip (the folder holding level.dat) into dst.
 func UnzipWorld(archive, dst string) error {
-	prefix, ok := zipWorldPrefix(archive)
+	prefix, ok := zipPrefix(archive, "level.dat")
 	if !ok {
 		return errors.New("no world in this file")
 	}
@@ -272,6 +275,25 @@ func CopyOut(gameDir, sub, name, dst string) error {
 // AddResourcePack validates and copies a .zip (or folder) into resourcepacks/.
 func AddResourcePack(gameDir, src string) (FileEntry, error) {
 	return addPack(gameDir, "resourcepacks", src, "resource pack", "pack.mcmeta", func(zip string) bool { return zipHasAny(zip, "pack.mcmeta") })
+}
+
+// UnpackResourcePack extracts a pack (.zip or folder with pack.mcmeta) into dst.
+func UnpackResourcePack(src, dst string) error {
+	st, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if st.IsDir() {
+		if _, err := os.Stat(filepath.Join(src, "pack.mcmeta")); err != nil {
+			return errors.New("that folder is not a resource pack (no pack.mcmeta inside)")
+		}
+		return copyDir(src, dst)
+	}
+	prefix, ok := zipPrefix(src, "pack.mcmeta")
+	if !ok {
+		return errors.New("that file is not a resource pack (no pack.mcmeta inside)")
+	}
+	return unzipInto(src, prefix, dst)
 }
 
 // AddShaderPack copies a .zip (or folder) into shaderpacks/ after checking it

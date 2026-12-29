@@ -22,6 +22,8 @@ import Servers from './screens/Servers'
 import ServerPage from './screens/server/ServerPage'
 import Skins from './screens/Skins'
 import SkinEditor from './screens/SkinEditor'
+import Development from './screens/development/Development'
+import PackEditor from './screens/development/PackEditor'
 
 /** A page that throws while rendering shows the error instead of a blank window; Back or the nav leave it. */
 class PageGuard extends Component<{ screen: unknown; children: ReactNode }, { error?: Error }> {
@@ -63,6 +65,9 @@ function Shell() {
       {screen.name === 'detail' && <ProjectDetail result={screen.result} instanceId={screen.instanceId} />}
       {screen.name === 'skins' && <Skins />}
       {screen.name === 'skinEditor' && <SkinEditor key={screen.id ?? ''} id={screen.id} />}
+      {screen.name === 'development' && <Development create={screen.create} />}
+      {/* Its own header holds the Back button: every pixel of height goes to the canvas. */}
+      {screen.name === 'packEditor' && <PackEditor key={screen.id} id={screen.id} texture={screen.texture} />}
       </PageGuard>
       </Fragment>
       <LaunchDialog />

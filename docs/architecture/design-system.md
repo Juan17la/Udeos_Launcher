@@ -58,7 +58,7 @@ derived with contrast checked) use the same tokens with other values.
 - **Buttons.** `primary` is the solid accent, `secondary` a neutral (the quiet
   card action), `idle` a darker neutral, `danger` a red tint, all the same
   `keycap` in another `--fill`: its lit top and lower face are mixed from it, so
-  custom themes get theirs for free. `ghost` is flat until hovered. No gloss, no
+  custom themes get theirs for free. `ghost` is flat until hovered, with the same stepped corners. No gloss, no
   glow, no transform. Solid blue is for going: Play, Start, Create and the
   sidebar's New. Add, Copy, the toolbar's Add and per-row installs
   are quiet: `secondary` with a blue glyph. A card opens its page
@@ -84,7 +84,7 @@ derived with contrast checked) use the same tokens with other values.
   Servers, Skins, Addons, then Activity and the profile at the bottom). `main.go`
   opens the window frameless; macOS keeps its traffic lights over the bar. Under
   1000px, or with the toggle (remembered in
-  `udeos.sideRail`), the sidebar folds to an icon rail; style both with the `rail:` variant. A page that has a parent shows a Back row
+  `udeos.sideRail`; the texture editor starts folded and has its own, `udeos.editor.sideRail`), the sidebar folds to an icon rail; style both with the `rail:` variant. A page that has a parent shows a Back row
   over its content; top-level pages do not. The instance played last has a
   panel beside the grid and keeps its card in the grid.
 

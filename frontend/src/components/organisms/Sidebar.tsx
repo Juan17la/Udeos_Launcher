@@ -1,31 +1,33 @@
 import type { ReactNode } from 'react'
 import { iconURL } from '../../assets'
-import { Cube, Package, Plus, ServerIcon, Shirt } from '../atoms/icons'
+import { Brush, Cube, Package, Plus, ServerIcon, Shirt } from '../atoms/icons'
 import Button from '../atoms/Button'
 import { useApp } from '../../state'
 import AccountMenu from './AccountMenu'
 import Activity from './Activity'
 
-type Page = 'dashboard' | 'servers' | 'skins' | 'search'
+type Page = 'dashboard' | 'servers' | 'skins' | 'search' | 'development'
 
-/** The shell's left column: the page's "new" action, the four pages, then the Activity tray
+/** The shell's left column: the page's "new" action, the five pages, then the Activity tray
  *  and the profile pinned to the bottom. It folds to an icon rail (labels hidden, every item
  *  keeps its tooltip) below 1000px, or with the toggle in the title bar. */
 export default function Sidebar() {
   const { t, screen, go } = useApp()
-  // Which item is lit: Addons also covers a project's Details page and the advisor, Servers a server's page, Skins the editor; create lights the list it adds to, an instance page lights none.
-  const current = screen.name === 'detail' || screen.name === 'ai' ? 'search' : screen.name === 'server' ? 'servers' : screen.name === 'skinEditor' ? 'skins'
+  // Which item is lit: Addons also covers a project's Details page and the advisor, Servers a server's page, Skins and Development their editors; create lights the list it adds to, an instance page lights none.
+  const current = screen.name === 'detail' || screen.name === 'ai' ? 'search' : screen.name === 'server' ? 'servers' : screen.name === 'skinEditor' ? 'skins' : screen.name === 'packEditor' ? 'development'
     : screen.name === 'create' ? (screen.server ? 'servers' : 'dashboard')
-    : screen.name === 'dashboard' || screen.name === 'search' || screen.name === 'servers' || screen.name === 'skins' ? screen.name : ''
+    : screen.name === 'dashboard' || screen.name === 'search' || screen.name === 'servers' || screen.name === 'skins' || screen.name === 'development' ? screen.name : ''
   const creating = screen.name === 'create' || screen.name === 'skinEditor'
   const make = current === 'servers' ? { label: t.servers.new, go: () => go({ name: 'create', server: true }) }
     : current === 'skins' ? { label: t.skins.new, go: () => go({ name: 'skinEditor' }) }
+    : current === 'development' ? { label: t.dev.new, go: () => go({ name: 'development', create: Date.now() }) }
     : { label: t.nav.newInstance, go: () => go({ name: 'create' }) }
   const items: { page: Page; label: string; icon: ReactNode }[] = [
     { page: 'dashboard', label: t.nav.dashboard, icon: <Cube /> },
     { page: 'servers', label: t.nav.servers, icon: <ServerIcon /> },
     { page: 'skins', label: t.nav.skins, icon: <Shirt /> },
     { page: 'search', label: t.nav.search, icon: <Package /> },
+    { page: 'development', label: t.nav.development, icon: <Brush size={18} /> },
   ]
   return (
     <aside className="sidebar relative flex flex-col gap-5 min-h-0 pt-5 pb-9 px-3 bg-bg/55 shadow-[inset_-2px_0_0_var(--color-line)]">

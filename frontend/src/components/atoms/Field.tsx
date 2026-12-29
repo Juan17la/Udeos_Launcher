@@ -43,7 +43,7 @@ export function Checkbox({ label, className = '', ...rest }: CheckboxProps) {
   return (
     <label className={`inline-flex items-center gap-3 cursor-pointer text-sm select-none ${className}`}>
       <input type="checkbox" className="peer absolute w-0 h-0 opacity-0 pointer-events-none appearance-none" {...rest} />
-      <span className="well w-5 h-5 m-0.5 flex-none inline-flex items-center justify-center text-on-primary peer-checked:bg-primary peer-checked:[--edge:var(--color-primary-hover)] peer-focus-visible:outline-2 peer-focus-visible:outline-primary-hover peer-focus-visible:outline-offset-4 [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100">
+      <span className="well w-5 h-5 m-0.5 flex-none inline-flex items-center justify-center text-on-primary peer-checked:bg-primary peer-checked:[--shade:transparent] peer-checked:[--edge:var(--color-primary-hover)] peer-focus-visible:outline-2 peer-focus-visible:outline-primary-hover peer-focus-visible:outline-offset-4 [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100">
         <Check size={13} />
       </span>
       {label !== undefined && <span>{label}</span>}

@@ -6,6 +6,7 @@ import { Input, Label } from '../components/atoms/Field'
 import AutoLoader from '../components/atoms/Loader'
 import SegmentedControl from '../components/molecules/SegmentedControl'
 import StatusMessage from '../components/molecules/StatusMessage'
+import Swatches, { DYES } from '../components/molecules/Swatches'
 import { Bucket, Eraser, Grid, Pencil, Pipette, Redo, Reset, Undo, ZoomIn, ZoomOut } from '../components/atoms/icons'
 import { useApp } from '../state'
 import { api } from '../api/bridge'
@@ -13,6 +14,7 @@ import { fmt } from '../i18n/format'
 import { messageOf } from '../utils/errors'
 import { Feedback } from './instance/TabParts'
 import { SkinTexture, allFaces, faceAt, pngURL, usedMask, type Layer, type Part } from '../utils/skin'
+import { line } from '../utils/pixels'
 import { DEFAULT_SKINS } from '../assets'
 import type { SkinModel } from '../api/types'
 
@@ -29,9 +31,8 @@ const TOOLS: { tool: Tool; icon: JSX.Element }[] = [
   { tool: 'fill', icon: <Bucket /> }, { tool: 'picker', icon: <Pipette /> },
 ]
 const KEYS: Record<string, Tool> = { b: 'pencil', e: 'eraser', g: 'fill', i: 'picker' }
-/** Minecraft's sixteen dye colors, then skin tones: a start for any skin. */
-const PALETTE = ['#F9FFFE', '#9D9D97', '#474F52', '#1D1D21', '#835432', '#B02E26', '#F9801D', '#FED83D', '#80C71F', '#5E7C16', '#169C9C', '#3AB3DA',
-  '#3C44AA', '#8932B8', '#C74EBD', '#F38BAA', '#F9D4B4', '#E0AC69', '#C68642', '#8D5524', '#5A3B26']
+/** Minecraft's dye colors, then skin tones: a start for any skin. */
+const PALETTE = [...DYES, '#F9D4B4', '#E0AC69', '#C68642', '#8D5524', '#5A3B26']
 /** The parts toggle, laid out like the player facing you (its right arm on your left): grid area per part. */
 const DOLL: [Part, string][] = [['head', '1 / 2 / 2 / 4'], ['rightArm', '2 / 1 / 3 / 2'], ['body', '2 / 2 / 3 / 4'], ['leftArm', '2 / 4 / 3 / 5'], ['rightLeg', '3 / 2 / 4 / 3'], ['leftLeg', '3 / 3 / 4 / 4']]
 
@@ -304,18 +305,6 @@ function FlatSkin({ tex, version, model, dark, hover, onHover, onPaint, onPick, 
   )
 }
 
-/** A row of color buttons; the current color is ringed. */
-function Swatches({ colors, color, onPick, label }: { colors: string[]; color: string; onPick: (c: string) => void; label: string }) {
-  return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(22px,1fr))] gap-1.5 w-full" role="group" aria-label={label}>
-      {colors.map((c) => (
-        <button key={c} type="button" title={c} aria-label={c} aria-pressed={c.toLowerCase() === color.toLowerCase()} onClick={() => onPick(c.toLowerCase())}
-          className={`aspect-square edged cursor-pointer transition-[outline-color] hover:outline-1 hover:outline-text/40 ${c.toLowerCase() === color.toLowerCase() ? 'outline-2 outline-text outline-offset-1' : ''}`} style={{ background: c }} />
-      ))}
-    </div>
-  )
-}
-
 /** The flat view's layers under and over the skin: a checkerboard where
  *  the game reads it and a flat fill elsewhere; then a veil over the unused
  *  parts (imported skins sometimes have pixels there the game ignores). */
@@ -332,20 +321,6 @@ function backdrop(model: SkinModel, dark: boolean): [HTMLCanvasElement, HTMLCanv
     }
   }
   return [under, veil]
-}
-
-/** Every texel on the straight line from a to b (Bresenham), both ends included. */
-function line([x0, y0]: Texel, [x1, y1]: Texel): Texel[] {
-  const out: Texel[] = []
-  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1
-  let err = dx + dy
-  for (;;) {
-    out.push([x0, y0])
-    if (x0 === x1 && y0 === y1) return out
-    const e2 = 2 * err
-    if (e2 >= dy) { err += dy; x0 += sx }
-    if (e2 <= dx) { err += dx; y0 += sy }
-  }
 }
 
 /** Fills the same-colored area around (px, py) with color, without leaving

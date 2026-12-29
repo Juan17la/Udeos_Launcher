@@ -44,6 +44,7 @@ For players. No technical knowledge needed.
 | [Ask AI](user-guide/ai-advisor.md) | Getting addon suggestions in plain words, providers and your own key |
 | [Servers](user-guide/servers.md) | Hosting a world, letting friends join, who can join, the join file, backups |
 | [Skins](user-guide/skins.md) | The skin library, the editor, where skins show |
+| [Texture packs](user-guide/texture-packs.md) | Painting items, blocks and screens, trying them in the game, versions, sharing |
 | [Troubleshooting](user-guide/troubleshooting.md) | Common problems and where the logs are |
 
 ## Architecture
@@ -71,6 +72,7 @@ One page per subsystem, for contributors and the curious.
 | [Content installation](internals/content-installation.md) | Planning an install: versions, dependencies, conflicts, modpacks, datapacks, `content.json` |
 | [Servers](internals/servers.md) | The server process, ports, backups, the bore relay, UPnP, the join file |
 | [Skins](internals/skins.md) | The skin renderer and editor, the local Yggdrasil server, authlib-injector, server login |
+| [Texture packs](internals/texture-packs.md) | How packs are stored, the pixel editor and 3D view, the test world, updating a running game |
 | [AI advisor](internals/ai-advisor.md) | How Ask AI plans searches, checks every answer against Modrinth, and keeps keys safe |
 
 ## Development
