@@ -31,12 +31,14 @@ repository so the textures load.
 | [Design system](design-planning/design-system.html) | Palette, typography, shape, spacing, buttons, controls, surfaces, loaders, icons, motion |
 | [Navigation flow](design-planning/navigation-flow.html) | Screen map, entry points, Back and history, dialogs, task journeys |
 | [Product vision](design-planning/vision.html) | Objective, audience, the style that characterises the app, principles |
+| [Developer mode](design-planning/developer-mode.html) | Planned, not built: the mode switch, the model, GUI and mod editors, the event rows |
 
 ## Planned
 
 | Page | What it covers |
 |------|----------------|
 | [Developer mode](developer-mode/README.md) | Play and Develop modes, the 3D model maker, the mod maker and the GUI maker: use cases, requirements and tasks |
+| [Developer mode: phase 0](developer-mode/phase-0.md) | What was measured and tried by hand before building it |
 
 ## User guide
 

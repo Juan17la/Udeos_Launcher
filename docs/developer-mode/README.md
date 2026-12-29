@@ -1,7 +1,9 @@
 # Developer mode: plan
 
 Status: planned, nothing on this page is built yet. The texture pack maker it
-builds on is done and merged.
+builds on is done and merged. Phase 0 is done except for one check on Windows and
+macOS: see its [results](phase-0.md) and the
+[mockups](../design-planning/developer-mode.html).
 
 The first version makes mods for **Fabric** on **Minecraft 26.3** only. NeoForge,
 Forge and Quilt come [later](#later-the-other-loaders).
@@ -423,21 +425,20 @@ number, item in a slot, redstone on.
 ## 6. Non-functional requirements
 
 The existing ones still apply: English and Spanish, keyboard use, light and dark
-themes, 960 × 640 minimum window. The figures marked * are targets to confirm in
-phase 0.
+themes, 960 × 640 minimum window.
 
 | ID | Requirement | Criterion |
 |----|-------------|-----------|
 | NFR-44 | Play mode must not get slower or heavier. | Develop screens load only when opened; no new work at start |
-| NFR-45 | The model editor must feel smooth on a weak PC. | 30 frames per second with 200 cubes* |
+| NFR-45 | The model editor must feel smooth on a weak PC. | 30 frames per second while turning or moving 200 cubes that overlap little, drawn at half resolution until it stops ([measured](phase-0.md#1-the-3d-view)) |
 | NFR-46 | It must work in every system web view. | No feature depends on WebGL |
 | NFR-47 | Work must never be lost. | Saved by itself within a second; written to a temporary file, then renamed |
 | NFR-48 | Hand-written code must be safe. | A test proves that no build, update or setting changes a file in `src/main` |
 | NFR-49 | Opening someone else's mod project must not run code by surprise. | Gradle runs the project's own scripts, so the launcher asks for trust before the first build |
 | NFR-50 | Names typed by the creator must not break or inject code. | IDs follow Minecraft's rules; text is escaped in Java and JSON; paths cannot leave the project |
-| NFR-51 | Downloads must be announced. | The size of the build tools is shown before the first build |
+| NFR-51 | Downloads must be announced. | The size of the build tools is shown before the first build: about 360 MB, and 650 MB on disk |
 | NFR-52 | Building must work offline after the first time. | A second build works without a connection |
-| NFR-53 | New services must be listed. | Gradle's and Fabric's servers, and any other the build uses, added to Networking and the privacy terms |
+| NFR-53 | New services must be listed. | `services.gradle.org`, `maven.fabricmc.net` and `repo.maven.apache.org`, which are new, added to Networking and the privacy terms |
 | NFR-54 | Generated code must be readable. | A modder can follow it: normal names, normal structure, no dependency on Udeos |
 | NFR-55 | Every template must be tested. | A sample Fabric mod with one of each element builds in every test run |
 | NFR-56 | A beginner must understand each option. | No code word on the surface without its explanation |
@@ -486,6 +487,9 @@ public class RubyCrateBlock extends RubyCrateBlockBase {
 }
 ```
 
+The base class has a constructor without parameters that fills in the block's
+settings and ID. That is what lets the creator's class stay this short.
+
 To change the right-click, the creator overrides the game's own method for it,
 `useWithoutItem`. The launcher has a table that says which method belongs to which
 event. It looks for those methods in the creator's class, and when it finds one,
@@ -522,7 +526,7 @@ the first version has exactly one pair: Fabric on Minecraft 26.3.
 - From 26.1 the game's code is no longer scrambled and Fabric uses Mojang's own
   names, so the code is easier to write, to read and to carry to other loaders.
 - 26.3 also has builds of the other loaders, which keeps that door open. Check the
-  version again when phase 3 starts.
+  version again when phase 3 starts: 26.4.1 was already out on 29 December 2026.
 - Models, recipes, drops and names are game files, the same for every loader. They
   are written apart from the Fabric code. Nothing else is prepared for other
   loaders in advance.
@@ -535,12 +539,16 @@ section 1.
 ### Phase 0: Prepare
 
 - [x] Finish and merge the texture pack maker.
-- [ ] Try `model3d.ts` with 200 cubes on a weak PC. Decide if it is fast enough.
-- [ ] By hand, build a mod with one block using only the Java that Udeos downloads,
-      on Windows, macOS and Linux. Write down the download size, disk use and time.
-- [ ] By hand, write the base class and creator class of one block for Fabric, to
+- [x] Try `model3d.ts` with 200 cubes on a weak PC. Decide if it is fast enough.
+      Yes, with two changes in phase 2. Tried on a laptop's slowest cores, not on
+      a real weak PC.
+- [x] By hand, build a mod with one block using only the Java that Udeos downloads,
+      on Linux. Write down the download size, disk use and time.
+- [ ] The same on Windows and macOS. Their Java includes `javac`, but no build has
+      run there yet.
+- [x] By hand, write the base class and creator class of one block for Fabric, to
       confirm the custom code design.
-- [ ] Draw mockups of the mode switch, the three editors and the event rows.
+- [x] Draw mockups of the mode switch, the three editors and the event rows.
 
 ### Phase 1: Play and Develop (F-35)
 
@@ -551,6 +559,8 @@ section 1.
 
 ### Phase 2: Block and item models (F-36, F-37)
 
+- [ ] Make `model3d.ts` faster: visit only the pixels of each side, draw near sides
+      first, half resolution while moving.
 - [ ] Storage and library page.
 - [ ] Editor: cubes, groups, pivot points, undo, mirror.
 - [ ] Painting on the model, with automatic UV.
@@ -562,7 +572,8 @@ section 1.
 - [ ] Project creation for Fabric on Minecraft 26.3.
 - [ ] Blocks, items, recipes, drops, names, creative tab.
 - [ ] Choosing a model from the library.
-- [ ] Building, with progress, errors in plain words and Cancel.
+- [ ] Building, with progress, errors in plain words and Cancel. Stop Gradle when the
+      launcher closes.
 - [ ] Test in Minecraft and Export.
 - [ ] The sample mod that builds in every test run (NFR-55).
 - [ ] Trust question, networking page and privacy terms.
