@@ -32,6 +32,12 @@ repository so the textures load.
 | [Navigation flow](design-planning/navigation-flow.html) | Screen map, entry points, Back and history, dialogs, task journeys |
 | [Product vision](design-planning/vision.html) | Objective, audience, the style that characterises the app, principles |
 
+## Planned
+
+| Page | What it covers |
+|------|----------------|
+| [Developer mode](developer-mode/README.md) | Play and Develop modes, the 3D model maker, the mod maker and the GUI maker: use cases, requirements and tasks |
+
 ## User guide
 
 For players. No technical knowledge needed.
