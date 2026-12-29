@@ -33,6 +33,10 @@ elsewhere, which is how tests run against a throw-away directory and how a
 - `cache/search/`: cached search pages, the version and category lists; `cache/content/<sha1>/<file>`: every
   mod, pack or shader downloaded from Modrinth, kept so a second instance
   adding the same file does not download it again.
+- `cache/testworlds/<version>.zip`: the texture pack test world of a version,
+  copied into each new pack's test instance; `libraries/udeos/texture-reload/`
+  and `versions/<id>/texture-reload.txt`: what lets that game reload its
+  textures (see [Texture packs](../internals/texture-packs.md)).
 - `ai.json`: AI search settings (the provider, the player's own API key if
   any, and the model), readable by the user only (see [AI advisor](../internals/ai-advisor.md)).
 - `launcher_profiles.json`: an empty stub the Forge/NeoForge installer requires.
@@ -75,6 +79,11 @@ the machine.
 `skins/` holds the skin library: `library.json` (each skin's id, name and
 model, the profile it belongs to (`owner`), and which skin each nickname wears) and one `<id>.png` per skin. See
 [Skins](../internals/skins.md).
+
+`texturepacks/` holds the texture packs being made, one `<id>/` each with the
+changed textures, the editor's layers and every saved version. This is the
+player's own work: it exists nowhere else until they download the pack. See
+[Texture packs](../internals/texture-packs.md).
 
 ## Reading worlds and screenshots
 

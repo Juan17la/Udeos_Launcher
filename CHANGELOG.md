@@ -5,6 +5,32 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Make your own texture packs. The new Development section has a pixel editor
+  for items, blocks and the game's screens, starting from Minecraft's own
+  textures and at any size you like. Paint flat or right on the 3D model, use
+  layers, shading and mirror painting, or drop in your own images and make them
+  as sharp as you want.
+- Screens like the crafting table and the chest show what each part is, so you
+  know where to paint, and how the result looks in the game. Make a slot, a part
+  or the whole background transparent with one button.
+- The editor leaves the room to the picture: hide the options with F and keep your
+  colors, brush size and Make transparent at hand, or fold the parts you do not use.
+- Slots changes how the slots of a screen look: dark, glass, only an
+  outline, hidden, or your own color and edge, for all of them or just one. They
+  stay visible over a photo that covers the screen, and one press puts the same
+  slots on your other screens.
+- Press Play to see your pack in Minecraft, in a test world with every block and
+  item. Update in game shows your latest changes without closing it (before
+  1.14.4 you also press F3+T).
+- Your work saves itself, you can go back to earlier versions, open packs you
+  already have, and download the finished one to your Downloads folder.
+
+### Fixed
+
+- A ticked checkbox is filled to the top, without a dark line.
+
 ## [3.5.0-beta] - 2026-12-10
 
 ### Added

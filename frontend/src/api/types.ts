@@ -215,3 +215,19 @@ export type ProjectDetail = {
   wikiUrl: string
   gallery: { url: string; title: string; description: string }[]
 }
+
+/** A texture pack being made (internal/texpack). scale: pixels per game pixel a texture opened for the first time gets. edited: its textures' paths. */
+export type TexturePack = { id: string; name: string; description: string; version: string; scale: number; createdAt: string; updatedAt: string; instanceId?: string; edited: string[] }
+/** path is inside the pack: assets/minecraft/textures/block/stone.png, or pack.png. animated: a strip of frames, top to bottom. */
+export type PackTexture = { path: string; w: number; h: number; edited: boolean; animated?: boolean }
+/** png is base64; layers the editor's own JSON, '' when the picture is flat. */
+export type TextureFile = { png: string; layers: string; edited: boolean }
+export type PackImport = { path: string; name: string; description: string; format: number; textures: number }
+export type ModelFace = { uv?: number[]; texture: string; rotation?: number; tintindex?: number }
+export type ModelElement = { from: number[]; to: number[]; rotation?: { origin: number[]; axis?: 'x' | 'y' | 'z'; angle?: number; rescale?: boolean; x?: number; y?: number; z?: number }; faces: Record<string, ModelFace> }
+/** A block or item a texture appears on; a flat item has layers instead of elements. */
+export type PackModel = { name: string; elements: ModelElement[]; layers: string[] }
+export type PackVersionKind = 'update' | 'export' | 'manual' | 'restore'
+export type PackVersion = { id: number; label: string; kind: PackVersionKind; createdAt: string; textures: number; changed: string[]; current: boolean }
+/** running: the test game is open; auto: and reloads its textures by itself (otherwise F3+T). */
+export type PackUpdate = { running: boolean; auto: boolean }

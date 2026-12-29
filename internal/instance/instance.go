@@ -35,6 +35,9 @@ type Instance struct {
 	// profile sees only its own. "" = not claimed yet (made before profiles
 	// had instances, or just created): the next Adopt hands it to the active one.
 	Owner string `json:"owner,omitempty"`
+	// TestPack is the texture pack (texpack.Project) this instance was made to
+	// test: Play switches the pack on and opens the test world.
+	TestPack string `json:"testPack,omitempty"`
 	// Server marks a dedicated server: its .minecraft is the server folder
 	// (server.properties, world/, mods/). Servers live on the Servers page only.
 	Server bool `json:"server,omitempty"`

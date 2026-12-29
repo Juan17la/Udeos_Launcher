@@ -131,6 +131,17 @@ canvas colour, so the main options stay in view while a page scrolls; the
 sticky side panels sit under it (`top-24`), or under the back button on
 pages that have one (`top-30`).
 
+- **Development**: a card per texture pack, New texture pack, Open an existing
+  pack. A pack opens the editor (`development/PackEditor`): named tools on
+  the left (Arrange, Paint; the names fold away), the flat canvas and the 3D model
+  (or the game screen) in the middle, and the options on the right, in tabs (Tool,
+  Layers, Texture) under those of the selected area. Slots takes the place of the
+  tool's options. Sections fold (`development/Fold`), and the options hide with
+  their button or F: `QuickBar` then keeps color, size and the selection's actions
+  under the canvas. What is folded is remembered (`hooks/useRemembered`). The texture list is a column from 1560 px wide and opens over the canvas
+  below that. Each texture is a screen of its own in the history
+  (`packEditor` with `texture`), so Back goes through them to the list. See
+  [Texture packs](../internals/texture-packs.md).
 - **Project details**: two columns. Left, in panels: every Minecraft
   version the project ever published for (the first twelve, "+N more"
   unfolds the rest), its loaders, and the player's instances that can take

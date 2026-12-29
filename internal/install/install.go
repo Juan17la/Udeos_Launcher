@@ -30,6 +30,7 @@ const (
 	PhaseClient    = "client"
 	PhaseNatives   = "natives"
 	PhaseJava      = "java"
+	PhaseWorld     = "world" // a texture pack's test world (see core/testpack.go)
 	PhaseDone      = "done"
 )
 
@@ -155,14 +156,8 @@ func (i *Installer) Install(ctx context.Context, id string) (*mojang.Version, er
 		return nil, fmt.Errorf("assets: %w", err)
 	}
 
-	clientTasks := []download.Task{}
-	if c, ok := v.Downloads["client"]; ok {
-		clientTasks = append(clientTasks, download.Task{URL: c.URL, Path: i.Dirs.ClientJar(v.BaseID()), SHA1: c.SHA1, Size: c.Size})
-	} else {
-		return nil, errors.New("version has no client download")
-	}
-	if err := i.Pool.Run(ctx, PhaseClient, clientTasks); err != nil {
-		return nil, fmt.Errorf("client: %w", err)
+	if err := i.client(ctx, v); err != nil {
+		return nil, err
 	}
 
 	i.phase(PhaseNatives)
@@ -176,6 +171,31 @@ func (i *Installer) Install(ctx context.Context, id string) (*mojang.Version, er
 type nativeJar struct {
 	Path    string
 	Exclude []string
+}
+
+// client downloads the version's client jar.
+func (i *Installer) client(ctx context.Context, v *mojang.Version) error {
+	c, ok := v.Downloads["client"]
+	if !ok {
+		return errors.New("version has no client download")
+	}
+	if err := i.Pool.Run(ctx, PhaseClient, []download.Task{{URL: c.URL, Path: i.Dirs.ClientJar(v.BaseID()), SHA1: c.SHA1, Size: c.Size}}); err != nil {
+		return fmt.Errorf("client: %w", err)
+	}
+	return nil
+}
+
+// ClientJar makes sure a vanilla version's client jar is on disk: all the
+// texture pack maker needs. One already there is used without going online.
+func (i *Installer) ClientJar(ctx context.Context, id string) error {
+	if i.IsInstalled(id) {
+		return nil
+	}
+	v, err := i.LoadVersion(ctx, id)
+	if err != nil {
+		return err
+	}
+	return i.client(ctx, v)
 }
 
 // libraryTasks lists every library jar allowed on this OS, and which of them

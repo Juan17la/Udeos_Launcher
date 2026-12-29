@@ -35,6 +35,10 @@ export type Screen =
   | { name: 'skins' }
   /** id: the library skin to edit; none paints a new one. */
   | { name: 'skinEditor'; id?: string }
+  /** The creator tools. create: opens on the New pack form (a new number each time it is asked for). */
+  | { name: 'development'; create?: number }
+  /** texture: the one being painted; none shows the list to choose from. */
+  | { name: 'packEditor'; id: string; texture?: string }
 
 type Entry = { screen: Screen; scrollY: number }
 
@@ -97,7 +101,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (next.name === 'login' || next.name === 'dashboard') return { screen: next, history: [], cameBack: false }
       // A finished creation form is never a place to come Back to: skip it, so Back lands where the form was opened from.
       if (cur.screen.name === 'create' && (next.name === 'instance' || next.name === 'server' || next.name === 'servers')) return { screen: next, history: cur.history, cameBack: false }
-      return { screen: next, history: cur.screen.name === 'login' ? cur.history : [...cur.history, { screen: cur.screen, scrollY }].slice(-20), cameBack: false }
+      return { screen: next, history: cur.screen.name === 'login' ? cur.history : [...cur.history, { screen: cur.screen, scrollY }].slice(-100), cameBack: false }
     })
     requestAnimationFrame(() => scroller()?.scrollTo({ top: 0 }))
   }, [])
@@ -136,7 +140,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await refreshInstances()
         go({ name: 'dashboard' })
       }
-      // Dev only (vite in a browser): ?screen=login | create | search | skins | skinEditor[:<id>] | instance:<id> jumps straight to a screen.
+      // Dev only (vite in a browser): ?screen=login | create | search | skins | skinEditor[:<id>] | development | packEditor:<id> | instance:<id> jumps straight to a screen.
       if (!inWails) {
         const want = new URLSearchParams(location.search).get('screen')
         if (want === 'login') {
@@ -145,7 +149,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setProfile(st.profile); await refreshInstances()
           const [name, id] = want.split(':')
           go(name === 'ai' ? { name: 'ai', instanceId: id } : name === 'instance' ? { name: 'instance', id } : name === 'server' ? { name: 'server', id } : name === 'servers' ? { name: 'servers' } : name === 'create' ? { name: 'create' } : name === 'search' ? { name: 'search' }
-            : name === 'skins' ? { name: 'skins' } : name === 'skinEditor' ? { name: 'skinEditor', id } : { name: 'dashboard' })
+            : name === 'skins' ? { name: 'skins' } : name === 'skinEditor' ? { name: 'skinEditor', id } : name === 'development' ? { name: 'development' } : name === 'packEditor' ? { name: 'packEditor', id } : { name: 'dashboard' })
         }
       }
       setReady(true)

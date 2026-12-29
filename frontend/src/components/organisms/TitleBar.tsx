@@ -3,12 +3,12 @@ import type { CSSProperties, ReactNode } from 'react'
 import Logo from '../atoms/Logo'
 import { SidebarIcon } from '../atoms/icons'
 import { appWindow, inWails } from '../../api/bridge'
+import { useRemembered } from '../../hooks/useRemembered'
 import { useApp } from '../../state'
 
 const MAC = /Mac/.test(navigator.platform)
 /** Wails reads this property on mousedown to move the window; it inherits, so buttons opt out. */
 const drag = (v: 'drag' | 'no-drag') => ({ ['--wails-draggable' as string]: v }) as CSSProperties
-const readRail = () => { try { return localStorage.getItem('udeos.sideRail') === '1' } catch { return false } }
 
 /** Window glyphs on a 10×10 grid with 2px strokes, the pixel every edge in the launcher is drawn with. */
 const Glyph = ({ d }: { d: string }) => <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" shapeRendering="crispEdges" fill="currentColor"><path fillRule="evenodd" d={d} /></svg>
@@ -23,12 +23,13 @@ const CLOSE = 'M0 0h2v2h2v2h2V2h2V0h2v2H8v2H6v2h2v2h2v2H8V8H6V6H4v2H2v2H0V8h2V6h
  *  there the bar only leaves them room. */
 export default function TitleBar() {
   const { t, screen, ready } = useApp()
-  const [rail, setRail] = useState(readRail)
+  // Painting a texture needs the room: there the sidebar starts folded, and has a choice of its own.
+  const pages = useRemembered('udeos.sideRail', false), painting = useRemembered('udeos.editor.sideRail', true)
+  const [rail, setRail] = screen.name === 'packEditor' && screen.texture ? painting : pages
   const [max, setMax] = useState(false)
   // On <html>, so the --side-w token and the `rail:` variant (tokens.css) follow it.
   useEffect(() => {
     document.documentElement.toggleAttribute('data-rail', rail)
-    try { localStorage.setItem('udeos.sideRail', rail ? '1' : '0') } catch { /* the choice just is not remembered */ }
   }, [rail])
   useEffect(() => {
     const read = () => { appWindow.isMaximised().then(setMax) }
