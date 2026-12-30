@@ -200,7 +200,7 @@ export default function ModelEditor({ id }: { id: string }) {
       </div>
       {note && <StatusMessage kind={note.kind} className="fixed bottom-5 right-8 z-60 w-88" headline={note.text} detail={note.folder && <span className="block mt-2"><Button size="sm" variant="idle" onClick={() => api.OpenDownloads()}>{d.openFolder}</Button></span>} onDismiss={() => setNote(null)} />}
       {renaming && <ModelForm model={info} onClose={() => setRenaming(false)} onDone={async () => { setRenaming(false); setInfo(await api.GetModel(id)) }} />}
-      {choosing && <GameTextureDialog onClose={() => setChoosing(null)} onPick={(path) => { const { id: cube, sides } = choosing; setChoosing(null); change(withCube(model, cube, (c) => ({ ...c, faces: { ...c.faces, ...Object.fromEntries(sides.map((s) => [s, gameFace(c, s, path)])) } }))) }} />}
+      {choosing && <GameTextureDialog blocks={model.kind === 'block'} onClose={() => setChoosing(null)} onPick={(path) => { const { id: cube, sides } = choosing; setChoosing(null); change(withCube(model, cube, (c) => ({ ...c, faces: { ...c.faces, ...Object.fromEntries(sides.map((s) => [s, gameFace(c, s, path)])) } }))) }} />}
     </main>
   )
 }

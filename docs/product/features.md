@@ -46,6 +46,8 @@ Every feature of Udeos Launcher, grouped by area. Each feature carries an ID
 | F-35 | Shell | Play and Develop modes |
 | F-36 | Develop | Model maker |
 | F-37 | Develop | Large blocks |
+| F-38 | Develop | Mod maker |
+| F-42 | Develop | Test and export a mod |
 
 ## Account and profiles
 
@@ -295,7 +297,23 @@ writes Minecraft's own files as a `.zip`.
 ### F-37 Large blocks
 
 A block model can fill up to 8 spaces per side. The launcher splits it into one
-model per space and works out what of it is solid.
+model per space and works out what of it is solid. In a mod it is placed, turned
+and broken as one block.
+
+### F-38 Mod maker
+
+Fabric mods for Minecraft 26.3 without code: blocks, items and recipes, each a form
+whose every option says what it does. Blocks look like a model from Models; items
+like a model or a flat picture painted here. What is missing is said beside each
+one before building. The project is a normal Gradle project, and a project from
+another computer can be opened once the player trusts it.
+
+### F-42 Test and export a mod
+
+Test in Minecraft builds the mod with tools the launcher downloads once, and opens
+it in an instance of its own: a flat world with the mod's things in the inventory.
+Mistakes are named by element, file and line. Export puts the `.jar` in Downloads
+and can add it to one of the player's Fabric instances.
 
 ## Shell
 
@@ -303,7 +321,7 @@ model per space and works out what of it is solid.
 
 The launcher draws its own title bar: sidebar toggle, brand, minimize, maximize
 and close (macOS keeps its own buttons). Under it, a left sidebar with the Play | Develop switch, a contextual primary button
-(New Instance, New Server, New skin, New texture pack, New model), the pages of the open mode, then
+(New Instance, New Server, New skin, New texture pack, New model, New mod), the pages of the open mode, then
 Activity and the profile. Below 1000 px, or when collapsed (remembered),
 it folds to an icon rail. Pages with a parent show "Back to ..." that
 restores the previous page, its tab, filters and scroll position.
@@ -311,8 +329,8 @@ restores the previous page, its tab, filters and scroll position.
 ### F-35 Play and Develop modes
 
 A switch at the top of the sidebar. Play has Instances, Servers, Skins and
-Addons; Develop has Texture packs and Models, and GUIs and Mods marked Soon until
-they are built. Each profile returns to the mode and page it left, also after
+Addons; Develop has Texture packs, Models and Mods, and GUIs marked Soon until it
+is built. Each profile returns to the mode and page it left, also after
 closing the launcher. Switching never stops a game, a server or a download.
 
 ### F-28 Activity tray and notices

@@ -23,6 +23,8 @@ type Jar struct {
 	files map[string]*zip.File
 	// Format is the resource pack format the version wants, World its data version (0 = unknown, before 1.14).
 	Format, World int
+	// Data is the datapack format, 0 where version.json does not say (before 1.19).
+	Data int
 
 	textures func() []Texture
 	models   func() map[string]model
@@ -48,6 +50,7 @@ func openJar(file, version string) (*Jar, error) {
 		j.files[f.Name] = f
 	}
 	j.Format, j.World = j.versions(version)
+	j.Data = j.dataFormat()
 	j.textures = sync.OnceValue(j.listTextures)
 	j.models = sync.OnceValue(j.listModels)
 	return j, nil
@@ -70,6 +73,18 @@ func (j *Jar) Read(name string) ([]byte, error) {
 	}
 	defer r.Close()
 	return io.ReadAll(r)
+}
+
+func (j *Jar) dataFormat() int {
+	var v struct {
+		Pack struct {
+			Data  int `json:"data"`
+			Major int `json:"data_major"`
+		} `json:"pack_version"`
+	}
+	raw, _ := j.Read("version.json")
+	_ = json.Unmarshal(raw, &v) // an older shape has no data format to give
+	return max(v.Pack.Data, v.Pack.Major)
 }
 
 // versions reads the pack format and data version from version.json, whose

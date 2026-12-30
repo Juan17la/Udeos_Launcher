@@ -182,7 +182,8 @@ func checkName(name string) (string, error) {
 	return name, nil
 }
 
-func (w Work) check() error {
+// Check refuses what the game or the launcher could not use.
+func (w Work) Check() error {
 	if w.Baked.Kind != "block" && w.Baked.Kind != "item" {
 		return errors.New("a model is a block or an item")
 	}
@@ -209,7 +210,7 @@ func (w Work) check() error {
 func (s *Store) Create(owner, name string, w Work) (Model, error) {
 	name, err := checkName(name)
 	if err == nil {
-		err = w.check()
+		err = w.Check()
 	}
 	if err != nil {
 		return Model{}, err
@@ -235,7 +236,7 @@ func (s *Store) update(id string, fn func(*Model)) error {
 
 // Save replaces what the editor saved.
 func (s *Store) Save(id string, w Work) error {
-	if err := w.check(); err != nil {
+	if err := w.Check(); err != nil {
 		return err
 	}
 	return s.update(id, func(m *Model) { m.Work = w })
@@ -265,6 +266,14 @@ func (s *Store) Delete(id string) error {
 // called there. Paths start at the pack's or mod's root.
 func (m Model) Files(ns, name string) (map[string][]byte, error) {
 	kind := m.Baked.Kind
+	// A model takes all its pictures from one of the game's two sheets, by folder: blocks only
+	// from block/, items from either. An item with a block texture has its own picture there too.
+	folder := kind
+	for _, path := range m.Baked.Textures {
+		if strings.Contains(path, "/textures/block/") {
+			folder = "block"
+		}
+	}
 	files, textures := map[string][]byte{}, map[string]string{}
 	for key, path := range m.Baked.Textures {
 		if path != "" {
@@ -276,8 +285,8 @@ func (m Model) Files(ns, name string) (map[string][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		textures[key] = ns + ":" + kind + "/" + name
-		files["assets/"+ns+"/textures/"+kind+"/"+name+".png"] = raw
+		textures[key] = ns + ":" + folder + "/" + name
+		files["assets/"+ns+"/textures/"+folder+"/"+name+".png"] = raw
 	}
 	// What flies off when the block breaks: its own picture, else the first of the game's.
 	for _, key := range slices.Sorted(maps.Keys(textures)) {
@@ -330,7 +339,7 @@ func (s *Store) Export(id, dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	dst := texpack.FreeZip(dir, m.Name, m.ID)
+	dst := texpack.FreeFile(dir, m.Name+".zip", m.ID)
 	if err := content.ZipDir(tmp, dst); err != nil {
 		_ = os.Remove(dst)
 		return "", err

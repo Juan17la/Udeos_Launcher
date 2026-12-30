@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -100,7 +101,7 @@ func (l *Launcher) prepareTest(ctx context.Context, inst instance.Instance, v *m
 	if err := testOptions(dir, inst.TestPack, jar); err != nil {
 		note("the pack may be off (Options → Resource Packs)", err)
 	}
-	if err := l.testWorld(ctx, dir, inst.Version, jar, v, java); err != nil {
+	if err := l.testWorld(ctx, dir, packWorld(inst.Version, jar), jar, v, java); err != nil {
 		note("no test world", err)
 	} else if quickPlays(v) {
 		game = append(game, "--quickPlaySingleplayer", texpack.WorldName)
@@ -164,6 +165,15 @@ func (l *Launcher) reloadNames(ctx context.Context, jar *texpack.Jar, v *mojang.
 	return names, err
 }
 
+// firstOptions are a test instance's options.txt before its first start.
+func firstOptions(jar *texpack.Jar) []string {
+	opts := []string{"pauseOnLostFocus:false", "onboardAccessibility:false", "skipMultiplayerWarning:true", "tutorialStep:none", "renderDistance:8", "guiScale:3"}
+	if jar.World > 0 {
+		opts = append([]string{"version:" + strconv.Itoa(jar.World)}, opts...)
+	}
+	return opts
+}
+
 var packsLine = regexp.MustCompile(`(?m)^resourcePacks:.*$`)
 
 // testOptions switches the pack on in options.txt. The first time it also
@@ -178,11 +188,7 @@ func testOptions(dir, pack string, jar *texpack.Jar) error {
 	raw, err := os.ReadFile(file)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		opts := []string{line, "pauseOnLostFocus:false", "onboardAccessibility:false", "skipMultiplayerWarning:true", "tutorialStep:none", "renderDistance:8", "guiScale:3"}
-		if jar.World > 0 {
-			opts = append([]string{"version:" + strconv.Itoa(jar.World)}, opts...)
-		}
-		raw = []byte(strings.Join(opts, "\n") + "\n")
+		raw = []byte(strings.Join(append(firstOptions(jar), line), "\n") + "\n")
 	case err != nil:
 		return err
 	case strings.Contains(packsLine.FindString(string(raw)), strconv.Quote(name)):
@@ -195,23 +201,35 @@ func testOptions(dir, pack string, jar *texpack.Jar) error {
 	return os.WriteFile(file, raw, 0o644)
 }
 
+// world is a test world: its folder's name, what is typed into the server that
+// builds it, and the version's first one, kept for the next instance.
+type world struct {
+	name     string
+	kept     string // name of the kept copy
+	commands []string
+}
+
+func packWorld(version string, jar *texpack.Jar) world {
+	return world{texpack.WorldName, version, texpack.WorldCommands(jar)}
+}
+
 // testWorld puts the test world into the instance unless it is there. The
 // version's first one is built by its own dedicated server, which knows the
 // version's world format and block names; later packs get a copy.
-func (l *Launcher) testWorld(ctx context.Context, dir, version string, jar *texpack.Jar, v *mojang.Version, java string) error {
-	world := filepath.Join(dir, "saves", texpack.WorldName)
-	if _, err := os.Stat(filepath.Join(world, "level.dat")); err == nil {
+func (l *Launcher) testWorld(ctx context.Context, dir string, w world, jar *texpack.Jar, v *mojang.Version, java string) error {
+	saved := filepath.Join(dir, "saves", w.name)
+	if _, err := os.Stat(filepath.Join(saved, "level.dat")); err == nil {
 		return nil
 	}
 	l.Installer.Report(download.Progress{Phase: install.PhaseWorld})
-	kept := l.Dirs.TestWorldFile(version)
+	kept := l.Dirs.TestWorldFile(w.kept)
 	if _, err := os.Stat(kept); err != nil {
-		if err := l.buildTestWorld(ctx, kept, jar, v, java); err != nil {
+		if err := l.buildTestWorld(ctx, kept, w, jar, v, java); err != nil {
 			return err
 		}
 	}
-	if err := content.UnzipWorld(kept, world); err != nil {
-		_ = os.RemoveAll(world)
+	if err := content.UnzipWorld(kept, saved); err != nil {
+		_ = os.RemoveAll(saved)
 		_ = os.Remove(kept) // damaged: the next Play builds it again
 		return err
 	}
@@ -221,7 +239,7 @@ func (l *Launcher) testWorld(ctx context.Context, dir, version string, jar *texp
 // buildWorldTimeout is generous: a slow disk and an old laptop take a minute or two.
 const buildWorldTimeout = 5 * time.Minute
 
-func (l *Launcher) buildTestWorld(ctx context.Context, dst string, jar *texpack.Jar, v *mojang.Version, java string) error {
+func (l *Launcher) buildTestWorld(ctx context.Context, dst string, w world, jar *texpack.Jar, v *mojang.Version, java string) error {
 	srv, ok := v.Downloads["server"]
 	if !ok || srv.URL == "" {
 		return fmt.Errorf("Mojang publishes no server for Minecraft %s", v.BaseID())
@@ -238,9 +256,11 @@ func (l *Launcher) buildTestWorld(ctx context.Context, dst string, jar *texpack.
 		return fmt.Errorf("server jar: %w", err)
 	}
 	l.Installer.Report(download.Progress{Phase: install.PhaseWorld})
+	props := texpack.WorldProperties(jar)
+	props["level-name"] = w.name
 	if err := errors.Join(
 		os.WriteFile(filepath.Join(dir, "eula.txt"), []byte("# Accepted in Udeos Launcher: https://aka.ms/MinecraftEULA\neula=true\n"), 0o644),
-		server.WriteProperties(dir, texpack.WorldProperties(jar)),
+		server.WriteProperties(dir, props),
 	); err != nil {
 		return err
 	}
@@ -271,7 +291,7 @@ func (l *Launcher) buildTestWorld(ctx context.Context, dst string, jar *texpack.
 			typed = true
 			// Typed from the side: the server answers every line, and both pipes would fill up otherwise.
 			go func() {
-				_, _ = io.WriteString(stdin, strings.Join(append(texpack.WorldCommands(jar), "stop"), "\n")+"\n")
+				_, _ = io.WriteString(stdin, strings.Join(append(slices.Clone(w.commands), "stop"), "\n")+"\n")
 				_ = stdin.Close()
 			}()
 		}
@@ -283,10 +303,10 @@ func (l *Launcher) buildTestWorld(ctx context.Context, dst string, jar *texpack.
 	if err != nil || !typed {
 		return fmt.Errorf("the world builder stopped early (%v): %s", err, last)
 	}
-	world := filepath.Join(dir, texpack.WorldName)
-	_ = os.Remove(filepath.Join(world, "session.lock"))
+	made := filepath.Join(dir, w.name)
+	_ = os.Remove(filepath.Join(made, "session.lock"))
 	tmp := filepath.Join(dir, "world.zip")
-	if err := content.ZipWorld(world, tmp); err != nil {
+	if err := content.ZipWorld(made, tmp); err != nil {
 		return err
 	}
 	return os.Rename(tmp, dst)

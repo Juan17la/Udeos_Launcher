@@ -55,5 +55,6 @@ Solid shape is what players bump into: the cubes, the whole space, or nothing.
 ## Use it
 
 Your work saves itself. Download puts a `.zip` with Minecraft's own files in your
-Downloads folder: one `.json` per space and the `.png`. They are for people who make
-resource packs or mods. Putting a model in a mod from the launcher comes later.
+Downloads folder: one `.json` per space and the `.png`, for people who make resource
+packs. To put a model in the game as a block or item of its own, make a
+[mod](mods.md).

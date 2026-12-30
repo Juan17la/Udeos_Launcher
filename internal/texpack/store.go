@@ -524,17 +524,19 @@ func (s *Store) Sync(id, dir string) error {
 
 var unsafeName = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]+`)
 
-// FreeZip is where <name>.zip can go in dir without replacing a file. fallback names it when nothing of name can be used.
-func FreeZip(dir, name, fallback string) string {
-	if name = strings.Trim(unsafeName.ReplaceAllString(name, " "), " ."); name == "" {
-		name = fallback
+// FreeFile is where a file called name can go in dir without replacing another. fallback names it when nothing of name can be used.
+func FreeFile(dir, name, fallback string) string {
+	ext := filepath.Ext(name)
+	base := strings.Trim(unsafeName.ReplaceAllString(strings.TrimSuffix(name, ext), " "), " .")
+	if base == "" {
+		base = fallback
 	}
-	dst := filepath.Join(dir, name+".zip")
+	dst := filepath.Join(dir, base+ext)
 	for n := 2; ; n++ {
 		if _, err := os.Stat(dst); errors.Is(err, fs.ErrNotExist) {
 			return dst
 		}
-		dst = filepath.Join(dir, fmt.Sprintf("%s (%d).zip", name, n))
+		dst = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", base, n, ext))
 	}
 }
 
@@ -555,7 +557,7 @@ func (s *Store) Export(id, dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	dst := FreeZip(dir, p.Name, p.ID)
+	dst := FreeFile(dir, p.Name+".zip", p.ID)
 	if err := content.ZipDir(filepath.Join(tmp, "pack"), dst); err != nil {
 		_ = os.Remove(dst)
 		return "", err

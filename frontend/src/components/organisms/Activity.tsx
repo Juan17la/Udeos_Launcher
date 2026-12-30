@@ -13,13 +13,15 @@ import { Pulse, X } from '../atoms/icons'
 import ProjectIcon from '../atoms/ProjectIcon'
 import PixelIcon from '../atoms/PixelIcon'
 import InstanceIcon from '../atoms/InstanceIcon'
+import { useSignal } from '../../hooks/useSignal'
+import { building, cancelBuild } from '../../state/modBuild'
 
 /** How long a "done" note stays in the strip. Errors stay until closed. */
 const STRIP_MS = 4000
 
 /** Everything that runs in the background lives here, in the sidebar, so it
  *  never covers the page: an always-there item (a ring and a count while
- *  something runs), a popover with only downloads and installs (every job with Cancel; open games and
+ *  something runs), a popover with only downloads, installs and mod builds (every job with Cancel; open games and
  *  servers show on their own cards, not here), and a short notice beside the sidebar announcing a finished
  *  or failed job, or a game that just opened. */
 export default function Activity() {
@@ -27,7 +29,7 @@ export default function Activity() {
   const { jobs, dismiss, cancel } = useContent()
   const { launch, cancelLaunch } = useLaunch()
   const { inst, pct: launchPct } = useLaunchProgress()
-  const launching = launch.status === 'preparing'
+  const launching = launch.status === 'preparing', mod = useSignal(building)
   const [open, setOpen] = useState(false)
   const [strip, setStrip] = useState<ContentJob | null>(null)
   const [options, setOptions] = useState<ContentJob | null>(null) // the failed job whose alternatives are open
@@ -82,12 +84,12 @@ export default function Activity() {
 
   const active = jobs.filter((j) => j.status === 'queued' || j.status === 'installing')
   const failed = jobs.filter((j) => j.status === 'error')
-  const items = jobs.length + (launching ? 1 : 0)
+  const items = jobs.length + (launching ? 1 : 0) + (mod ? 1 : 0)
 
   const installing = jobs.find((j) => j.status === 'installing')
   const ring = launching ? launchPct : installing ? jobPct(installing) : 0
-  const busy = active.length > 0 || launching
-  const count = active.length + (launching ? 1 : 0)
+  const busy = active.length > 0 || launching || !!mod
+  const count = active.length + (launching ? 1 : 0) + (mod ? 1 : 0)
   const label = busy ? fmt(t.activity.running, { n: count }) : failed.length ? fmt(t.activity.failed, { n: failed.length }) : items > 0 ? t.activity.done : t.activity.empty
 
   return (
@@ -119,6 +121,7 @@ export default function Activity() {
             </div>
           )}
           {launching && inst && <StatusMessage still icon={<InstanceIcon inst={inst} size={32} />} headline={inst.name} aside={`${launchPct}%`} percent={launchPct} onDismiss={cancelLaunch} dismissLabel={t.common.cancel} />}
+          {mod && <StatusMessage still icon={<PixelIcon name="redstone_block" size={32} />} headline={fmt(t.mods.building, { name: mod.name })} detail={t.mods.steps[mod.step]} percent={mod.percent >= 0 ? mod.percent : undefined} onDismiss={cancelBuild} dismissLabel={t.common.cancel} />}
           {jobs.map((j) => <JobRow key={j.id} job={j} onDismiss={() => dismiss(j.id)} onCancel={() => cancel(j.id)} onOptions={() => { setOpen(false); setOptions(j) }} />)}
         </div>
       )}

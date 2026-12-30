@@ -138,6 +138,10 @@ canvas colour, so the main options stay in view while a page scrolls; the
 sticky side panels sit under it (`top-24`), or under the back button on
 pages that have one (`top-30`).
 
+- **Mods** (`mods/Mods`, in Develop): a card per mod. The editor (`mods/ModEditor`)
+  has the mod's elements on the left and the open one's form on the right
+  (`mods/ElementForm`), and saves by itself. A build lives in `state/modBuild.ts`,
+  outside the page, so it goes on while the player is elsewhere and Activity shows it.
 - **Models** (`models/Models`, in Develop): a card per model. The editor
   (`models/ModelEditor`) has two steps, Build and Paint, over one 3D view
   (`models/Stage`); Paint reuses the texture editor's tools. See

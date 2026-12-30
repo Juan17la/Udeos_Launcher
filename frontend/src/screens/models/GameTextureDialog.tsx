@@ -11,7 +11,8 @@ import { messageOf } from '../../utils/errors'
 import { pretty } from '../../utils/format'
 
 /** The game's block and item textures, to put on a side. */
-export default function GameTextureDialog({ onPick, onClose }: { onPick: (path: string) => void; onClose: () => void }) {
+/** blocks: only what a block may show; the game keeps its item pictures on another sheet. */
+export default function GameTextureDialog({ blocks, onPick, onClose }: { blocks?: boolean; onPick: (path: string) => void; onClose: () => void }) {
   const { t } = useApp()
   const e = t.models.editor
   const [all, setAll] = useState<{ path: string; name: string }[] | null>(null)
@@ -20,7 +21,7 @@ export default function GameTextureDialog({ onPick, onClose }: { onPick: (path: 
   useEffect(() => {
     let done = false
     // Models can only use pictures of the block and item folders.
-    api.GameTextures().then((l) => setAll(l.filter((x) => /\/textures\/(block|item)\//.test(x.path)).map((x) => ({ path: x.path, name: pretty(x.path) })))).catch((x) => setError(messageOf(x))).finally(() => { done = true })
+    api.GameTextures().then((l) => setAll(l.filter((x) => (blocks ? /\/textures\/block\// : /\/textures\/(block|item)\//).test(x.path)).map((x) => ({ path: x.path, name: pretty(x.path) })))).catch((x) => setError(messageOf(x))).finally(() => { done = true })
     return () => { if (!done) api.CancelDownload('models') }
   }, [])
   const shown = useMemo(() => { const words = text.trim().toLowerCase(); return (all ?? []).filter((x) => x.name.toLowerCase().includes(words)).slice(0, 200) }, [all, text])

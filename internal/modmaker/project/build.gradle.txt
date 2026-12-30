@@ -1,0 +1,19 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+// src/generated is written by Udeos Launcher on every build. Your own code goes in src/main.
+sourceSets.main {
+	java.srcDir 'src/generated/java'
+	resources.srcDir 'src/generated/resources'
+}
+
+base.archivesName = archives_name
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }

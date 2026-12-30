@@ -1,7 +1,7 @@
 # Developer mode: plan
 
-Status: the Play and Develop modes (phase 1) and block and item models (phase 2)
-are built, the rest is planned. The
+Status: the Play and Develop modes (phase 1), block and item models (phase 2) and
+the first mods (phase 3) are built, the rest is planned. The
 texture pack maker it builds on is done and merged. Phase 0 is done except for one check on Windows and
 macOS: see its [results](phase-0.md) and the
 [mockups](../design-planning/developer-mode.html).
@@ -115,13 +115,13 @@ Two words that are easy to mix up:
 | [UC-18](../product/use-cases.md#uc-18-make-a-block-or-item-model) | Make a block or item model (built) | Creator | Must |
 | UC-19 | Make a large block | Creator | Must |
 | UC-20 | Make and animate a mob model | Creator | Should |
-| UC-21 | Create a mod | Creator | Must |
-| UC-22 | Add a block with a model from Models | Creator | Must |
+| [UC-21](../product/use-cases.md#uc-21-create-a-mod) | Create a mod (built) | Creator | Must |
+| [UC-22](../product/use-cases.md#uc-22-add-a-block-with-a-model-from-models) | Add a block with a model from Models (built) | Creator | Must |
 | UC-23 | Make a block react to the player | Creator | Must |
 | UC-24 | Make a GUI and use it in a mod | Creator | Must |
 | UC-25 | Add behaviour by hand | Modder | Must |
-| UC-26 | Test the mod in Minecraft | Creator | Must |
-| UC-27 | Export the finished mod | Creator | Must |
+| [UC-26](../product/use-cases.md#uc-26-test-the-mod-in-minecraft) | Test the mod in Minecraft (built) | Creator | Must |
+| [UC-27](../product/use-cases.md#uc-27-export-the-finished-mod) | Export the finished mod (built) | Creator | Must |
 
 ### UC-19 Make a large block
 
@@ -146,35 +146,6 @@ Requirements: FR-12.13 to FR-12.16, FR-14.7
    and press Play to see it.
 4. In a mod they add a mob, pick the model and choose which animation goes with
    which state.
-
-### UC-21 Create a mod
-
-Requirements: FR-13
-
-1. The creator presses **New mod** and types a name. The mod ID is suggested.
-2. The form says what the mod is for: Fabric, Minecraft 26.3. There is nothing to
-   choose until a second one is supported.
-3. The launcher creates the project and opens it on an empty list with
-   **Add block**, **Add item** and **Add mob**.
-
-- 1a. The mod ID is not valid or already used: the launcher says what to change.
-- 3a. The first build must download tools: the launcher says how much before it
-  starts.
-
-### UC-22 Add a block with a model from Models
-
-Requirements: FR-14.1 to FR-14.5
-
-1. In the mod, the creator presses **Add block** and types a name.
-2. They press **Choose a model**. Their models open as cards with a search box.
-3. They pick one. The block shows it at once.
-4. They set how hard it is, its sound, its light, its tool, what it drops and its
-   creative tab. Every option has a default and a line that explains it.
-
-- 2a. There are no models yet: **New model** opens the editor, and Back returns to
-  the block.
-- 3a. The model is edited later: every mod that uses it gets the new one on its
-  next build.
 
 ### UC-23 Make a block react to the player
 
@@ -225,30 +196,6 @@ Requirements: FR-17
   the file.
 - 1a. No editor is found: the launcher offers to choose one or open the folder.
 
-### UC-26 Test the mod in Minecraft
-
-Requirements: FR-18.1 to FR-18.6
-
-1. The creator presses **Test in Minecraft**.
-2. The launcher builds the mod, showing progress in place of the button.
-3. The mod opens in its own test instance, in a flat world, with its blocks and
-   items in the inventory.
-
-- 2a. The build fails: the launcher names the element or the file and line, in
-  plain words, with the full log one click away.
-- 3a. The game crashes: the usual crash dialog appears and points at the mod.
-
-### UC-27 Export the finished mod
-
-Requirements: FR-18.7 to FR-18.9
-
-1. The creator presses **Export** and checks the name, version, author, icon and
-   licence.
-2. The launcher builds the `.jar` and puts it in Downloads.
-
-- 2a. **Add to an instance** installs it in one of their instances that has the
-  same loader and version.
-
 ## 5. Functional requirements
 
 Must: the feature does not work without it. Should: important, but it can come
@@ -272,38 +219,22 @@ Left to do:
 | FR-12.14 | The editor shall animate groups with keyframes for position, rotation and size, on a timeline with playback and looping. | Should |
 | FR-12.15 | The editor shall suggest the animation names the mod maker knows: idle, walk, attack, hurt. | Should |
 | FR-12.16 | The editor shall play an animation without opening the game. | Should |
-| FR-12.17 | A model's card shall name the mods that use it. | Must |
 | FR-12.18 | The system shall export mob models as `.java`. | Should |
 | FR-12.20 | The system shall import Blockbench `.bbmodel` files. | Could |
 
-### FR-13 Mod projects (F-38)
+### FR-13 Mod projects and FR-14 Mod elements (F-38)
+
+Creating, opening, building and exporting Fabric mods with blocks, items and
+recipes is built: see the
+[functional requirements](../product/functional-requirements.md#fr-13-mod-projects).
+Left to do:
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-13.1 | The system shall create a Fabric mod for Minecraft 26.3 from a name and a mod ID, and show both before creating it. | Must |
-| FR-13.2 | The project shall record its loader and Minecraft version, so others can be added later without changing existing projects. | Must |
-| FR-13.3 | The system shall suggest a valid mod ID from the name and refuse an invalid or repeated one with a reason. | Must |
-| FR-13.4 | The project shall be a normal Gradle project that builds without the launcher. | Must |
-| FR-13.5 | The system shall list the mod's elements by type, with a picture, a search box and a mark on those with problems. | Must |
 | FR-13.6 | The system shall keep versions of a project and go back to one, as texture packs do. | Should |
 | FR-13.7 | Later: the system shall create mods for NeoForge, Forge and Quilt, and copy a mod to another loader or version, listing what will not carry over. | Could |
-| FR-13.8 | The system shall open a mod project made in Udeos on another computer. | Should |
-
-### FR-14 Mod elements (F-38)
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-14.1 | The system shall add blocks: model, hardness, blast resistance, sound, light, tool needed, drops, direction it faces, creative tab. | Must |
-| FR-14.2 | The system shall add items: model or flat picture, stack size, rarity, creative tab, and food, fuel or durability if wanted. | Must |
-| FR-14.3 | Model, GUI and texture options shall open the creator's own library, with a button to make a new one and come back. | Must |
-| FR-14.4 | Every option shall have a default and one plain sentence about what it does. Advanced options shall start folded. | Must |
-| FR-14.5 | A change to a model or GUI shall reach every mod that uses it on its next build. | Must |
-| FR-14.6 | A large block shall be placed, broken, turned and used as one object, and drop one item. | Must |
 | FR-14.7 | The system shall add mobs: model, animations, health, speed, damage, behaviours from a list, drops, sounds, where it appears, spawn egg. | Should |
-| FR-14.8 | The system shall add recipes: crafting, smelting and stonecutting, on a grid like the game's. | Must |
 | FR-14.9 | The system shall add tools, weapons and armor. | Should |
-| FR-14.10 | The system shall write names in every language the creator fills in, English first. | Should |
-| FR-14.11 | The system shall ask before deleting an element that others use, and name them. | Must |
 
 ### FR-15 Events and actions (F-39)
 
@@ -369,17 +300,13 @@ number, item in a slot, redstone on.
 
 ### FR-18 Test and export (F-42)
 
+Built: see the
+[functional requirements](../product/functional-requirements.md#fr-18-test-and-export).
+Left to do:
+
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-18.1 | The system shall build the mod without the creator installing Java or Gradle. | Must |
-| FR-18.2 | Test in Minecraft shall open the mod in a test instance of its own, with Fabric and Fabric API installed. | Must |
-| FR-18.3 | The test world shall be flat, in Creative, with the mod's blocks and items at hand. | Should |
-| FR-18.4 | Building shall show progress and be cancellable. | Must |
-| FR-18.5 | A failed build shall name the element, or the file and line, and offer the full log. | Must |
 | FR-18.6 | Texture and block model changes shall reach the open game without a restart. | Could |
-| FR-18.7 | Export shall write a `.jar` to Downloads without overwriting a file. | Must |
-| FR-18.8 | Export shall ask for version, author, description, icon and licence, and remember them. | Must |
-| FR-18.9 | The system shall add the finished mod to one of the player's compatible instances. | Should |
 
 ## 6. Non-functional requirements
 
@@ -466,9 +393,9 @@ Here only that one event leaves the menus.
 
 A Minecraft block model can reach one block past each side, so it covers 3 × 3 × 3
 at most, and the game treats the block as one space. A large block is therefore
-several blocks that act as one: a main block and one **part** per extra space, the
-way a door has two halves. Each part draws its own cubes and sends clicks and
-breaking to the main one. The creator never sees the parts.
+one block with a **part** number, the way a door has two halves: every space holds
+it with another number and draws its own cubes. They are placed and break together.
+The creator never sees the parts.
 
 ### Mob models
 
@@ -512,7 +439,7 @@ section 1.
 ### Phase 1: Play and Develop (F-35)
 
 - [x] Add the switch to the sidebar, with both page lists and their main button.
-      GUIs and Mods say "Soon" and cannot be opened until their phase
+      GUIs says "Soon" and cannot be opened until their phase
       gives them a `page` in `Sidebar.tsx` and `utils/modes.ts`.
 - [x] Remember the mode and page per profile.
 - [x] Move Texture packs from its own sidebar entry into Develop.
@@ -532,14 +459,15 @@ section 1.
 
 ### Phase 3: First mod (F-38, F-42)
 
-- [ ] Project creation for Fabric on Minecraft 26.3.
-- [ ] Blocks, items, recipes, drops, names, creative tab.
-- [ ] Choosing a model from the library.
-- [ ] Building, with progress, errors in plain words and Cancel. Stop Gradle when the
+- [x] Project creation for Fabric on Minecraft 26.3.
+- [x] Blocks, items, recipes, drops, names, creative tab.
+- [x] Choosing a model from the library.
+- [x] Building, with progress, errors in plain words and Cancel. Stop Gradle when the
       launcher closes.
-- [ ] Test in Minecraft and Export.
-- [ ] The sample mod that builds in every test run (NFR-55).
-- [ ] Trust question, networking page and privacy terms.
+- [x] Test in Minecraft and Export.
+- [x] The sample mod that builds in every test run (NFR-55), once its tools are
+      downloaded with `UDEOS_MOD_TEST=1`.
+- [x] Trust question, networking page and privacy terms.
 
 ### Phase 4: GUIs and events (F-39, F-40)
 
@@ -554,7 +482,7 @@ section 1.
 - [ ] The table of events and methods, and finding them in the code.
 - [ ] Custom rows, the Custom code list and Write it in code.
 - [ ] Locked elements.
-- [ ] The test that proves creator files are never changed (NFR-48).
+- [x] The test that proves creator files are never changed (NFR-48).
 
 ### Phase 6: Mobs
 

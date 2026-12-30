@@ -45,6 +45,8 @@ export type Instance = {
   launch: LaunchSettings
   /** The launcher profile (nickname) it belongs to. */
   owner?: string
+  /** The mod being made that this instance was made to test. */
+  testMod?: string
   /** A dedicated server (Servers page), not a game instance. */
   server?: boolean
   /** Server only: reachable from the internet whenever it runs, the way `internet` says. */
@@ -235,6 +237,27 @@ export type ModelWork = { shape: Model; png: string; layers: string; baked: { ki
 export type MadeModel = ModelWork & { id: string; name: string; createdAt: string; updatedAt: string }
 /** A Minecraft model file, with the pictures found beside it, base64 by path. */
 export type ModelFile = { name: string; model: PackModel; pictures: Record<string, string> }
+/** A mod being made (internal/modmaker). trusted: it was made here, or the player allowed it. */
+export type ModInfo = { name: string; version: string; description: string; author: string; license: string }
+export type Mod = ModInfo & { id: string; modId: string; loader: string; minecraft: string; createdAt: string; updatedAt: string; trusted: boolean; instanceId?: string }
+/** elements: how many it has; models: ids of the ones it uses. */
+export type ModCard = Mod & { elements: number; models: string[] }
+export type ModElementKind = 'block' | 'item' | 'recipe'
+/** A block, item or recipe; only the fields of its kind mean something. id is its name in the game's files. */
+export type ModElement = {
+  id: string; kind: ModElementKind; names: Record<string, string>; tab: string; model: string
+  hardness: number; blast: number; sound: string; light: number; tool: string; level: string; needsTool: boolean; facing: boolean; drop: { what: 'self' | 'none' | 'item'; item: string; min: number; max: number }
+  picture: string; stack: number; rarity: string; durability: number; food: number; saturation: number; alwaysEat: boolean; fuel: number
+  recipe: { type: 'shaped' | 'shapeless' | 'smelting' | 'stonecutting'; grid: string[]; result: string; count: number; seconds: number; xp: number }
+}
+/** Something to choose or repair before building. */
+export type ModProblem = { element: string; code: 'name' | 'model' | 'modelGone' | 'modelKind' | 'sheets' | 'drop' | 'picture' | 'stack' | 'ingredients' | 'result' | 'gone'; detail: string }
+export type ModProject = Mod & { elements: ModElement[]; problems: ModProblem[]; toolsReady: boolean }
+export type ModFault = { element: string; file: string; line: number; message: string }
+/** jar is '' when it failed: problems, faults (mistakes in code) or message say why. */
+export type ModBuild = { jar: string; problems: ModProblem[] | null; faults: ModFault[] | null; message: string; log: string; instanceId: string; path: string }
+export type ModProgress = { id: string; step: 'tools' | 'game' | 'compile'; percent: number }
+export type GameItem = { id: string; name: string; texture: string; block: boolean }
 export type PackVersionKind = 'update' | 'export' | 'manual' | 'restore'
 export type PackVersion = { id: number; label: string; kind: PackVersionKind; createdAt: string; textures: number; changed: string[]; current: boolean }
 /** running: the test game is open; auto: and reloads its textures by itself (otherwise F3+T). */

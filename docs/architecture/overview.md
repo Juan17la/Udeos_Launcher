@@ -81,6 +81,7 @@ order a Play click goes through them.
 | `modpack` | `.mrpack` modpacks into new instances or servers, and the `.udeos` join file. |
 | `skin` | The skin library and the local Yggdrasil-compatible skin server. |
 | `models` | The model maker: 3D models with their textures, and the game's own files made from them. |
+| `modmaker` | The mod maker: projects, the Java and data files written for them, and Gradle. |
 | `texpack` | The texture pack maker: packs and their versions, the game's textures and models, the test world's commands, the texture reload agent. |
 | `server` | `server.properties` and the player lists of a dedicated server. |
 | `tunnel` | Client for the bore relay protocol (servers on the internet without router setup). |
@@ -101,7 +102,7 @@ its own.
 |--------|-------|
 | `api/` | The typed bridge to the Go bindings and events, and an in-memory mock used when the page runs in a normal browser. |
 | `state/` | The app context (profile, instances, servers, current screen and history) plus `useLaunchController` (launch state, game events) and `useContentQueue` (the serial install queue). |
-| `screens/` | One file per page; `instance/` and `server/` hold the tabbed pages, `development/` the texture pack maker. |
+| `screens/` | One file per page; `instance/` and `server/` hold the tabbed pages, `development/` the texture pack maker, `models/` the model maker, `mods/` the mod maker. |
 | `components/` | Shared pieces by atomic level, each importing only from the levels below: `atoms/` (Button, Field, Loader, icons, the skin view), `molecules/` (Dialog, StatusMessage, SegmentedControl, DropZone, Tags), `organisms/` (navigation, dialogs, Play button), `templates/` (split page layout, backdrop). |
 | `hooks/` | `useFileList` (what every file tab does) and `useAddAction` (the shared Add flow). |
 | `utils/` | Plain logic with no React: validation, formatting, errors, compatibility, search rules, the Markdown renderer, the skin renderer, the pixel editor's drawing functions, the block model renderer. |

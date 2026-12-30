@@ -43,6 +43,9 @@ export type Screen =
   /** 3D models, in Develop. create: opens on the New model form. */
   | { name: 'models'; create?: number }
   | { name: 'modelEditor'; id: string }
+  /** Mods being made, in Develop. create: opens on the New mod form. */
+  | { name: 'mods'; create?: number }
+  | { name: 'modEditor'; id: string }
 
 type Entry = { screen: Screen; scrollY: number }
 
@@ -149,7 +152,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await refreshInstances()
         resume(st.profile.nickname)
       }
-      // Dev only (vite in a browser): ?screen=login | create | search | skins | skinEditor[:<id>] | development | packEditor:<id> | models | modelEditor:<id> | instance:<id> jumps straight to a screen.
+      // Dev only (vite in a browser): ?screen=login | create | search | skins | skinEditor[:<id>] | development | packEditor:<id> | models | modelEditor:<id> | mods | modEditor:<id> | instance:<id> jumps straight to a screen.
       if (!inWails) {
         const want = new URLSearchParams(location.search).get('screen')
         if (want === 'login') {
@@ -158,7 +161,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setProfile(st.profile); await refreshInstances()
           const [name, id] = want.split(':')
           go(name === 'ai' ? { name: 'ai', instanceId: id } : name === 'instance' ? { name: 'instance', id } : name === 'server' ? { name: 'server', id } : name === 'servers' ? { name: 'servers' } : name === 'create' ? { name: 'create' } : name === 'search' ? { name: 'search' }
-            : name === 'skins' ? { name: 'skins' } : name === 'skinEditor' ? { name: 'skinEditor', id } : name === 'development' ? { name: 'development' } : name === 'packEditor' ? { name: 'packEditor', id } : name === 'models' ? { name: 'models' } : name === 'modelEditor' ? { name: 'modelEditor', id } : { name: 'dashboard' })
+            : name === 'skins' ? { name: 'skins' } : name === 'skinEditor' ? { name: 'skinEditor', id } : name === 'development' ? { name: 'development' } : name === 'packEditor' ? { name: 'packEditor', id } : name === 'models' ? { name: 'models' } : name === 'modelEditor' ? { name: 'modelEditor', id } : name === 'mods' ? { name: 'mods' } : name === 'modEditor' ? { name: 'modEditor', id } : { name: 'dashboard' })
         }
       }
       setReady(true)

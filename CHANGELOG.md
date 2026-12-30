@@ -10,6 +10,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Play and Develop: a switch at the top of the sidebar. Play is the launcher you
   know; Develop is for making your own things, starting with texture packs. The
   launcher now opens where you left it, for each profile.
+- Make your own mods, without code. Mods, in Develop, adds blocks, items and recipes to
+  Minecraft 26.3 with Fabric: choose a model, paint an item, lay out a recipe. Press
+  Test in Minecraft to try it in a world of its own, and Export for a file to share.
 - Make your own 3D models. Models, in Develop, builds blocks and items from cubes:
   start from a chair, a lamp or one of Minecraft's own, drag the cubes into shape and
   paint right on them. A block can be as large as you like, up to 8 blocks on each

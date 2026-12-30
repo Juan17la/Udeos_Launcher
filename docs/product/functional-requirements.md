@@ -188,8 +188,46 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | FR-12.10 | A block model shall have a size in spaces, from 1 × 1 × 1 up to 8 per side. | Must | F-37 |
 | FR-12.11 | The system shall split a large block into one model per space by itself, with no visible seams. | Must | F-37 |
 | FR-12.12 | The system shall work out the block's solid shape from its cubes. Full and empty shall also be offered. | Must | F-37 |
-| FR-12.17 | The library shall show every model as a card with a preview, its name and type, and a search box. | Must | F-36 |
+| FR-12.17 | The library shall show every model as a card with a preview, its name and type, the mods that use it, and a search box. | Must | F-36 |
 | FR-12.18 | The system shall export a model as the game's files (`.json` and `.png`). | Should | F-36 |
 | FR-12.19 | The system shall import Minecraft `.json` models. | Should | F-36 |
 
 Numbers missing here are still [planned](../developer-mode/README.md#fr-12-model-maker-f-36-f-37).
+
+## FR-13 Mod projects
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-13.1 | The system shall create a Fabric mod for Minecraft 26.3 from a name and a mod ID, and show both before creating it. | Must | F-38 |
+| FR-13.2 | The project shall record its loader and Minecraft version. | Must | F-38 |
+| FR-13.3 | The system shall suggest a valid mod ID from the name and refuse an invalid or repeated one with a reason. | Must | F-38 |
+| FR-13.4 | The project shall be a normal Gradle project that builds without the launcher. | Must | F-38 |
+| FR-13.5 | The system shall list the mod's elements by type, with a picture, a search box and a mark on those with problems. | Must | F-38 |
+| FR-13.8 | The system shall open a mod project made in Udeos on another computer, and ask for trust before building it. | Should | F-38 |
+
+## FR-14 Mod elements
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-14.1 | The system shall add blocks: model, hardness, blast resistance, sound, light, tool needed, drops, direction it faces, creative tab. | Must | F-38 |
+| FR-14.2 | The system shall add items: model or flat picture, stack size, rarity, creative tab, and food, fuel or durability if wanted. | Must | F-38 |
+| FR-14.3 | Model options shall open the player's own library, with a button to make a new one and come back. Pictures shall be painted in the launcher, taken from a file or from the game. | Must | F-38 |
+| FR-14.4 | Every option shall have a default and one plain sentence about what it does. Advanced options shall start folded. | Must | F-38 |
+| FR-14.5 | A change to a model shall reach every mod that uses it on its next build. | Must | F-38 |
+| FR-14.6 | A large block shall be placed, broken, turned and used as one object, and drop one item. | Must | F-37 |
+| FR-14.8 | The system shall add recipes: crafting, smelting and stonecutting, on a grid like the game's. | Must | F-38 |
+| FR-14.10 | The system shall write names in every language the player fills in, English first. | Should | F-38 |
+| FR-14.11 | The system shall ask before deleting an element that others use, and name them. | Must | F-38 |
+
+## FR-18 Test and export
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-18.1 | The system shall build the mod without the player installing Java or Gradle. | Must | F-42 |
+| FR-18.2 | Test in Minecraft shall open the mod in a test instance of its own, with Fabric and Fabric API installed. | Must | F-42 |
+| FR-18.3 | The test world shall be flat, in Creative, with the mod's blocks and items at hand. | Should | F-42 |
+| FR-18.4 | Building shall show progress and be cancellable. | Must | F-42 |
+| FR-18.5 | A failed build shall name the element, or the file and line, and offer the full log. | Must | F-42 |
+| FR-18.7 | Export shall write a `.jar` to Downloads without overwriting a file. | Must | F-42 |
+| FR-18.8 | Export shall ask for version, author, description, icon and licence, and remember them. | Must | F-42 |
+| FR-18.9 | The system shall add the finished mod to one of the player's compatible instances. | Should | F-42 |

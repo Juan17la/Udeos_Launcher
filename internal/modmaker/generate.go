@@ -1,0 +1,818 @@
+package modmaker
+
+import (
+	"bytes"
+	"embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image/png"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"udeos/launcher/internal/models"
+	"udeos/launcher/internal/texpack"
+)
+
+//go:embed project
+var templates embed.FS
+
+func template(name string) []byte {
+	raw, err := templates.ReadFile("project/" + name)
+	if err != nil {
+		panic(err) // embedded: cannot be missing
+	}
+	return raw
+}
+
+func exists(path string) bool { _, err := os.Stat(path); return err == nil }
+
+// scaffold writes the files of a new project that are the creator's from then on.
+func scaffold(dir string, p Project) error {
+	files := map[string][]byte{
+		"build.gradle":    template("build.gradle.txt"),
+		"settings.gradle": []byte(fmt.Sprintf("pluginManagement {\n\trepositories {\n\t\tmaven { url = 'https://maven.fabricmc.net/' }\n\t\tgradlePluginPortal()\n\t}\n}\nrootProject.name = '%s'\n", p.ModID)),
+		"gradle.properties": []byte(fmt.Sprintf("org.gradle.jvmargs=-Xmx1G\norg.gradle.configuration-cache=true\n\nminecraft_version=%s\nloader_version=%s\nloom_version=%s\nfabric_api_version=%s\n\nversion=%s\ngroup=%s\narchives_name=%s\n",
+			p.Minecraft, LoaderVersion, loomVersion, fabricAPI, p.Version, p.Package, p.ModID)),
+		".gitignore":                        []byte("/build/\n/.gradle/\n"),
+		"gradlew":                           template("gradlew"),
+		"gradlew.bat":                       template("gradlew.bat"),
+		"gradle/wrapper/gradle-wrapper.jar": template("gradle/wrapper/gradle-wrapper.jar"),
+		"gradle/wrapper/gradle-wrapper.properties": template("wrapper.properties"),
+	}
+	var errs []error
+	for rel, raw := range files {
+		errs = append(errs, texpack.WriteFile(filepath.Join(dir, filepath.FromSlash(rel)), raw))
+	}
+	return errors.Join(append(errs, os.Chmod(filepath.Join(dir, "gradlew"), 0o755))...)
+}
+
+// Generate writes src/generated anew and the classes in src/main that are missing.
+// Problems come back instead when something has to be chosen first.
+func (s *Store) Generate(id string) ([]Problem, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, err := s.get(id)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.elements(id)
+	if err != nil {
+		return nil, err
+	}
+	if p := s.problems(m, all); len(p) > 0 {
+		return p, nil
+	}
+	g := &generator{s: s, m: m, all: all, files: map[string][]byte{}, lang: map[string]map[string]string{}, tags: map[string][]string{}}
+	if err := g.run(); err != nil {
+		return nil, err
+	}
+	dir := s.Dir(id)
+	for _, e := range all {
+		// The creator's class: made once, then theirs.
+		if file, stub := creatorClass(m.Project, e); file != "" && !exists(filepath.Join(dir, filepath.FromSlash(file))) {
+			if err := texpack.WriteFile(filepath.Join(dir, filepath.FromSlash(file)), stub); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return nil, errors.Join(replace(filepath.Join(dir, "src", "generated"), g.files), setVersion(filepath.Join(dir, "gradle.properties"), m.Version))
+}
+
+// replace makes dir hold exactly files, leaving alone those that did not change so Gradle has less to do.
+func replace(dir string, files map[string][]byte) error {
+	for rel, raw := range files {
+		dst := filepath.Join(dir, filepath.FromSlash(rel))
+		if have, err := os.ReadFile(dst); err == nil && bytes.Equal(have, raw) {
+			continue
+		}
+		if err := texpack.WriteFile(dst, raw); err != nil {
+			return err
+		}
+	}
+	return filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, file)
+		if _, ok := files[filepath.ToSlash(rel)]; !ok {
+			return os.Remove(file)
+		}
+		return nil
+	})
+}
+
+// setVersion changes the one line of gradle.properties that is the launcher's.
+func setVersion(file, version string) error {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(raw), "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(l, "version=") && l != "version="+version {
+			lines[i] = "version=" + version
+			return texpack.WriteFile(file, []byte(strings.Join(lines, "\n")))
+		}
+	}
+	return nil
+}
+
+// ── Names in code ──
+
+// pascal turns ruby_crate into RubyCrate.
+func pascal(id string) string {
+	out := ""
+	for _, p := range strings.Split(id, "_") {
+		if p != "" {
+			out += strings.ToUpper(p[:1]) + p[1:]
+		}
+	}
+	return out
+}
+
+func className(e Element) string { return pascal(e.ID) + pascal(e.Kind) }
+
+func mainClass(p Project) string {
+	switch n := pascal(p.ModID); n {
+	case "ModBlocks", "ModItems", "ModTabs":
+		return n + "Main"
+	default:
+		return n
+	}
+}
+
+func javaPath(pkg, class string) string {
+	return "java/" + strings.ReplaceAll(pkg, ".", "/") + "/" + class + ".java"
+}
+
+// creatorClass is an element's class in src/main as it is first written; "" for recipes, which have none.
+func creatorClass(p Project, e Element) (file string, stub []byte) {
+	if e.Kind == "recipe" {
+		return "", nil
+	}
+	pkg, c := p.Package+"."+e.Kind, className(e)
+	return "src/main/" + javaPath(pkg, c), []byte(fmt.Sprintf("package %s;\n\npublic class %s extends %sBase {\n\t// Your code goes here.\n}\n", pkg, c, c))
+}
+
+// ── Writing ──
+
+type generator struct {
+	s     *Store
+	m     Mod
+	all   []Element
+	files map[string][]byte
+	lang  map[string]map[string]string
+	tags  map[string][]string // file → values
+}
+
+const res = "resources/"
+
+func (g *generator) json(path string, v any) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(v) // maps, strings and numbers only
+	g.files[res+path] = b.Bytes()
+}
+
+func (g *generator) java(pkg, class, body string) {
+	g.files[javaPath(pkg, class)] = []byte("package " + pkg + ";\n\n" + body)
+}
+
+func (g *generator) key(id string) string { return g.m.ModID + ":" + id }
+
+type obj = map[string]any
+
+func (g *generator) run() error {
+	id := g.m.ModID
+	for _, e := range g.all {
+		var err error
+		switch e.Kind {
+		case "block":
+			err = g.block(e)
+		case "item":
+			err = g.item(e)
+		case "recipe":
+			g.recipe(e)
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", e.ID, err)
+		}
+	}
+	g.registries()
+	for locale, names := range g.lang {
+		g.json("assets/"+id+"/lang/"+locale+".json", names)
+	}
+	for file, values := range g.tags {
+		g.json("data/minecraft/tags/block/"+file+".json", obj{"values": values})
+	}
+	meta := obj{
+		"id": id, "version": g.m.Version, "name": g.m.Name, "description": g.m.Description, "license": g.m.License, "environment": "*",
+		"entrypoints": obj{"main": []string{g.m.Package + "." + mainClass(g.m.Project)}},
+		"depends":     obj{"fabricloader": ">=" + LoaderVersion, "minecraft": "~" + g.m.Minecraft, "java": ">=25", "fabric-api": "*"},
+	}
+	if g.m.Author != "" {
+		meta["authors"] = []string{g.m.Author}
+	}
+	if raw, err := os.ReadFile(g.s.picture(g.m.ID, IconName)); err == nil {
+		g.files[res+"assets/"+id+"/icon.png"] = raw
+		meta["icon"] = "assets/" + id + "/icon.png"
+	}
+	g.json("fabric.mod.json", meta)
+	// The loader wants this one first; the others are in the order of the alphabet.
+	g.files[res+"fabric.mod.json"] = bytes.Replace(g.files[res+"fabric.mod.json"], []byte("{\n"), []byte("{\n  \"schemaVersion\": 1,\n"), 1)
+	return nil
+}
+
+func (g *generator) name(prefix string, e Element) {
+	for locale, n := range e.Names {
+		if n = strings.TrimSpace(n); n != "" {
+			if g.lang[locale] == nil {
+				g.lang[locale] = map[string]string{}
+			}
+			g.lang[locale][prefix+"."+g.m.ModID+"."+e.ID] = n
+		}
+	}
+}
+
+// model puts a model's files in the mod under the element's name.
+func (g *generator) model(e Element) (models.Model, error) {
+	m, err := g.s.model(g.m.ID, e.Model)
+	if err != nil {
+		return m, err
+	}
+	files, err := m.Files(g.m.ModID, e.ID)
+	for rel, raw := range files {
+		g.files[res+rel] = raw
+	}
+	return m, err
+}
+
+func number(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
+func float(f float64) string  { return number(f) + "F" }
+
+func boxText(boxes [][6]float64) string {
+	var out []string
+	for _, b := range boxes {
+		n := make([]string, 6)
+		for i, v := range b {
+			n[i] = number(v)
+		}
+		if t := strings.Join(n, " "); !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	return strings.Join(out, ";")
+}
+
+func quoted(list []string) string {
+	q := make([]string, len(list))
+	for i, s := range list {
+		q[i] = strconv.Quote(s) // digits, spaces and ; only
+	}
+	return strings.Join(q, ",\n\t\t")
+}
+
+func (g *generator) block(e Element) error {
+	m, err := g.model(e)
+	if err != nil {
+		return err
+	}
+	parts, base := m.Baked.Parts, "assets/"+g.m.ModID+"/"
+	large, whole := len(parts) > 1, opaqueCube(m)
+	modelOf := func(p models.Part) string {
+		if p.At == [3]int{} {
+			return g.key("block/" + e.ID)
+		}
+		return g.key(fmt.Sprintf("block/%s_%d_%d_%d", e.ID, p.At[0], p.At[1], p.At[2]))
+	}
+
+	// Which model shows for which state.
+	variants, turns := obj{}, []string{"north", "east", "south", "west"}
+	for i, p := range parts {
+		if !large && !e.Facing {
+			variants[""] = obj{"model": modelOf(p)}
+			break
+		}
+		for t, facing := range turns {
+			v, state := obj{"model": modelOf(p)}, "facing="+facing
+			if t > 0 {
+				v["y"] = t * 90
+			}
+			if large {
+				state += ",part=" + strconv.Itoa(i)
+			}
+			variants[state] = v
+		}
+	}
+	g.json(base+"blockstates/"+e.ID+".json", obj{"variants": variants})
+	item := g.key("block/" + e.ID)
+	if large {
+		item = g.key("item/" + e.ID)
+		g.small(m, e.ID)
+	}
+	g.json(base+"items/"+e.ID+".json", obj{"model": obj{"type": "minecraft:model", "model": item}})
+	g.name("block", e)
+
+	// What it drops and which tool is quick at it.
+	if e.Drop.What != "none" {
+		entry := obj{"type": "minecraft:item", "name": g.key(e.ID)}
+		if e.Drop.What == "item" {
+			entry["name"] = e.Drop.Item
+			var count any = e.Drop.Min
+			if e.Drop.Max > e.Drop.Min {
+				count = obj{"type": "minecraft:uniform", "min": e.Drop.Min, "max": e.Drop.Max}
+			}
+			entry["modifier"] = []any{obj{"type": "minecraft:set_count", "count": count}, obj{"type": "minecraft:explosion_decay"}}
+		}
+		pool := obj{"rolls": 1, "entries": []any{entry}}
+		if e.Drop.What == "self" {
+			pool["condition"] = obj{"type": "minecraft:survives_explosion"}
+		}
+		g.json("data/"+g.m.ModID+"/loot_table/blocks/"+e.ID+".json", obj{"type": "minecraft:block", "pools": []any{pool}, "random_sequence": g.key("blocks/" + e.ID)})
+	}
+	if e.Tool != "" {
+		g.tags["mineable/"+e.Tool] = append(g.tags["mineable/"+e.Tool], g.key(e.ID))
+		if e.Level != "" {
+			g.tags["needs_"+e.Level+"_tool"] = append(g.tags["needs_"+e.Level+"_tool"], g.key(e.ID))
+		}
+	}
+
+	// The class.
+	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.BLOCK, %s.id(%q)))\n\t\t\t.strength(%s, %s)\n\t\t\t.sound(SoundType.%s)", mainClass(g.m.Project), e.ID, float(e.Hardness), float(e.Blast), strings.ToUpper(e.Sound))
+	if e.Light > 0 {
+		props += fmt.Sprintf("\n\t\t\t.lightLevel(state -> %d)", e.Light)
+	}
+	if e.NeedsTool && e.Tool != "" {
+		props += "\n\t\t\t.requiresCorrectToolForDrops()"
+	}
+	if !whole {
+		props += "\n\t\t\t.noOcclusion()"
+	}
+	if large {
+		props += "\n\t\t\t.pushReaction(PushReaction.IMMOVEABLE)"
+	}
+	imports := []string{g.m.Package + "." + mainClass(g.m.Project), "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceKey", "net.minecraft.world.level.block.SoundType", "net.minecraft.world.level.block.state.BlockBehaviour"}
+	body, extends := "", "Block"
+	if large {
+		extends = "LargeBlock"
+		imports = append(imports, "net.minecraft.core.Direction", "net.minecraft.world.item.context.BlockPlaceContext", "net.minecraft.world.level.block.state.properties.IntegerProperty", "net.minecraft.world.level.material.PushReaction")
+		var spaces []string
+		for _, p := range parts {
+			spaces = append(spaces, fmt.Sprintf("{%d, %d, %d}", p.At[0], p.At[1], p.At[2]))
+		}
+		facing := "Direction.NORTH"
+		if e.Facing {
+			facing = "context.getHorizontalDirection().getOpposite()"
+		}
+		body += fmt.Sprintf(`
+	public static final IntegerProperty PART = IntegerProperty.create("part", 0, %d);
+	private static final int[][] SPACES = {%s};
+`, len(parts)-1, strings.Join(spaces, ", "))
+		body += g.shapes(parts)
+		body += g.constructor(e, props, "")
+		body += fmt.Sprintf(`
+	@Override
+	protected IntegerProperty part() {
+		return PART;
+	}
+
+	@Override
+	protected int[][] spaces() {
+		return SPACES;
+	}
+
+	@Override
+	protected Direction facingFor(BlockPlaceContext context) {
+		return %s;
+	}
+`, facing)
+	} else {
+		imports = append(imports, "net.minecraft.world.level.block.Block")
+		if e.Facing {
+			imports = append(imports, "net.minecraft.core.Direction", "net.minecraft.world.item.context.BlockPlaceContext", "net.minecraft.world.level.block.Rotation", "net.minecraft.world.level.block.state.StateDefinition", "net.minecraft.world.level.block.state.BlockState",
+				"net.minecraft.world.level.block.state.properties.BlockStateProperties", "net.minecraft.world.level.block.state.properties.EnumProperty")
+			body += "\n\tpublic static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;\n"
+		}
+		if !whole {
+			body += g.shapes(parts)
+		}
+		after := ""
+		if e.Facing {
+			after = "\n\t\tregisterDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));"
+		}
+		body += g.constructor(e, props, after)
+		if e.Facing {
+			body += `
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING);
+	}
+
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+	}
+
+	@Override
+	protected BlockState rotate(BlockState state, Rotation rotation) {
+		return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+	}
+`
+		}
+	}
+	if !whole {
+		imports = append(imports, "net.minecraft.core.BlockPos", "net.minecraft.world.level.BlockGetter", "net.minecraft.world.level.block.state.BlockState", "net.minecraft.world.phys.shapes.CollisionContext", "net.minecraft.world.phys.shapes.VoxelShape")
+		at := "[0][Direction.NORTH.get2DDataValue()]"
+		if large {
+			at = "[state.getValue(PART)][state.getValue(FACING).get2DDataValue()]"
+		} else if e.Facing {
+			at = "[0][state.getValue(FACING).get2DDataValue()]"
+		}
+		imports = append(imports, "net.minecraft.core.Direction")
+		body += fmt.Sprintf(`
+	@Override
+	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return OUTLINE%s;
+	}
+
+	@Override
+	protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return SOLID%s;
+	}
+`, at, at)
+		g.files[javaPath(g.m.Package+".block", "Boxes")] = bytes.ReplaceAll(template("Boxes.java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
+	}
+	if large {
+		g.files[javaPath(g.m.Package+".block", "LargeBlock")] = bytes.ReplaceAll(template("LargeBlock.java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
+	}
+	g.class(e, imports, extends, body)
+	return nil
+}
+
+func (g *generator) constructor(e Element, props, after string) string {
+	from := "BlockBehaviour.Properties.of()"
+	if e.Kind == "item" {
+		from = "new Item.Properties()"
+	}
+	return fmt.Sprintf("\n\tprotected %sBase() {\n\t\tsuper(%s%s);%s\n\t}\n", className(e), from, props, after)
+}
+
+// shapes are what the player bumps into, and what is outlined when they look at
+// it: the same, or the cubes themselves where nothing is solid.
+func (g *generator) shapes(parts []models.Part) string {
+	var solid, outline []string
+	for _, p := range parts {
+		s, o := boxText(p.Solid), p.Solid
+		if len(o) == 0 {
+			for _, el := range p.Elements {
+				b := [6]float64{}
+				for i := range 3 {
+					b[i], b[i+3] = min(max(el.From[i], 0), 15), max(min(el.To[i], 16), 1)
+					b[i+3] = max(b[i+3], b[i]+1)
+				}
+				o = append(o, b)
+			}
+		}
+		if len(o) == 0 {
+			o = [][6]float64{{0, 0, 0, 16, 16, 16}}
+		}
+		solid, outline = append(solid, s), append(outline, boxText(o))
+	}
+	if slices.Equal(solid, outline) {
+		return fmt.Sprintf("\tprivate static final VoxelShape[][] SOLID = Boxes.shapes(\n\t\t%s);\n\tprivate static final VoxelShape[][] OUTLINE = SOLID;\n", quoted(solid))
+	}
+	return fmt.Sprintf("\tprivate static final VoxelShape[][] SOLID = Boxes.shapes(\n\t\t%s);\n\tprivate static final VoxelShape[][] OUTLINE = Boxes.shapes(\n\t\t%s);\n", quoted(solid), quoted(outline))
+}
+
+// class writes an element's base class.
+func (g *generator) class(e Element, imports []string, extends, body string) {
+	slices.Sort(imports)
+	b := ""
+	for _, i := range slices.Compact(imports) {
+		b += "import " + i + ";\n"
+	}
+	g.java(g.m.Package+"."+e.Kind, className(e)+"Base", fmt.Sprintf("%s\n/** What was chosen in the launcher, which writes this file on every build. Your own code goes in %s. */\npublic abstract class %sBase extends %s {%s}\n", b, className(e), className(e), extends, body))
+}
+
+// small is a large block as its item: all its spaces together, brought down to one.
+func (g *generator) small(m models.Model, id string) {
+	high := 1
+	for _, p := range m.Baked.Parts {
+		for _, n := range p.At {
+			high = max(high, n+1)
+		}
+	}
+	size := [3]float64{}
+	for _, p := range m.Baked.Parts {
+		for i, n := range p.At {
+			size[i] = max(size[i], float64(n+1)*16)
+		}
+	}
+	k := 1 / float64(high)
+	to := func(v float64, at, axis int) float64 {
+		n := (v+float64(at)*16-size[axis]/2)*k + 8
+		return float64(int(n*1e4+0.5*sign(n))) / 1e4
+	}
+	elements := []models.Element{}
+	for _, p := range m.Baked.Parts {
+		for _, e := range p.Elements {
+			for i := range 3 {
+				e.From[i], e.To[i] = to(e.From[i], p.At[i], i), to(e.To[i], p.At[i], i)
+			}
+			if len(e.Rotation) > 0 {
+				r := obj{}
+				_ = json.Unmarshal(e.Rotation, &r)
+				if o, ok := r["origin"].([]any); ok && len(o) == 3 {
+					for i := range o {
+						if v, ok := o[i].(float64); ok {
+							o[i] = to(v, p.At[i], i)
+						}
+					}
+				}
+				e.Rotation, _ = json.Marshal(r)
+			}
+			faces := maps.Clone(e.Faces)
+			for side, f := range faces {
+				f.Cull = ""
+				faces[side] = f
+			}
+			e.Faces = faces
+			elements = append(elements, e)
+		}
+	}
+	var main struct {
+		Textures map[string]string `json:"textures"`
+	}
+	_ = json.Unmarshal(g.files[res+"assets/"+g.m.ModID+"/models/block/"+id+".json"], &main)
+	g.json("assets/"+g.m.ModID+"/models/item/"+id+".json", obj{"parent": "minecraft:block/block", "textures": main.Textures, "elements": elements})
+}
+
+func sign(n float64) float64 {
+	if n < 0 {
+		return -1
+	}
+	return 1
+}
+
+// opaqueCube reports whether a model is one full cube the player painted without
+// gaps, so the game can leave out what is behind it. Anything else is drawn with care.
+func opaqueCube(m models.Model) bool {
+	if len(m.Baked.Parts) != 1 || len(m.Baked.Parts[0].Elements) != 1 || len(m.Baked.Parts[0].Solid) != 1 {
+		return false
+	}
+	full := [6]float64{0, 0, 0, 16, 16, 16}
+	e := m.Baked.Parts[0].Elements[0]
+	if m.Baked.Parts[0].Solid[0] != full || e.From != [3]float64{} || e.To != [3]float64{16, 16, 16} || len(e.Rotation) > 0 || len(e.Faces) != 6 {
+		return false
+	}
+	raw, err := base64.StdEncoding.DecodeString(m.PNG)
+	if err != nil {
+		return false
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return false
+	}
+	w, h := float64(img.Bounds().Dx())/16, float64(img.Bounds().Dy())/16
+	for _, f := range e.Faces {
+		if m.Baked.Textures[strings.TrimPrefix(f.Texture, "#")] != "" {
+			return false // the game's own may have gaps, like glass
+		}
+		for y := int(min(f.UV[1], f.UV[3]) * h); y < int(max(f.UV[1], f.UV[3])*h); y++ {
+			for x := int(min(f.UV[0], f.UV[2]) * w); x < int(max(f.UV[0], f.UV[2])*w); x++ {
+				if _, _, _, a := img.At(x, y).RGBA(); a != 0xffff {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+func (g *generator) item(e Element) error {
+	base := "assets/" + g.m.ModID + "/"
+	if e.Model != "" {
+		m, err := g.model(e)
+		if err != nil {
+			return err
+		}
+		model := g.key(m.Baked.Kind + "/" + e.ID)
+		if len(m.Baked.Parts) > 1 {
+			model = g.key("item/" + e.ID)
+			g.small(m, e.ID)
+		}
+		g.json(base+"items/"+e.ID+".json", obj{"model": obj{"type": "minecraft:model", "model": model}})
+	} else {
+		layer := g.key("item/" + e.ID)
+		if e.Picture == "own" {
+			raw, err := os.ReadFile(g.s.picture(g.m.ID, e.ID))
+			if err != nil {
+				return err
+			}
+			g.files[res+base+"textures/item/"+e.ID+".png"] = raw
+		} else {
+			ns, ref, _ := strings.Cut(strings.TrimPrefix(e.Picture, "assets/"), "/textures/")
+			layer = ns + ":" + strings.TrimSuffix(ref, ".png")
+		}
+		parent := "minecraft:item/generated"
+		if e.Durability > 0 {
+			parent = "minecraft:item/handheld"
+		}
+		g.json(base+"models/item/"+e.ID+".json", obj{"parent": parent, "textures": obj{"layer0": layer}})
+		g.json(base+"items/"+e.ID+".json", obj{"model": obj{"type": "minecraft:model", "model": g.key("item/" + e.ID)}})
+	}
+	g.name("item", e)
+
+	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.ITEM, %s.id(%q)))", mainClass(g.m.Project), e.ID)
+	imports := []string{g.m.Package + "." + mainClass(g.m.Project), "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceKey", "net.minecraft.world.item.Item"}
+	if e.Durability > 0 {
+		props += fmt.Sprintf("\n\t\t\t.durability(%d)", e.Durability)
+	} else {
+		props += fmt.Sprintf("\n\t\t\t.stacksTo(%d)", e.Stack)
+	}
+	if e.Rarity != "common" {
+		imports = append(imports, "net.minecraft.world.item.Rarity")
+		props += "\n\t\t\t.rarity(Rarity." + strings.ToUpper(e.Rarity) + ")"
+	}
+	if e.Food > 0 {
+		imports = append(imports, "net.minecraft.world.food.FoodProperties")
+		always := ""
+		if e.AlwaysEat {
+			always = ".alwaysEdible()"
+		}
+		props += fmt.Sprintf("\n\t\t\t.food(new FoodProperties.Builder().nutrition(%d).saturationModifier(%s)%s.build())", e.Food, float(e.Saturation), always)
+	}
+	if e.Fuel > 0 {
+		// The game reads burning times from data files, and halves them itself in fast furnaces.
+		props += fmt.Sprintf("\n\t\t\t.cookingFuel(ResourceKey.create(Registries.CONTEXT_INT_PROVIDER, %s.id(%q)))", mainClass(g.m.Project), "cooking/"+e.ID)
+		g.json("data/"+g.m.ModID+"/context_int_provider/cooking/"+e.ID+".json", obj{"type": "minecraft:div", "left": e.Fuel * 20, "right": obj{
+			"type": "minecraft:conditional", "condition": "minecraft:block/fast_cooking", "on_true": "minecraft:cooking/fast_burn_time_reduction_factor", "on_false": "minecraft:cooking/normal_burn_time_reduction_factor"}})
+	}
+	g.class(e, imports, "Item", g.constructor(e, props, ""))
+	return nil
+}
+
+func (g *generator) recipe(e Element) {
+	r := e.Recipe
+	result := obj{"id": r.Result}
+	if r.Count > 1 {
+		result["count"] = r.Count
+	}
+	out := obj{"result": result}
+	switch r.Type {
+	case "shaped":
+		// Only the part of the grid that is used, so it can be laid anywhere in it.
+		x0, y0, x1, y1 := 3, 3, -1, -1
+		for i, item := range r.Grid {
+			if item != "" {
+				x0, y0, x1, y1 = min(x0, i%3), min(y0, i/3), max(x1, i%3), max(y1, i/3)
+			}
+		}
+		key, letters, pattern := obj{}, map[string]string{}, []string{}
+		for y := y0; y <= y1; y++ {
+			row := ""
+			for x := x0; x <= x1; x++ {
+				item := r.Grid[y*3+x]
+				if item == "" {
+					row += " "
+					continue
+				}
+				if letters[item] == "" {
+					letters[item] = string(rune('A' + len(letters)))
+					key[letters[item]] = item
+				}
+				row += letters[item]
+			}
+			pattern = append(pattern, row)
+		}
+		out["type"], out["key"], out["pattern"] = "minecraft:crafting_shaped", key, pattern
+	case "shapeless":
+		out["type"], out["ingredients"] = "minecraft:crafting_shapeless", slices.DeleteFunc(slices.Clone(r.Grid), func(s string) bool { return s == "" })
+	case "smelting":
+		out["type"], out["ingredient"], out["cookingtime"], out["experience"] = "minecraft:smelting", r.Grid[0], r.Seconds*20, r.XP
+	case "stonecutting":
+		out["type"], out["ingredient"] = "minecraft:stonecutting", r.Grid[0]
+	}
+	g.json("data/"+g.m.ModID+"/recipe/"+e.ID+".json", out)
+}
+
+// registries writes the classes that tell the game about everything.
+func (g *generator) registries() {
+	pkg, main := g.m.Package, mainClass(g.m.Project)
+	kinds := map[string][]Element{}
+	inTab := map[string][]string{}
+	for _, e := range g.all {
+		kinds[e.Kind] = append(kinds[e.Kind], e)
+		if e.Kind != "recipe" && e.Tab != "" {
+			inTab[e.Tab] = append(inTab[e.Tab], map[string]string{"block": "ModBlocks.", "item": "ModItems."}[e.Kind]+strings.ToUpper(e.ID))
+		}
+	}
+	fields := func(kind, class string) (imports, body string) {
+		for _, e := range kinds[kind] {
+			imports += "import " + pkg + "." + kind + "." + className(e) + ";\n"
+			body += fmt.Sprintf("\tpublic static final %s %s = register(%q, new %s());\n", class, strings.ToUpper(e.ID), e.ID, className(e))
+		}
+		return
+	}
+	imports, body := fields("block", "Block")
+	g.java(pkg, "ModBlocks", imports+fmt.Sprintf(`import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+
+/** Every block of the mod, each with its item. */
+public final class ModBlocks {
+%s
+	private ModBlocks() {}
+
+	private static Block register(String name, Block block) {
+		ResourceKey<Item> item = ResourceKey.create(Registries.ITEM, %s.id(name));
+		Registry.register(BuiltInRegistries.ITEM, item, new BlockItem(block, new Item.Properties().setId(item).useBlockDescriptionPrefix()));
+		return Registry.register(BuiltInRegistries.BLOCK, %s.id(name), block);
+	}
+
+	/** Reading this class registers everything above. */
+	static void register() {}
+}
+`, body, main, main))
+	imports, body = fields("item", "Item")
+	g.java(pkg, "ModItems", imports+fmt.Sprintf(`import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+
+/** Every item of the mod that is not a block. */
+public final class ModItems {
+%s
+	private ModItems() {}
+
+	private static Item register(String name, Item item) {
+		return Registry.register(BuiltInRegistries.ITEM, %s.id(name), item);
+	}
+
+	/** Reading this class registers everything above. */
+	static void register() {}
+}
+`, body, main))
+
+	imports, body = "", ""
+	if own := inTab["own"]; len(own) > 0 {
+		imports += "import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;\nimport net.minecraft.core.Registry;\nimport net.minecraft.core.registries.BuiltInRegistries;\nimport net.minecraft.network.chat.Component;\nimport net.minecraft.world.item.ItemStack;\n"
+		body += fmt.Sprintf("\t\tRegistry.register(BuiltInRegistries.CREATIVE_MODE_TAB, %s.id(\"tab\"), FabricCreativeModeTab.builder()\n\t\t\t.title(Component.translatable(\"itemGroup.%s\"))\n\t\t\t.icon(() -> new ItemStack(%s))\n\t\t\t.displayItems((parameters, output) -> {\n", main, g.m.ModID, own[0])
+		for _, f := range own {
+			body += "\t\t\t\toutput.accept(" + f + ");\n"
+		}
+		body += "\t\t\t}).build());\n"
+		if g.lang["en_us"] == nil {
+			g.lang["en_us"] = map[string]string{}
+		}
+		g.lang["en_us"]["itemGroup."+g.m.ModID] = g.m.Name
+	}
+	theirs := slices.DeleteFunc(slices.Sorted(maps.Keys(inTab)), func(t string) bool { return t == "own" })
+	if len(theirs) > 0 {
+		imports += "import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;\nimport net.minecraft.world.item.CreativeModeTabs;\n"
+	}
+	for _, t := range theirs {
+		body += fmt.Sprintf("\t\tCreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.%s).register(tab -> {\n", strings.ToUpper(t))
+		for _, f := range inTab[t] {
+			body += "\t\t\ttab.accept(" + f + ");\n"
+		}
+		body += "\t\t});\n"
+	}
+	if imports != "" {
+		imports += "\n"
+	}
+	g.java(pkg, "ModTabs", imports+fmt.Sprintf("/** Where things are in the creative inventory. */\npublic final class ModTabs {\n\tprivate ModTabs() {}\n\n\tstatic void register() {\n%s\t}\n}\n", body))
+
+	g.java(pkg, main, fmt.Sprintf(`import net.fabricmc.api.ModInitializer;
+import net.minecraft.resources.Identifier;
+
+/** The mod starts here. */
+public final class %s implements ModInitializer {
+	public static final String MOD_ID = %q;
+
+	/** A name of this mod, such as %s:something. */
+	public static Identifier id(String name) {
+		return Identifier.fromNamespaceAndPath(MOD_ID, name);
+	}
+
+	@Override
+	public void onInitialize() {
+		ModBlocks.register();
+		ModItems.register();
+		ModTabs.register();
+	}
+}
+`, main, g.m.ModID, g.m.ModID))
+}

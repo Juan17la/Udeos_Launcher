@@ -65,7 +65,7 @@ The switch at the top of the sidebar has two sides. Play is for playing:
 | Addons | Mods, datapacks, resource packs, shaders and modpacks from Modrinth. See [Addons](addons.md). |
 
 Develop is for making your own things: [texture packs](texture-packs.md) and
-[3D models](models.md) today, GUIs and mods later. The launcher opens where you left it.
+[3D models](models.md) and [mods](mods.md) today, GUIs later. The launcher opens where you left it.
 
 The Activity button in the sidebar shows everything that is running in
 the background: downloads, installs and new servers being prepared.
@@ -92,6 +92,7 @@ Everything lives on your computer. The launcher only connects out to:
 - Modrinth, to search and download addons;
 - laby.net, only when you browse skins in Find skins;
 - GitHub, to check for updates;
+- Gradle, Fabric and Maven Central, only when you build a mod of your own;
 - the AI provider, only when you use Ask AI;
 - the relay service, only when one of your servers is open to the internet.
 

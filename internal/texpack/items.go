@@ -1,0 +1,91 @@
+package texpack
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+)
+
+// Item is one of the game's items, for choosing one by its picture.
+type Item struct {
+	ID      string `json:"id"` // minecraft:stick
+	Name    string `json:"name"`
+	Texture string `json:"texture"` // a picture that stands for it, "" when there is none
+	Block   bool   `json:"block"`
+}
+
+const itemDir = "assets/minecraft/items/"
+
+// Items lists the game's items by name (1.21.4 and newer, which describe each in a file).
+func (j *Jar) Items() []Item {
+	var names map[string]string
+	raw, _ := j.Read("assets/minecraft/lang/en_us.json")
+	_ = json.Unmarshal(raw, &names)
+	all, out := j.models(), []Item{}
+	for _, id := range j.names(itemDir) {
+		i := Item{ID: "minecraft:" + id, Name: names["item.minecraft."+id]}
+		if i.Name == "" {
+			if i.Name = names["block.minecraft."+id]; i.Name == "" || id == "air" {
+				continue
+			}
+			i.Block = true
+		}
+		raw, _ := j.Read(itemDir + id + ".json")
+		for _, name := range append(modelNames(raw), "item/"+id, "block/"+id) {
+			if m, ok := resolve(all, name); ok {
+				i.Texture = m.face()
+				break
+			}
+		}
+		if i.Texture == "" { // a shape the game builds in code still names what flies off it
+			if m, ok := all["item/"+id]; ok {
+				if p := texturePath(refName(m.Textures["particle"])); j.Has(p) {
+					i.Texture = p
+				}
+			}
+		}
+		out = append(out, i)
+	}
+	slices.SortFunc(out, func(a, b Item) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// modelNames finds the models an item definition mentions, the first one first.
+func modelNames(raw []byte) []string {
+	var out []string
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			if s, ok := v["model"].(string); ok {
+				out = append(out, strings.TrimPrefix(s, "minecraft:"))
+			}
+			for _, k := range []string{"model", "fallback", "on_false", "on_true", "entries", "cases", "models"} {
+				walk(v[k])
+			}
+		case []any:
+			for _, e := range v {
+				walk(e)
+			}
+		}
+	}
+	var v any
+	_ = json.Unmarshal(raw, &v)
+	walk(v)
+	return out
+}
+
+// face is the picture that says most about a model: a flat item's, or a block's front.
+func (m Model) face() string {
+	if len(m.Layers) > 0 {
+		return m.Layers[0]
+	}
+	for _, side := range []string{"north", "south", "east", "west", "up", "down"} {
+		for _, e := range m.Elements {
+			if f, ok := e.Faces[side]; ok {
+				return f.Texture
+			}
+		}
+	}
+	return ""
+}

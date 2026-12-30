@@ -23,6 +23,8 @@ type Screen =
   | { name: 'packEditor'; id; texture? }
   | { name: 'models'; create? }
   | { name: 'modelEditor'; id }
+  | { name: 'mods'; create? }
+  | { name: 'modEditor'; id }
 ```
 
 Two functions move the player: `go(screen)` and `back()`. Everything
@@ -40,6 +42,7 @@ flowchart TD
     Addons["Addons<br/>(search)"]
     Packs["Texture packs<br/>(development, in Develop)"]
     Models["Models<br/>(in Develop)"]
+    Mods["Mods<br/>(in Develop)"]
   end
   NewBtn["+ New Instance"] --> Create
   Dashboard -- "card / Manage" --> Instance["Instance page<br/>tabs: Mods · Resource Packs · Shaders · Worlds · Screenshots · Settings"]
@@ -53,6 +56,8 @@ flowchart TD
   Create -- "created" --> Instance
   Packs -- "card / new" --> PackEditor["Texture pack editor"]
   Models -- "card / new" --> ModelEditor["Model editor"]
+  Mods -- "card / new" --> ModEditor["Mod editor"]
+  ModEditor -- "Edit model" --> ModelEditor
 ```
 
 | Screen | Reached from | Notes |
@@ -66,7 +71,8 @@ flowchart TD
 | `detail` | result card / Details, AI pick's Details, an installed card in an instance's Mods / Resource Packs / Shaders tab | Carries `instanceId` so the lock survives Details → Back |
 | `skins` / `skinEditor` | nav, skin cards | Editor keyed by skin id |
 | `development` / `packEditor` | nav in Develop, pack cards | One history entry per texture opened |
-| `models` / `modelEditor` | nav in Develop, model cards | Editor keyed by model id |
+| `models` / `modelEditor` | nav in Develop, model cards, a block or item of a mod | Editor keyed by model id |
+| `mods` / `modEditor` | nav in Develop, mod cards | Back from a model lands on the element it is for |
 
 Dialogs (launch progress, update prompt, privacy, profile switch, close
 confirmation) are not screens: they float above whichever screen is on stage
@@ -80,7 +86,7 @@ button, the pages of the open mode, then Activity and the account menu.
 | Mode | Pages |
 |---|---|
 | Play | Instances, Servers, Skins, Addons |
-| Develop | Texture packs, Models; GUIs and Mods are marked Soon |
+| Develop | Texture packs, Models, Mods; GUIs is marked Soon |
 
 The mode follows from the screen (`modeOf` in `utils/modes.ts`), so Back crosses
 from one mode to the other by itself. The switch opens the last page used in the
@@ -98,6 +104,7 @@ The lit item follows "which section am I in", not just the screen name:
 | `search`, `detail` | Addons |
 | `development`, `packEditor` | Texture packs |
 | `models`, `modelEditor` | Models |
+| `mods`, `modEditor` | Mods |
 | `create` | the list it adds to |
 | `instance` | *none* |
 

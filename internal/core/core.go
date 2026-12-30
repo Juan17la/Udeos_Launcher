@@ -21,6 +21,7 @@ import (
 	"udeos/launcher/internal/loader"
 	"udeos/launcher/internal/models"
 	"udeos/launcher/internal/modinstall"
+	"udeos/launcher/internal/modmaker"
 	"udeos/launcher/internal/modpack"
 	"udeos/launcher/internal/modsearch"
 	"udeos/launcher/internal/mojang"
@@ -60,6 +61,8 @@ type Launcher struct {
 	Skins     *skin.Library
 	Packs     *texpack.Store
 	Models    *models.Store
+	Mods      *modmaker.Store
+	Gradle    *modmaker.Builder
 	OnGame    func(GameEvent)
 	// OnServer receives a server's console lines, and line == "" when its state changed.
 	OnServer func(id, line string)
@@ -101,6 +104,10 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 	if err != nil {
 		return nil, err
 	}
+	mods, err := modmaker.Open(dirs.ModsDir(), made)
+	if err != nil {
+		return nil, err
+	}
 	search := modsearch.New(dirs)
 	var l *Launcher
 	// Install progress also feeds servers that are getting ready (see feedServers).
@@ -119,6 +126,8 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 		Skins:    skins,
 		Packs:    packs,
 		Models:   made,
+		Mods:     mods,
+		Gradle:   &modmaker.Builder{Home: dirs.GradleDir()},
 		OnGame:   onGame, running: map[string]*exec.Cmd{}, ready: map[string]bool{}, stopped: map[string]bool{}, reloads: map[string]bool{}, servers: map[string]*serverProc{},
 	}
 	l.skinServer = sync.OnceValues(func() (*skin.Server, error) {
@@ -301,6 +310,12 @@ func (l *Launcher) Launch(ctx context.Context, id string) error {
 		}
 		params.JvmArgs = append(params.JvmArgs, jvm...)
 		reloads = len(jvm) > 0
+	}
+	if inst.TestMod != "" {
+		params.GameArgs, notes = l.prepareModTest(ctx, inst, v, java)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 	}
 	cmd := launch.Build(params)
 

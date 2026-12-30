@@ -3,14 +3,14 @@ import type { Screen } from '../state'
 /* The launcher's two sides. Which one is open follows from the page on stage, so Back
  * crosses from one to the other by itself; only the last page of each is kept. */
 
-export const PAGES = { play: ['dashboard', 'servers', 'skins', 'search'], develop: ['development', 'models'] } as const
+export const PAGES = { play: ['dashboard', 'servers', 'skins', 'search'], develop: ['development', 'models', 'mods'] } as const
 export type Mode = keyof typeof PAGES
 export type Page = (typeof PAGES)[Mode][number]
 /** Where a profile was: the mode, and the last page of each. */
 export type Place = { mode: Mode; play: Page; develop: Page }
 
 /** The sidebar page a screen belongs to: Addons also covers a project's Details and the advisor,
- *  Servers a server's page, Skins, Texture packs and Models their editors; create lights the list it
+ *  Servers a server's page, Skins and the pages of Develop their editors; create lights the list it
  *  adds to, an instance's page lights none. */
 export function pageOf(screen: Screen): Page | '' {
   switch (screen.name) {
@@ -19,6 +19,7 @@ export function pageOf(screen: Screen): Page | '' {
     case 'skinEditor': return 'skins'
     case 'packEditor': return 'development'
     case 'modelEditor': return 'models'
+    case 'modEditor': return 'mods'
     case 'create': return screen.server ? 'servers' : 'dashboard'
     case 'instance': case 'login': return ''
     default: return screen.name

@@ -1,0 +1,194 @@
+import { useState } from 'react'
+import Button from '../../components/atoms/Button'
+import { Checkbox, Input, Select } from '../../components/atoms/Field'
+import { Brush, Cube, ImageIcon, Pencil, Plus, Tiles, Trash } from '../../components/atoms/icons'
+import Dialog from '../../components/molecules/Dialog'
+import SegmentedControl from '../../components/molecules/SegmentedControl'
+import { useApp } from '../../state'
+import { fmt } from '../../i18n/format'
+import type { MadeModel, ModElement, ModProblem } from '../../api/types'
+import Fold from '../development/Fold'
+import { Num } from '../models/BuildPanel'
+import GameTextureDialog from '../models/GameTextureDialog'
+import ModelForm from '../models/ModelForm'
+import ModelPreview from '../models/ModelPreview'
+import { ElementIcon, Field, ItemDialog, ItemIcon, itemName, nameOf, type Art } from './parts'
+
+/** Languages a name can be given in besides English, which the game falls back to. */
+const LANGUAGES = [['es_es', 'Español (España)'], ['es_mx', 'Español (México)'], ['pt_br', 'Português (Brasil)'], ['fr_fr', 'Français'], ['de_de', 'Deutsch'], ['it_it', 'Italiano']]
+
+type Props = { element: ModElement; art: Art; problems: ModProblem[]; library: MadeModel[]; onChange: (e: ModElement) => void; onDelete: () => void; /** Paint its picture. */ onPaint: () => void; onImage: () => void; onEditModel: (id: string) => void }
+
+/** Everything about one block, item or recipe. */
+export default function ElementForm(p: Props) {
+  const { t } = useApp()
+  const m = t.mods, { element: e, onChange } = p
+  const set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-end gap-4">
+        <div className="w-80 min-w-32"><Field label={e.kind === 'recipe' ? m.element.recipeName : m.element.name}><Input maxLength={64} value={e.names.en_us ?? ''} onChange={(x) => set({ names: { ...e.names, en_us: x.target.value } })} /></Field></div>
+        <span className="tag bg-tag-gray font-mono mb-2" title={m.element.id}>{p.art.modId}:{e.id}</span>
+        <span className="flex-1" />
+        <Button variant="danger" className="mb-0" onClick={p.onDelete}><Trash size={13} />{m.element.remove}</Button>
+      </div>
+      {p.problems.length > 0 && <ul role="status" className="m-0 px-4 py-3 list-none flex flex-col gap-1 edged [--edge:var(--color-error)] text-[13px] text-error-soft">{p.problems.map((x, i) => <li key={i}>{fmt(m.problems[x.code], { detail: x.detail })}</li>)}</ul>}
+      {e.kind === 'recipe' ? <RecipeForm {...p} /> : <>
+        <Look {...p} />
+        {e.kind === 'block' ? <BlockFields {...p} /> : <ItemFields {...p} />}
+        <Fold name="modLanguages" closed title={m.element.languages}>
+          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">{LANGUAGES.map(([code, label]) => <Field key={code} label={label}><Input maxLength={64} value={e.names[code] ?? ''} onChange={(x) => set({ names: { ...e.names, [code]: x.target.value } })} /></Field>)}</div>
+        </Fold>
+      </>}
+    </div>
+  )
+}
+
+/** The model, or an item's flat picture. */
+function Look({ element: e, art, library, onChange, onPaint, onImage, onEditModel }: Props) {
+  const { t } = useApp()
+  const m = t.mods, model = art.models.get(e.model)
+  const [choosing, setChoosing] = useState<'model' | 'new' | 'texture' | null>(null)
+  const [flat, setFlat] = useState(e.kind === 'item' && !e.model)
+  const mine = library.filter((x) => e.kind === 'item' || x.baked.kind === 'block')
+  const take = (id: string) => { setChoosing(null); onChange({ ...e, model: id, picture: '' }) }
+  return (
+    <section className="flex flex-col gap-3" aria-label={m.look}>
+      <div className="flex items-center gap-5">
+        <span className="flex-none well w-28 h-28 flex items-center justify-center"><ElementIcon element={e} art={art} size={flat ? 64 : 100} /></span>
+        <div className="flex flex-col items-start gap-3">
+          {e.kind === 'item' && <SegmentedControl aria-label={m.look} value={flat ? 'flat' : 'model'} onChange={(v) => { setFlat(v === 'flat'); if (v === 'flat' && e.model) onChange({ ...e, model: '' }) }} options={(['flat', 'model'] as const).map((v) => ({ value: v, label: m.picture[v] }))} />}
+          {flat ? <div className="flex flex-wrap gap-3">
+            <Button size="sm" variant="secondary" onClick={onPaint}><Brush size={14} />{m.picture.paint}</Button>
+            <Button size="sm" variant="idle" onClick={onImage}><ImageIcon size={14} />{m.picture.image}</Button>
+            <Button size="sm" variant="idle" onClick={() => setChoosing('texture')}><Tiles size={14} />{m.picture.game}</Button>
+          </div> : <>
+            <div className="flex flex-wrap gap-3">
+              <Button size="sm" variant="secondary" onClick={() => setChoosing('model')}><Cube size={14} />{e.model ? m.changeModel : m.chooseModel}</Button>
+              {model && library.some((x) => x.id === e.model) && <Button size="sm" variant="idle" onClick={() => onEditModel(e.model)}><Pencil size={13} />{m.editModel}</Button>}
+            </div>
+            <span className="text-xs text-muted">{model ? <b className="text-text">{model.name}. </b> : null}{m.modelsHint}</span>
+          </>}
+        </div>
+      </div>
+      {choosing === 'model' && <Dialog title={m.modelTitle} width={640} onClose={() => setChoosing(null)} actions={<><Button variant="idle" onClick={() => setChoosing(null)}>{t.common.cancel}</Button><Button variant="secondary" onClick={() => setChoosing('new')}><Plus />{m.newModel}</Button></>}>
+        <ModelPicker models={mine} chosen={e.model} onPick={take} />
+      </Dialog>}
+      {choosing === 'new' && <ModelForm onClose={() => setChoosing(null)} onDone={(id) => { take(id); onEditModel(id) }} />}
+      {choosing === 'texture' && <GameTextureDialog onClose={() => setChoosing(null)} onPick={(picture) => { setChoosing(null); onChange({ ...e, picture, model: '' }) }} />}
+    </section>
+  )
+}
+
+function ModelPicker({ models, chosen, onPick }: { models: MadeModel[]; chosen: string; onPick: (id: string) => void }) {
+  const { t } = useApp()
+  const [text, setText] = useState(''), words = text.trim().toLowerCase(), shown = models.filter((x) => x.name.toLowerCase().includes(words))
+  if (!models.length) return <p className="m-0 text-muted">{t.mods.noModels}</p>
+  return (
+    <div className="flex flex-col gap-3">
+      <Input autoFocus aria-label={t.models.search} placeholder={t.models.search} value={text} onChange={(e) => setText(e.target.value)} />
+      <ul className="m-0 p-1 h-80 overflow-y-auto list-none grid gap-3 content-start grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
+        {shown.map((x) => <li key={x.id}><button type="button" aria-pressed={x.id === chosen} onClick={() => onPick(x.id)} className={`flex flex-col gap-2 w-full p-2 edged cursor-pointer text-left ${x.id === chosen ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}><ModelPreview model={x} size={240} /><span className="truncate text-[13px] font-semibold">{x.name}</span></button></li>)}
+        {!shown.length && <li className="text-muted">{t.models.none}</li>}
+      </ul>
+    </div>
+  )
+}
+
+const fields = 'grid gap-x-6 gap-y-5 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]'
+/** A list to choose from, with the words the launcher has for each. */
+function Choice({ label, hint, words, value, onChange }: { label: string; hint?: string; words: Record<string, string>; value: string; onChange: (v: string) => void }) {
+  return <Field label={label} hint={hint}><Select value={value} onChange={(e) => onChange(e.target.value)}>{Object.entries(words).map(([v, w]) => <option key={v} value={v}>{w}</option>)}</Select></Field>
+}
+function Amount({ label, hint, ...num }: { label: string; hint?: string; value: number; min: number; max: number; whole?: boolean; onChange: (n: number) => void }) {
+  return <Field label={label} hint={hint}><span className="flex [&>input]:h-10 [&>input]:px-3.5 [&>input]:text-sm"><Num label={label} {...num} onChange={(n) => { num.onChange(n); return true }} /></span></Field>
+}
+
+function BlockFields({ element: e, art, onChange }: Props) {
+  const { t } = useApp()
+  const m = t.mods, f = m.fields, set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
+  const [picking, setPicking] = useState(false)
+  return <>
+    <div className={fields}>
+      {e.hardness >= 0 ? <Amount label={f.hardness} hint={f.hardnessHint} value={e.hardness} min={0} max={1000} onChange={(hardness) => set({ hardness })} /> : <Field label={f.hardness}><Checkbox label={f.unbreakable} checked onChange={() => set({ hardness: 1.5 })} /></Field>}
+      <Choice label={f.sound} hint={f.soundHint} words={m.sounds} value={e.sound} onChange={(sound) => set({ sound })} />
+      <Choice label={f.tool} hint={f.toolHint} words={m.tools} value={e.tool} onChange={(tool) => set({ tool })} />
+      {e.tool && <Choice label={f.level} hint={f.levelHint} words={m.levels} value={e.level} onChange={(level) => set({ level })} />}
+      <Choice label={f.drop} hint={f.dropHint} words={m.drops} value={e.drop.what} onChange={(what) => set({ drop: { ...e.drop, what: what as ModElement['drop']['what'] } })} />
+      {e.drop.what === 'item' && <div className="flex items-end gap-2.5">
+        <Slot item={e.drop.item} art={art} label={m.drops.item} onClick={() => setPicking(true)} />
+        <Amount label={f.min} value={e.drop.min} min={0} max={64} whole onChange={(min) => set({ drop: { ...e.drop, min, max: Math.max(1, min, e.drop.max) } })} />
+        <Amount label={f.max} value={e.drop.max} min={1} max={64} whole onChange={(max) => set({ drop: { ...e.drop, max, min: Math.min(max, e.drop.min) } })} />
+      </div>}
+      <Choice label={f.tab} hint={f.tabHint} words={m.tabs} value={e.tab} onChange={(tab) => set({ tab })} />
+    </div>
+    <Fold name="modMore" closed title={f.more}>
+      <div className={fields}>
+        <Amount label={f.light} hint={f.lightHint} value={e.light} min={0} max={15} whole onChange={(light) => set({ light })} />
+        <Amount label={f.blast} hint={f.blastHint} value={e.blast} min={0} max={3600000} onChange={(blast) => set({ blast })} />
+        <div className="flex flex-col items-start gap-3">
+          <Checkbox label={f.facing} title={f.facingHint} checked={e.facing} onChange={(x) => set({ facing: x.target.checked })} />
+          <Checkbox label={f.unbreakable} checked={e.hardness < 0} onChange={(x) => set({ hardness: x.target.checked ? -1 : 1.5 })} />
+          {e.tool && <Checkbox label={f.needsTool} checked={e.needsTool} onChange={(x) => set({ needsTool: x.target.checked })} />}
+          <span className="text-xs text-muted">{f.facingHint}</span>
+        </div>
+      </div>
+    </Fold>
+    {picking && <ItemDialog art={art} empty={false} onClose={() => setPicking(false)} onPick={(item) => { setPicking(false); set({ drop: { ...e.drop, item } }) }} />}
+  </>
+}
+
+function ItemFields({ element: e, onChange }: Props) {
+  const { t } = useApp()
+  const m = t.mods, f = m.fields, set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
+  return <>
+    <div className={fields}>
+      <Amount label={f.stack} hint={f.stackHint} value={e.stack} min={1} max={99} whole onChange={(stack) => set({ stack })} />
+      <Choice label={f.rarity} hint={f.rarityHint} words={m.rarities} value={e.rarity} onChange={(rarity) => set({ rarity })} />
+      <Choice label={f.tab} hint={f.tabHint} words={m.tabs} value={e.tab} onChange={(tab) => set({ tab })} />
+    </div>
+    <Fold name="modMore" closed title={f.more}>
+      <div className={fields}>
+        <Amount label={f.food} hint={f.foodHint} value={e.food} min={0} max={20} whole onChange={(food) => set({ food })} />
+        {e.food > 0 && <Amount label={f.saturation} hint={f.saturationHint} value={e.saturation} min={0} max={10} onChange={(saturation) => set({ saturation })} />}
+        {e.food > 0 && <div className="flex items-center"><Checkbox label={f.alwaysEat} checked={e.alwaysEat} onChange={(x) => set({ alwaysEat: x.target.checked })} /></div>}
+        <Amount label={f.fuel} hint={f.fuelHint} value={e.fuel} min={0} max={100000} whole onChange={(fuel) => set({ fuel })} />
+        <Amount label={f.durability} hint={f.durabilityHint} value={e.durability} min={0} max={100000} whole onChange={(durability) => set({ durability, ...(durability > 0 ? { stack: 1 } : {}) })} />
+      </div>
+    </Fold>
+  </>
+}
+
+/** A place for an item, like in the game. The right button empties it. */
+function Slot({ item, art, label, onClick, onClear }: { item: string; art: Art; label: string; onClick: () => void; onClear?: () => void }) {
+  const name = item && itemName(item, art)
+  return <button type="button" title={name || label} aria-label={name ? `${label}: ${name}` : label} onClick={onClick} onContextMenu={(e) => { if (onClear) { e.preventDefault(); onClear() } }}
+    className="flex-none flex items-center justify-center w-14 h-14 well cursor-pointer hover:[--edge:var(--color-primary)]">{item && <ItemIcon item={item} art={art} size={36} />}</button>
+}
+
+function RecipeForm({ element: e, art, onChange }: Props) {
+  const { t } = useApp()
+  const m = t.mods.recipe, r = e.recipe, set = (patch: Partial<ModElement['recipe']>) => onChange({ ...e, recipe: { ...r, ...patch } })
+  const [picking, setPicking] = useState<number | 'result' | null>(null)
+  const put = (at: number | 'result', item: string) => (at === 'result' ? set({ result: item }) : set({ grid: r.grid.map((g, i) => (i === at ? item : g)) }))
+  const crafting = r.type === 'shaped' || r.type === 'shapeless'
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col items-start gap-2"><SegmentedControl aria-label={t.mods.kinds.recipe} value={r.type} onChange={(type) => set({ type })} options={(['shaped', 'shapeless', 'smelting', 'stonecutting'] as const).map((v) => ({ value: v, label: m.types[v] }))} /><span className="text-xs text-muted">{m.typesHint[r.type]}</span></div>
+      <div className="flex flex-wrap items-center gap-8">
+        <div className={`grid gap-2 ${crafting ? 'grid-cols-3' : ''}`}>{(crafting ? r.grid : r.grid.slice(0, 1)).map((g, i) => <Slot key={i} item={g} art={art} label={fmt(m.slot, { n: i + 1 })} onClick={() => setPicking(i)} onClear={() => put(i, '')} />)}</div>
+        <span aria-hidden className="text-3xl text-muted">→</span>
+        <div className="flex items-end gap-4">
+          <div className="flex flex-col gap-1.5"><span className="text-xs font-medium text-muted">{m.makes}</span><Slot item={r.result} art={art} label={m.makes} onClick={() => setPicking('result')} onClear={() => put('result', '')} /></div>
+          <span className="w-24"><Amount label={m.count} value={r.count} min={1} max={99} whole onChange={(count) => set({ count })} /></span>
+          {r.type === 'smelting' && <><span className="w-24"><Amount label={m.seconds} value={r.seconds} min={1} max={3600} whole onChange={(seconds) => set({ seconds })} /></span><span className="w-24"><Amount label={m.xp} value={r.xp} min={0} max={1000} onChange={(xp) => set({ xp })} /></span></>}
+        </div>
+      </div>
+      <p className="m-0 text-xs text-muted">{m.clear}</p>
+      {picking !== null && <ItemDialog art={art} empty={picking !== 'result'} onClose={() => setPicking(null)} onPick={(item) => { put(picking, item); setPicking(null) }} />}
+    </div>
+  )
+}
+
+/** Everything that would be left without this element: recipes and what other blocks drop. */
+export const usersOf = (id: string, modId: string, all: ModElement[]) => all.filter((o) => o.id !== id && (o.kind === 'recipe' ? [...o.recipe.grid, o.recipe.result] : [o.drop.what === 'item' ? o.drop.item : '']).includes(`${modId}:${id}`)).map(nameOf)

@@ -47,9 +47,13 @@ flowchart LR
     UC16([UC-16 Close with servers running])
     UC17([UC-17 Switch between Play and Develop])
     UC18([UC-18 Make a block or item model])
+    UC21([UC-21 Create a mod])
+    UC22([UC-22 Add a block with a model from Models])
+    UC26([UC-26 Test the mod in Minecraft])
+    UC27([UC-27 Export the finished mod])
   end
 
-  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15 & UC17 & UC18
+  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15 & UC17 & UC18 & UC21 & UC22 & UC26 & UC27
   Host --- UC11 & UC12 & UC13 & UC16
   Friend --- UC12
 
@@ -80,6 +84,10 @@ flowchart LR
 | UC-16 | Close with servers running | Host | Must |
 | UC-17 | Switch between Play and Develop | Player | Must |
 | UC-18 | Make a block or item model | Player | Must |
+| UC-21 | Create a mod | Player | Must |
+| UC-22 | Add a block with a model from Models | Player | Must |
+| UC-26 | Test the mod in Minecraft | Player | Must |
+| UC-27 | Export the finished mod | Player | Must |
 
 ---
 
@@ -454,3 +462,75 @@ Alternative flows
 - 2a. Open a model file: the model starts from a `.json` and the pictures found with it.
 - 3a. A cube goes past what the game allows: it stops there and the system says why.
 - 4a. They paint a side that shows a game texture: the system offers to replace it with their own paint.
+
+## UC-21 Create a mod
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-13 |
+
+Main flow
+
+1. The player presses New mod and types a name. The mod ID is suggested.
+2. The system creates the project and opens it with Add block, Add item and Add recipe.
+
+Alternative flows
+
+- 1a. The mod ID is not valid or already used: the system says what to change.
+- 1b. Open a project: the system copies a mod made in Udeos and asks for trust before it can be built.
+
+## UC-22 Add a block with a model from Models
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-14 |
+
+Main flow
+
+1. In the mod, the player presses Add block and types a name.
+2. They press Choose a model and pick one of their models.
+3. They set how hard it is, its sound, its tool, what it drops and its creative tab.
+
+Alternative flows
+
+- 2a. New model: the editor opens, and Back returns to the block.
+
+## UC-26 Test the mod in Minecraft
+
+| | |
+|---|---|
+| Actor | Player |
+| Secondary actors | Gradle, Fabric, Maven Central, Mojang services, Modrinth |
+| Requirements | FR-18.1 to FR-18.5 |
+
+Main flow
+
+1. The player presses Test in Minecraft.
+2. The system builds the mod, showing progress in place of the button.
+3. The mod opens in its test instance, in a flat world, with its blocks and items in the inventory.
+
+Alternative flows
+
+- 1a. First build: the system says how much it will download and asks first.
+- 1b. Something is missing: the system lists it, with a button to each.
+- 2a. The build fails: the system names the element, or the file and line, with the full log.
+- 2b. Cancel: the build stops.
+- 3a. The last test is still open: it is closed first.
+
+## UC-27 Export the finished mod
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-18.7 to FR-18.9 |
+
+Main flow
+
+1. The player presses Export and checks the icon, name, version, description, author and licence.
+2. The system builds the `.jar` and puts it in Downloads.
+
+Alternative flows
+
+- 2a. Add to an instance: the system installs it in one of the player's Fabric 26.3 instances.

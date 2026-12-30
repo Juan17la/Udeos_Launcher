@@ -61,6 +61,14 @@ go build ./... && go test ./...                    # backend
 cd frontend && npx tsc --noEmit && npm run build   # frontend
 ```
 
+The mod maker has a test that builds a sample mod with one of everything and tries
+it in the game's own test server. It is skipped until its tools are there; run it
+once with them and every later run includes it (about 30 seconds):
+
+```sh
+UDEOS_MOD_TEST=1 go test ./internal/modmaker       # downloads about 400 MB to the user's cache folder
+```
+
 For an end-to-end check, the command line tool in `cmd/udeoscli` runs the
 exact same install and launch code as the window. Point the `UDEOS_HOME`
 environment variable at a scratch folder so the test does not touch your real

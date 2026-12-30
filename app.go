@@ -26,7 +26,8 @@ const (
 	EventInstallProgress = "install:progress"
 	EventContentProgress = "content:progress"
 	EventGame            = "game:state"
-	EventCloseRequest    = "app:close" // {running}: servers run, the UI asks before QuitLauncher
+	EventModProgress     = "mod:progress" // {id, step, percent}
+	EventCloseRequest    = "app:close"    // {running}: servers run, the UI asks before QuitLauncher
 )
 
 // App is the single struct bound to the frontend. Every exported method becomes
@@ -91,9 +92,10 @@ func (a *App) QuitLauncher() {
 }
 
 // shutdown lets running servers save their worlds before the launcher exits
-// (already done when QuitLauncher closed it).
+// (already done when QuitLauncher closed it), and ends the Gradle that waits for another build.
 func (a *App) shutdown(context.Context) {
 	a.launcher.StopServers()
+	a.launcher.Gradle.Stop()
 }
 
 // AppInfo is static information about this build.

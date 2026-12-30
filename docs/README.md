@@ -14,10 +14,10 @@ What the launcher is and what it must do. Start here to understand the app.
 | Page | What it covers |
 |------|----------------|
 | [Product overview](product/overview.md) | What Udeos is, the problem it solves, audience, core concepts, scope and limits |
-| [Feature catalogue](product/features.md) | Every feature (F-01 to F-37), screen by screen |
-| [Functional requirements](product/functional-requirements.md) | What the system must do, numbered and prioritised (FR-01 to FR-12) |
+| [Feature catalogue](product/features.md) | Every feature (F-01 to F-42), screen by screen |
+| [Functional requirements](product/functional-requirements.md) | What the system must do, numbered and prioritised (FR-01 to FR-18) |
 | [Non-functional requirements](product/non-functional-requirements.md) | Performance, reliability, security, usability, i18n, portability (NFR-01 to NFR-43) |
-| [Use cases](product/use-cases.md) | Actors, the use case diagram and eighteen use cases with their flows |
+| [Use cases](product/use-cases.md) | Actors, the use case diagram and twenty-two use cases with their flows |
 
 ## Design planning
 
@@ -37,7 +37,7 @@ repository so the textures load.
 
 | Page | What it covers |
 |------|----------------|
-| [Developer mode](developer-mode/README.md) | What is planned for Develop: mob models, the mod maker and the GUI maker: use cases, requirements and tasks |
+| [Developer mode](developer-mode/README.md) | What is planned for Develop: GUIs, events, custom code and mobs: use cases, requirements and tasks |
 | [Developer mode: phase 0](developer-mode/phase-0.md) | What was measured and tried by hand before building it |
 
 ## User guide
@@ -54,6 +54,7 @@ For players. No technical knowledge needed.
 | [Skins](user-guide/skins.md) | The skin library, the editor, where skins show |
 | [Texture packs](user-guide/texture-packs.md) | Painting items, blocks and screens, trying them in the game, versions, sharing |
 | [3D models](user-guide/models.md) | Building blocks and items from cubes, painting them, large blocks, using them |
+| [Mods](user-guide/mods.md) | Making a Fabric mod without code: blocks, items, recipes, testing, exporting |
 | [Troubleshooting](user-guide/troubleshooting.md) | Common problems and where the logs are |
 
 ## Architecture
@@ -83,6 +84,7 @@ One page per subsystem, for contributors and the curious.
 | [Skins](internals/skins.md) | The skin renderer and editor, the local Yggdrasil server, authlib-injector, server login |
 | [Texture packs](internals/texture-packs.md) | How packs are stored, the pixel editor and 3D view, the test world, updating a running game |
 | [3D models](internals/models.md) | The model file, the texture that lays itself out, splitting large blocks, what the game accepts |
+| [Mod maker](internals/mod-maker.md) | Projects on disk, the generated code, running Gradle, the test game, trust |
 | [AI advisor](internals/ai-advisor.md) | How Ask AI plans searches, checks every answer against Modrinth, and keeps keys safe |
 
 ## Development

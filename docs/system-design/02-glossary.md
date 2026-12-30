@@ -18,6 +18,7 @@ reads; code name is what appears in the source.
 | **Play / Develop** | The two modes of the sidebar. Play has the pages for playing, Develop the creator tools. Code: `Mode` in `utils/modes.ts`. |
 | **Texture pack** | A resource pack made in the launcher (Develop, code: `development` and `packEditor`). Belongs to a profile. |
 | **Model** | A block or item built from cubes in Develop (code: `models`, `modelEditor`). A *large block* fills several spaces. |
+| **Mod project** | A mod being made in Develop (code: `mods`, `modEditor`), a normal Gradle project. Its blocks, items and recipes are its *elements*. |
 | **Skin** | A player texture (PNG, *classic* or *slim* model) in the skin library. One skin is *equipped* per profile. |
 
 ## Minecraft concepts

@@ -3,7 +3,7 @@
 // `window.runtime` (events, dialogs). When the page runs outside Wails
 // (`vite dev` in a browser), an in-memory mock stands in so the UI can be
 // worked on without building the desktop app.
-import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, MadeModel, ModelFile, ModelWork, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
+import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, GameItem, MadeModel, Mod, ModBuild, ModCard, ModElement, ModElementKind, ModInfo, ModProgress, ModProject, ModelFile, ModelWork, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
 import { ICONS } from '../assets'
 
 type Backend = {
@@ -198,6 +198,32 @@ type Backend = {
   GameModels(): Promise<string[]>
   GameModel(name: string): Promise<PackModel>
   GameTextures(): Promise<PackTexture[]>
+  /** The active profile's mods being made, the last changed first. */
+  ListModProjects(): Promise<ModCard[]>
+  CreateMod(name: string, modId: string): Promise<Mod>
+  /** Folder chooser; '' when cancelled. */
+  PickModFolder(): Promise<string>
+  /** Copies a project made in Udeos; it is not trusted yet. */
+  ImportMod(path: string): Promise<Mod>
+  TrustMod(id: string): Promise<void>
+  SetModInfo(id: string, info: ModInfo): Promise<void>
+  DeleteMod(id: string): Promise<void>
+  OpenModFolder(id: string): Promise<void>
+  OpenMod(id: string): Promise<ModProject>
+  AddModElement(mod: string, kind: ModElementKind, id: string, name: string): Promise<ModElement>
+  SaveModElement(mod: string, e: ModElement): Promise<void>
+  /** Rejects when the creator wrote code in its class. */
+  DeleteModElement(mod: string, id: string): Promise<void>
+  /** An item's own picture, or the mod's with 'mod-icon'; png '' when there is none. */
+  GetModPicture(mod: string, id: string): Promise<TextureFile>
+  SaveModPicture(mod: string, id: string, png: string, layers: string): Promise<void>
+  /** A model as the mod will use it: the library's, or the copy the project keeps. */
+  ModModel(mod: string, id: string): Promise<MadeModel>
+  GameItems(): Promise<GameItem[]>
+  /** Builds and puts it in its test instance, for LaunchInstance; 'mod:progress', CancelDownload('mod:<id>'). */
+  TestMod(id: string): Promise<ModBuild>
+  /** Builds and puts the jar into Downloads. */
+  ExportMod(id: string): Promise<ModBuild>
   /** Stops a download: 'launch:<instance id>' (Play installing the game), 'content' (the running Addons install).
    *  The call it belongs to rejects with "context canceled" (see isCanceled). */
   CancelDownload(key: string): Promise<void>
@@ -207,6 +233,7 @@ type Events = {
   'install:progress': Progress
   'content:progress': Progress
   'game:state': GameEvent
+  'mod:progress': ModProgress
   'server:log': { id: string; line: string }
   'server:state': { id: string }
   'server:progress': StartProgress

@@ -87,7 +87,7 @@ function Numbers({ rows }: { rows: [label: string, value: Vec, onChange: (v: Vec
 }
 
 /** A number that is taken when the field is left or Enter is pressed, so typing "-1.5" is not three changes. A refused one goes back. */
-function Num({ label, value, min = -9999, max = 9999, whole, onChange }: { label: string; value: number; min?: number; max?: number; whole?: boolean; onChange: (n: number) => boolean }) {
+export function Num({ label, value, min = -9999, max = 9999, whole, onChange }: { label: string; value: number; min?: number; max?: number; whole?: boolean; onChange: (n: number) => boolean }) {
   const shown = String(Math.round(value * 1000) / 1000), [text, setText] = useState(shown)
   useEffect(() => setText(shown), [shown])
   const take = (from: string) => { const n = Number(from.replace(',', '.')), v = Math.max(min, Math.min(max, whole ? Math.round(n) : n)); if (from.trim() === '' || !Number.isFinite(n) || (v !== value && !onChange(v)) || v === value) setText(shown) }
