@@ -11,8 +11,6 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 
-import PACKAGE.MAIN;
-
 /** Draws a mob with its model and its picture. */
 public class ModMobRenderer<T extends ModMob> extends MobRenderer<T, ModMobState, ModMobModel> {
 	private final Identifier texture;
@@ -26,9 +24,9 @@ public class ModMobRenderer<T extends ModMob> extends MobRenderer<T, ModMobState
 
 	/** Once for each mob, when the game starts. */
 	public static <T extends ModMob> void register(EntityType<T> type, String name, float shadow, ModelLayerRegistry.TexturedLayerDefinitionProvider shape, Map<String, AnimationDefinition> animations, String idle, String walk, String... looks) {
-		ModelLayerLocation layer = new ModelLayerLocation(MAIN.id(name), "main");
+		ModelLayerLocation layer = new ModelLayerLocation(Identifier.fromNamespaceAndPath("MODID", name), "main");
 		ModelLayerRegistry.registerModelLayer(layer, shape);
-		EntityRendererRegistry.register(type, context -> new ModMobRenderer<T>(context, new ModMobModel(context.bakeLayer(layer), animations, idle, walk, looks), shadow, MAIN.id("textures/entity/" + name + ".png"), animations.size()));
+		EntityRendererRegistry.register(type, context -> new ModMobRenderer<T>(context, new ModMobModel(context.bakeLayer(layer), animations, idle, walk, looks), shadow, Identifier.fromNamespaceAndPath("MODID", "textures/entity/" + name + ".png"), animations.size()));
 	}
 
 	@Override

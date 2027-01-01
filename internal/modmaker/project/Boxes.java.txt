@@ -11,9 +11,9 @@ final class Boxes {
 
 	/** Each text is one space: boxes as "x1 y1 z1 x2 y2 z2", with ; between them, in sixteenths. The result is by space, then by facing. */
 	static VoxelShape[][] shapes(String... spaces) {
-		VoxelShape[][] all = new VoxelShape[spaces.length][4];
+		VoxelShape[][] all = new VoxelShape[spaces.length][6];
 		for (int i = 0; i < spaces.length; i++) {
-			for (Direction facing : Direction.Plane.HORIZONTAL) all[i][facing.get2DDataValue()] = shape(spaces[i], facing);
+			for (Direction facing : Direction.values()) all[i][facing.get3DDataValue()] = shape(spaces[i], facing);
 		}
 		return all;
 	}
@@ -26,13 +26,15 @@ final class Boxes {
 			String[] n = box.split(" ");
 			for (int i = 0; i < 6; i++) b[i] = Double.parseDouble(n[i]);
 			// Models look north. Each quarter turn clockwise takes x, z to 16 - z, x.
-			for (int turns = turns(facing); turns > 0; turns--) b = new double[] {16 - b[5], b[1], b[0], 16 - b[2], b[4], b[3]};
+			if (facing == Direction.UP) b = new double[] {b[0], 16 - b[5], b[1], b[3], 16 - b[2], b[4]};
+			else if (facing == Direction.DOWN) b = new double[] {b[0], b[2], 16 - b[4], b[3], b[5], 16 - b[1]};
+			else for (int turns = turns(facing); turns > 0; turns--) b = new double[] {16 - b[5], b[1], b[0], 16 - b[2], b[4], b[3]};
 			shape = Shapes.or(shape, Block.box(b[0], b[1], b[2], b[3], b[4], b[5]));
 		}
 		return shape.optimize();
 	}
 
-	/** Quarter turns clockwise from north. */
+	/** Quarter turns clockwise from north, for the four sides. */
 	static int turns(Direction facing) {
 		return (facing.get2DDataValue() + 2) % 4;
 	}

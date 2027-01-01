@@ -92,8 +92,9 @@ type Element struct {
 	Tool      string  `json:"tool"`      // "" any | pickaxe | axe | shovel | hoe
 	Level     string  `json:"level"`     // "" any | stone | iron | diamond
 	NeedsTool bool    `json:"needsTool"` // drops nothing without it
-	Facing    bool    `json:"facing"`    // looks at who places it
+	Facing    Facing  `json:"facing"`    // where it points when it is placed
 	Drop      Drop    `json:"drop"`
+	Ore       Ore     `json:"ore"`
 
 	// Items. Picture is "own" (pictures/<id>.png) or one of the game's textures; it is used when there is no Model.
 	Picture    string  `json:"picture"`
@@ -119,12 +120,34 @@ type Element struct {
 	Events       []Event `json:"events"`
 }
 
+// Facing is how a block turns when it is placed: "" for always the same way, or one of facings.
+type Facing string
+
+// UnmarshalJSON also takes what the first projects have: true for looking at who places it.
+func (f *Facing) UnmarshalJSON(raw []byte) error {
+	switch string(raw) {
+	case "true":
+		*f = "player"
+		return nil
+	case "false":
+		*f = ""
+		return nil
+	}
+	return json.Unmarshal(raw, (*string)(f))
+}
+
 // Drop is what a block leaves behind.
 type Drop struct {
 	What string `json:"what"` // self | none | item
 	Item string `json:"item"`
 	Min  int    `json:"min"`
 	Max  int    `json:"max"`
+	// Another item can drop like an ore's: more with Fortune, and the block itself with Silk Touch.
+	Fortune bool `json:"fortune"`
+	Silk    bool `json:"silk"`
+	// Experience, unless it drops itself: placing and breaking it again would give it for free.
+	XPMin int `json:"xpMin"`
+	XPMax int `json:"xpMax"`
 }
 
 // Recipe makes Count of Result. Grid has nine places for crafting, else only the first is used. Seconds and XP are the furnace's.
@@ -470,12 +493,19 @@ func (s *Store) Elements(id string) ([]Element, error) {
 	return s.elements(id)
 }
 
+// reserved are IDs whose class or constant the launcher writes too, in some mods: LargeBlock, ModBlocks.MEMORY and
+// ModGuis.ALL. Only new elements are refused: a mod that already has one builds while it does not need the launcher's.
+var reserved = map[string][]string{"block": {"large", "memory"}, "gui": {"all"}}
+
 // AddElement puts a new block, item or recipe in the mod, with sensible values.
 func (s *Store) AddElement(id, kind, el, name string) (Element, error) {
 	e := Element{ID: el, Kind: kind, Names: map[string]string{"en_us": strings.TrimSpace(name)}, Tab: "own", Hardness: 1.5, Blast: 6, Sound: "stone", Stack: 64, Rarity: "common",
-		Drop: Drop{What: "self", Min: 1, Max: 1}, Recipe: Recipe{Type: "shaped", Grid: make([]string, 9), Count: 1, Seconds: 10}, Mob: newMob()}
+		Drop: Drop{What: "self", Min: 1, Max: 1, Fortune: true, Silk: true}, Recipe: Recipe{Type: "shaped", Grid: make([]string, 9), Count: 1, Seconds: 10}, Mob: newMob()}
 	if err := e.check(); err != nil {
 		return e, err
+	}
+	if slices.Contains(reserved[kind], strings.ReplaceAll(el, "_", "")) {
+		return e, fmt.Errorf("the ID %s is taken: the mod uses it for something of its own. Choose another one, such as my_%s", el, el)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

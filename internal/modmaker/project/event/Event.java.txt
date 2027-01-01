@@ -28,7 +28,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.Vec3;
 
 import PACKAGE.gui.Gui;
@@ -196,13 +198,26 @@ public final class Event {
 			case "south" -> pos.south();
 			case "east" -> pos.east();
 			case "west" -> pos.west();
-			case "front" -> pos.relative(level.getBlockState(pos).getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).orElse(Direction.NORTH));
+			case "front" -> pos.relative(level.getBlockState(pos).getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).or(() -> level.getBlockState(pos).getOptionalValue(BlockStateProperties.FACING)).orElse(Direction.NORTH));
 			default -> pos;
 		};
 	}
 
+	/** The new block points where the old one did, when it can. A large one is placed whole, or not at all when there is no room. */
 	public void setBlock(String where, String block) {
-		level.setBlockAndUpdate(place(where), block(block).defaultBlockState());
+		BlockPos at = place(where);
+		BlockState old = level.getBlockState(at), state = block(block).defaultBlockState();
+		for (String way : new String[] {"facing", "axis"}) {
+			Property<?> had = old.getBlock().getStateDefinition().getProperty(way), has = state.getBlock().getStateDefinition().getProperty(way);
+			if (had != null && has != null) state = with(state, has, old.getValue(had).toString());
+		}
+		if (state.getBlock() instanceof EventBlock own) own.placeAt(level, at, state);
+		else level.setBlockAndUpdate(at, state);
+	}
+
+	/** By name, because a block that also points up has another property than one that does not. */
+	private static <T extends Comparable<T>> BlockState with(BlockState state, Property<T> property, String value) {
+		return property.getValue(value).map(v -> state.setValue(property, v)).orElse(state);
 	}
 
 	public void breakBlock(String where) {

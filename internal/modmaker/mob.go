@@ -376,11 +376,11 @@ func (g *generator) mobEvents(e Element) (imports []string, body string) {
 
 // mobRegistry writes the classes that tell the game about every mob: what it is, and how the players see it.
 func (g *generator) mobRegistry(mobs []Element) error {
-	pkg, main := g.m.Package, mainClass(g.m.Project)
+	pkg := g.m.Package
 	entries, _ := templates.ReadDir("project/mob")
 	for _, f := range entries {
 		raw := strings.ReplaceAll(string(template("mob/"+f.Name())), "PACKAGE", pkg)
-		g.files[javaPath(pkg+".mob", strings.TrimSuffix(f.Name(), ".java.txt"))] = []byte(strings.ReplaceAll(raw, "MAIN", main))
+		g.files[javaPath(pkg+".mob", strings.TrimSuffix(f.Name(), ".java.txt"))] = []byte(strings.ReplaceAll(raw, "MODID", g.m.ModID))
 	}
 	imports, body, spawns, client := "", "", "", ""
 	needs := map[string]bool{}
@@ -440,6 +440,7 @@ func (g *generator) mobRegistry(mobs []Element) error {
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -456,12 +457,12 @@ public final class ModMobs {
 	private ModMobs() {}
 
 	private static <T extends Mob> EntityType<T> register(String name, EntityType.Builder<T> mob) {
-		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, %s.id(name));
+		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(%q, name));
 		return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, mob.build(key));
 	}
 
 	private static Item egg(String name, EntityType<? extends Mob> mob) {
-		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, %s.id(name));
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(%q, name));
 		return Registry.register(BuiltInRegistries.ITEM, key, new SpawnEggItem(new Item.Properties().spawnEgg(mob).setId(key)));
 	}
 
@@ -469,7 +470,7 @@ public final class ModMobs {
 	static void register() {
 %s	}
 }
-`, body, main, main, spawns))
+`, body, g.m.ModID, g.m.ModID, spawns))
 	g.java(pkg+".mob", "MobClient", "import net.fabricmc.api.ClientModInitializer;\n\nimport "+pkg+".ModMobs;\n\n/** The player's side of the mobs starts here. */\npublic final class MobClient implements ClientModInitializer {\n\t@Override\n\tpublic void onInitializeClient() {\n"+client+"\t}\n}\n")
 	return nil
 }

@@ -43,6 +43,7 @@ export default function ColorPanel({ painter, doc }: { painter: Painter; doc: Do
       <Track label={e.hue} value={h} max={360} onChange={(n) => pickHsv(n, s, v)} background="linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)" />
       <span className="flex justify-between -mb-1.5 text-xs text-muted">{e.opacity}<span className="tabular-nums">{Math.round(alpha * 100)}%</span></span>
       <Track label={e.opacity} value={Math.round(alpha * 100)} max={100} onChange={(n) => setAlpha(n / 100)} background={`linear-gradient(to right, transparent, ${color}), repeating-conic-gradient(#8893a8 0 25%, #c9d2e2 0 50%) 0 0 / 8px 8px`} />
+      {alpha < 1 && <p className="m-0 text-xs text-muted">{e.opacityHint}</p>}
       <div className="flex items-center gap-2">
         <span className="relative flex-none w-12 h-10" title={e.second}>
           <span className="absolute right-0 bottom-0 w-7 h-7 edged" style={{ background: second }} />

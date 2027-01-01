@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlags;
@@ -15,7 +16,6 @@ import net.minecraft.world.item.ItemStack;
 
 import PACKAGE.event.Event;
 import PACKAGE.event.Memory;
-import PACKAGE.MAIN;
 
 /** A screen: the pieces on it, and what happens when they are used. GuiMenu runs it and GuiScreen draws it. */
 public abstract class Gui {
@@ -134,13 +134,13 @@ public abstract class Gui {
 
 	/** Once, when the mod starts. */
 	public final Gui register() {
-		type = Registry.register(BuiltInRegistries.MENU, MAIN.id(name), new MenuType<>((id, inventory) -> new GuiMenu(this, id, inventory, new Memory(() -> {}), null), FeatureFlags.VANILLA_SET));
+		type = Registry.register(BuiltInRegistries.MENU, Identifier.fromNamespaceAndPath("MODID", name), new MenuType<>((id, inventory) -> new GuiMenu(this, id, inventory, new Memory(() -> {}), null), FeatureFlags.VANILLA_SET));
 		return this;
 	}
 
 	/** pos is the block it belongs to, or null when it belongs to none: then its items go back to the player. */
 	public final void open(Player player, Memory memory, BlockPos pos) {
-		player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new GuiMenu(this, id, inventory, memory, pos), Component.translatable("gui." + MAIN.MOD_ID + "." + name)));
+		player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new GuiMenu(this, id, inventory, memory, pos), Component.translatable("gui.MODID." + name)));
 		if (player.containerMenu instanceof GuiMenu menu && menu.gui == this) opened(Event.in(menu, player));
 	}
 }

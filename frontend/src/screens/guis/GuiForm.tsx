@@ -33,7 +33,7 @@ export default function GuiForm({ gui, onClose, onDone }: { gui?: MadeGui; onClo
       <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={submit}>{gui ? t.common.save : f.create}</Button>
     </>}>
       <div className="flex flex-col gap-4">
-        <div><Label htmlFor="gui-name">{f.name}</Label><Input id="gui-name" autoFocus maxLength={48} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && gui && name.trim()) submit() }} /></div>
+        <div><Label htmlFor="gui-name">{f.name}</Label><Input id="gui-name" autoFocus maxLength={48} value={name} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && !busy) submit() }} /></div>
         {!gui && <>
           <div><Label>{f.kind}</Label><SegmentedControl aria-label={f.kind} value={slots ? 'with' : 'without'} onChange={(v) => { setSlots(v === 'with'); setFrom(templatesFor(v === 'with')[0]) }} options={(['with', 'without'] as const).map((v) => ({ value: v, label: f[v] }))} /><p className="m-0 mt-2 text-xs text-muted">{slots ? f.withHint : f.withoutHint}</p></div>
           <div><Label>{f.from}</Label><SegmentedControl aria-label={f.from} value={from} onChange={setFrom} options={templatesFor(slots).map((v) => ({ value: v, label: f.templates[v] }))} /></div>

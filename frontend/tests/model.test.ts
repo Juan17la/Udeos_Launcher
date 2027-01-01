@@ -152,3 +152,13 @@ test('on a mob a texture is the right way up on every side, as on a block', () =
   }
   for (const [pitch, yaw] of [[1.57, 0], [-1.57, 0], [0, 0], [0, Math.PI], [0, Math.PI / 2], [0, -Math.PI / 2]]) { const a = seen('block', pitch, yaw), b = seen('mob', pitch, yaw); let off = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 2) off++; assert.ok(off < a.length * 0.01, `${pitch} ${yaw}: ${off}`) }
 })
+
+test('cubes of a block join a group too; those of two groups make a new one, and nothing moves', () => {
+  const at = (from: m.Vec, more: Partial<m.Cube> = {}) => ({ from, to: from.map((n) => n + 3) as m.Vec, ...more })
+  let d = m.start(model([1, 1, 1], at([0, 0, 0]), at([4, 2, 1], { turn: [10, 20, 30], pivot: [5, 3, 2] }), at([9, 1, 6]), at([3, 8, 8])), 'P').model!
+  const corners = (x: m.Model) => x.cubes.flatMap((c) => m.cornersOf(x, c).flat()), near = (a: number[], b: number[]) => assert.ok(a.every((n, i) => Math.abs(n - b[i]) < 2e-3))
+  const a = m.group(d, { cubes: [1] }, 'A')!; d = m.setTurn(a.model, a.picked, [30, -40, 15])
+  const b = m.group(d, { cubes: [3] }, 'B')!, joined = m.group(b.model, { cubes: [1, 2] }, 'New')!, merged = m.group(joined.model, { cubes: [2, 3] }, 'New')!
+  assert.deepEqual(joined.model.groups, b.model.groups); assert.equal(joined.picked.group, a.picked.group); near(corners(joined.model), corners(b.model))
+  assert.deepEqual(merged.model.groups.map((g) => g.name), ['A', 'New']); near(corners(merged.model), corners(b.model))
+})

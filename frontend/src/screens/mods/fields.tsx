@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Select } from '../../components/atoms/Field'
+import { Plus } from '../../components/atoms/icons'
 import { Num } from '../models/BuildPanel'
 import { Field, ItemIcon, itemName, type Art } from './parts'
 
@@ -21,5 +22,5 @@ export function Amount({ label, hint, bare, ...num }: { /** Only the number, ins
 export function Slot({ item, art, label, onClick, onClear }: { item: string; art: Art; label: string; onClick: () => void; onClear?: () => void }) {
   const name = item && itemName(item, art)
   return <button type="button" title={name || label} aria-label={name ? `${label}: ${name}` : label} onClick={onClick} onContextMenu={(e) => { if (onClear) { e.preventDefault(); onClear() } }}
-    className="flex-none flex items-center justify-center w-14 h-14 well cursor-pointer hover:[--edge:var(--color-primary)]">{item && <ItemIcon item={item} art={art} size={36} />}</button>
+    className="flex-none flex items-center justify-center w-14 h-14 well cursor-pointer hover:[--edge:var(--color-primary)]">{item ? <ItemIcon item={item} art={art} size={36} /> : <span aria-hidden className="flex text-muted"><Plus size={16} /></span>}</button>
 }

@@ -252,7 +252,7 @@ export type ModEvent = { on: string; piece: string; number: string; seconds: num
 /** A block, item or recipe; only the fields of its kind mean something. id is its name in the game's files. */
 export type ModElement = {
   id: string; kind: ModElementKind; names: Record<string, string>; tab: string; model: string
-  hardness: number; blast: number; sound: string; light: number; tool: string; level: string; needsTool: boolean; facing: boolean; drop: { what: 'self' | 'none' | 'item'; item: string; min: number; max: number }
+  hardness: number; blast: number; sound: string; light: number; tool: string; level: string; needsTool: boolean; /** Where it points when it is placed; see t.mods.facings. */ facing: string; drop: { what: 'self' | 'none' | 'item'; item: string; min: number; max: number; /** Like an ore: more with Fortune, itself with Silk Touch. */ fortune: boolean; silk: boolean; /** Experience. */ xpMin: number; xpMax: number }; ore: ModOre
   picture: string; stack: number; rarity: string; durability: number; food: number; saturation: number; alwaysEat: boolean; fuel: number
   gear: ModGear; mob: ModMob
   recipe: { type: 'shaped' | 'shapeless' | 'smelting' | 'stonecutting'; grid: string[]; result: string; count: number; seconds: number; xp: number }
@@ -260,6 +260,8 @@ export type ModElement = {
   gui: string; links: Record<string, string> | null
   interactable: boolean; events: ModEvent[] | null
 }
+/** How a block appears in the ground (internal/modmaker/ore.go); where '' is nowhere. */
+export type ModOre = { where: string; veins: number; size: number; low: number; high: number }
 /** What makes an item a tool, a weapon or armor; what '' is neither. Its durability is the item's. worn 'own': painted, as the picture <id>-worn. */
 export type ModGear = { what: '' | GearKind; level: string; speed: number; damage: number; attack: number; protection: number; toughness: number; enchant: number; repair: string; worn: string; color: string }
 export type GearKind = 'sword' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'helmet' | 'chestplate' | 'leggings' | 'boots'
@@ -272,7 +274,7 @@ export type GuiWork = { w: number; h: number; slots: boolean; pieces: Piece[]; l
 export type MadeGui = GuiWork & { id: string; name: string; createdAt: string; updatedAt: string }
 export type GameNames = { mobs: { id: string; name: string }[]; effects: { id: string; name: string }[] }
 /** Something to choose or repair before building. */
-export type ModProblem = { element: string; code: 'name' | 'model' | 'modelGone' | 'modelKind' | 'sheets' | 'drop' | 'picture' | 'stack' | 'ingredients' | 'result' | 'gone' | 'gui' | 'guiGone' | 'event' | 'eventEmpty' | 'eventPiece' | 'changed' | 'animation' | 'eventAnimation' | 'follow' | 'worn'; detail: string }
+export type ModProblem = { element: string; code: 'largeFacing' | 'largeOre' | 'name' | 'model' | 'modelGone' | 'modelKind' | 'sheets' | 'drop' | 'picture' | 'stack' | 'notFood' | 'ingredients' | 'result' | 'gone' | 'gui' | 'guiGone' | 'event' | 'eventEmpty' | 'eventPiece' | 'changed' | 'animation' | 'eventAnimation' | 'follow' | 'worn'; detail: string }
 export type ModProject = Mod & { elements: ModElement[]; problems: ModProblem[]; toolsReady: boolean; code: ModCode }
 /** A place in a project's code. on: the event it handles; super: it also runs what was chosen in the launcher. */
 export type ModSpot = { element: string; on: string; file: string; line: number; super: boolean }

@@ -20,7 +20,7 @@ export default function GuiStage({ gui, pictures, art, picked, onPick, onLive, o
   useLayoutEffect(() => { const el = box.current!, ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); return () => ro.disconnect() }, [])
   const dpr = window.devicePixelRatio || 1
   // Whole canvas pixels per game pixel, so every pixel of the picture is the same size.
-  const k = Math.max(1, scale ? Math.round(scale * dpr) : Math.floor(Math.min((size.w - 48) / gui.w, (size.h - 48) / gui.h) * dpr))
+  const k = Math.max(1, scale ? Math.round(scale * dpr) : Math.floor(Math.min((size.w - 32) / gui.w, (size.h - 32) / gui.h) * dpr))
   const ox = Math.round((size.w * dpr - gui.w * k) / 2), oy = Math.round((size.h * dpr - gui.h * k) / 2)
 
   const draw = (now: number) => {

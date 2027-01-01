@@ -9,7 +9,7 @@ import Tabs from '../../components/molecules/Tabs'
 import { signal, useSignal } from '../../hooks/useSignal'
 import { useApp } from '../../state'
 import { messageOf } from '../../utils/errors'
-import { addPiece, changePiece, KINDS, NEEDS_SLOTS, removePiece, resizeGui, type Gui } from '../../utils/gui'
+import { addPiece, changePiece, KINDS, NEEDS_SLOTS, removePiece, resizeGui, type Gui, type PieceKind } from '../../utils/gui'
 import { readPicture } from '../../utils/picture'
 import { addLayer, fitFloat, type Point } from '../../utils/pixels'
 import type { GameItem, MadeGui } from '../../api/types'
@@ -21,11 +21,14 @@ import ToolBar, { KEYS } from '../development/ToolBar'
 import ToolPanel from '../development/ToolPanel'
 import { usePainter, type Tool } from '../development/usePainter'
 import { useTexture } from '../development/useTexture'
-import { gameItems } from '../mods/parts'
+import { artOf, gameItems, type ModArt } from '../mods/parts'
 import GuiForm from './GuiForm'
 import GuiStage from './GuiStage'
 import PiecePanel from './PiecePanel'
 import { GUI, useGameLook, useImages, usePictures, useSurroundings } from './work'
+
+/** Pieces that say something: a new one says what it is, in the player's language. */
+const TEXTS: PieceKind[] = ['label', 'button', 'tooltip']
 
 /** A GUI: its pieces (Edit), what is painted behind them (Paint), and how the game shows it (Preview).
  *  Pieces and paint are one document with one undo, saved by the texture editor's autosave. */
@@ -38,7 +41,7 @@ export default function GuiEditor({ id }: { id: string }) {
   const [picked, setPicked] = useState<string | null>(null)
   const [tab, setTab] = useState<'tool' | 'layers'>('tool')
   const [renaming, setRenaming] = useState(false)
-  const [items, setItems] = useState<GameItem[] | null>(null)
+  const [items, setItems] = useState<GameItem[] | null>(null), [mods, setMods] = useState<ModArt[]>([])
   const [error, setError] = useState<string | null>(null)
   const [hover] = useState(() => signal<Point | null>(null))
   const home = useMemo(() => ({ id, scale: 1 }), [id])
@@ -52,8 +55,11 @@ export default function GuiEditor({ id }: { id: string }) {
   useEffect(() => { setSel(null); hover.set(null) }, [step, tex.doc?.w, tex.doc?.h, setSel, hover])
   useEffect(() => { if (gui?.pieces.some((p) => p.accepts?.length)) gameItems().then(setItems).catch(() => {}) }, [!!gui]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Its slots can be for the things of the mods it is in.
+  useEffect(() => { let off = false; api.ListModProjects().then((l) => Promise.all(l.filter((x) => x.guis.includes(id)).map((x) => api.OpenMod(x.id).then(artOf)))).then((l) => { if (!off) setMods(l) }).catch(() => {}); return () => { off = true } }, [id])
+
   const change = (g: Gui) => { if (g !== tex.base()!.gui) tex.commit({ ...tex.base()!, gui: g }) }
-  const add = (kind: (typeof KINDS)[number]) => { const r = addPiece(tex.base()!.gui!, kind); change(r.gui); setPicked(r.name); setStep('edit') }
+  const add = (kind: (typeof KINDS)[number]) => { const r = addPiece(tex.base()!.gui!, kind, TEXTS.includes(kind) ? { text: e.kinds[kind] } : {}); change(r.gui); setPicked(r.name); setStep('edit') }
   const place = async (get: () => Promise<{ name: string; url: string }>) => {
     try { const f = await get(); if (!f.url) return; const img = await readPicture(f.url), b = tex.base()!; tex.commit(addLayer(b, f.name.slice(0, 32) || d.editor.image, fitFloat(img, [0, 0, b.w, b.h]))); setSel(null); painter.setTool('move'); setTab('tool'); setStep('paint') } catch (x) { setError(messageOf(x)) }
   }
@@ -120,7 +126,7 @@ export default function GuiEditor({ id }: { id: string }) {
           </div>
         </section>
         {step !== 'preview' && <aside className="panel flex-none w-62 min-[1100px]:w-72 min-h-0 flex flex-col gap-3 p-3" aria-label={d.editor.optionsLabel}>
-          {step === 'edit' ? <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-1"><PiecePanel gui={gui} picked={picked} onPick={setPicked} onChange={change} onSize={(w, h) => tex.commit(resizeGui(tex.base()!, w, h))} items={items} onItems={() => gameItems().then(setItems).catch((x) => setError(messageOf(x)))} onError={(x) => setError(messageOf(x))} /></div> : <>
+          {step === 'edit' ? <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-1"><PiecePanel gui={gui} picked={picked} onPick={setPicked} onChange={change} onSize={(w, h) => tex.commit(resizeGui(tex.base()!, w, h))} items={items} mods={mods} onItems={() => gameItems().then(setItems).catch((x) => setError(messageOf(x)))} onError={(x) => setError(messageOf(x))} /></div> : <>
             {painter.sel && <SelectionPanel painter={painter} tex={tex} />}
             <Tabs value={tab} onChange={setTab} options={(['tool', 'layers'] as const).map((v) => ({ value: v, label: d.editor.tabs[v] }))} />
             <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-1">{tab === 'tool' ? <ToolPanel painter={painter} tex={tex} slots={false} area={() => [0, 0, tex.doc!.w, tex.doc!.h]} hint={d.editor.hint2d} /> : <LayersPanel tex={tex} doc={tex.doc} />}</div>

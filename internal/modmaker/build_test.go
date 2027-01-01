@@ -82,6 +82,193 @@ public class SampleTest {
 		h.succeed();
 	}
 
+	/** Places a block as a player who looks that way and clicks that side, and checks that what is solid of it is where the block should point. */
+	private static BlockState points(GameTestHelper h, net.minecraft.world.level.block.Block block, float yaw, float pitch, Direction side, Direction solid) {
+		Player player = h.makeMockPlayer(GameType.CREATIVE);
+		player.setYRot(yaw);
+		player.setYHeadRot(yaw); // what "also up and down" goes by
+		player.setXRot(pitch);
+		BlockPos pos = h.absolutePos(POS);
+		BlockState state = block.getStateForPlacement(new BlockPlaceContext(player, InteractionHand.MAIN_HAND, new ItemStack(block), new BlockHitResult(Vec3.atCenterOf(pos), side, pos, false)));
+		Vec3 off = state.getCollisionShape(h.getLevel(), BlockPos.ZERO).bounds().getCenter().subtract(0.5, 0.5, 0.5);
+		h.assertTrue(off.distanceTo(new Vec3(solid.getStepX(), solid.getStepY(), solid.getStepZ()).scale(0.375)) < 0.001, state + " is solid at " + off + ", not " + solid);
+		return state;
+	}
+
+	/** Yaw 180 looks north and -90 east; pitch 90 looks down. */
+	@GameTest
+	public void blocksPointWhereTheyShould(GameTestHelper h) {
+		points(h, ModBlocks.POINTS_PLAYER, 180, 90, Direction.UP, Direction.SOUTH);
+		points(h, ModBlocks.POINTS_PLAYER, -90, 0, Direction.UP, Direction.WEST);
+		points(h, ModBlocks.POINTS_AWAY, 180, 90, Direction.UP, Direction.NORTH);
+		points(h, ModBlocks.POINTS_WALL, 180, 0, Direction.EAST, Direction.EAST);
+		points(h, ModBlocks.POINTS_WALL, 180, 0, Direction.UP, Direction.SOUTH);
+		points(h, ModBlocks.POINTS_PLAYERALL, 180, 0, Direction.UP, Direction.SOUTH);
+		points(h, ModBlocks.POINTS_PLAYERALL, 180, 90, Direction.UP, Direction.UP);
+		points(h, ModBlocks.POINTS_PLAYERALL, 180, -90, Direction.UP, Direction.DOWN);
+		points(h, ModBlocks.POINTS_AWAYALL, -90, 0, Direction.UP, Direction.EAST);
+		points(h, ModBlocks.POINTS_AWAYALL, 180, 90, Direction.UP, Direction.DOWN);
+		for (Direction side : Direction.values()) {
+			BlockState state = points(h, ModBlocks.POINTS_SIDE, 180, 0, side, side.getOpposite());
+			// "In front" is where it points, up and down too.
+			h.setBlock(POS, state);
+			state.getBlock().setPlacedBy(h.getLevel(), h.absolutePos(POS), state, h.makeMockPlayer(GameType.CREATIVE), ItemStack.EMPTY);
+			h.assertBlockPresent(Blocks.GOLD_BLOCK, POS.relative(side));
+			h.setBlock(POS.relative(side), Blocks.AIR);
+			var log = ModBlocks.POINTS_PILLAR.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, side.getAxis()).getCollisionShape(h.getLevel(), BlockPos.ZERO).bounds();
+			for (Direction.Axis axis : Direction.Axis.values()) h.assertTrue(log.max(axis) - log.min(axis) == (axis == side.getAxis() ? 1 : 0.5), side + ": " + log);
+		}
+		h.succeed();
+	}
+
+	/** The files of the ores are read, their biomes have them, and they take the place of stone. */
+	@GameTest
+	public void oresAppear(GameTestHelper h) {
+		var registries = h.getLevel().registryAccess();
+		var biomes = registries.lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+		var placed = registries.lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE);
+		java.util.Map.of("overworld", net.minecraft.world.level.biome.Biomes.PLAINS, "nether", net.minecraft.world.level.biome.Biomes.CRIMSON_FOREST, "end", net.minecraft.world.level.biome.Biomes.END_HIGHLANDS).forEach((where, biome) -> {
+			var ore = placed.getOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PLACED_FEATURE, RubyMod.id(where + "_ore"))).value();
+			var having = biomes.listElements().filter(b -> b.value().getGenerationSettings().hasFeature(ore)).map(b -> b.key().identifier().getPath()).toList();
+			h.assertTrue(having.contains(biome.identifier().getPath()), where + "_ore is in " + having);
+			h.assertTrue(!biomes.getOrThrow(where.equals("end") ? net.minecraft.world.level.biome.Biomes.PLAINS : net.minecraft.world.level.biome.Biomes.END_HIGHLANDS).value().getGenerationSettings().hasFeature(ore), where + " only");
+		});
+		for (int x = 0; x < 8; x++) for (int y = 1; y < 8; y++) for (int z = 0; z < 8; z++) h.setBlock(new BlockPos(x, y, z), x < 4 ? Blocks.STONE : Blocks.DEEPSLATE);
+		BlockPos at = h.absolutePos(new BlockPos(4, 4, 4));
+		var server = h.getLevel().getServer();
+		for (int i = 0; i < 5; i++) server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "place feature ruby_mod:overworld_ore " + at.getX() + " " + at.getY() + " " + at.getZ());
+		int stone = 0, deep = 0;
+		for (int x = 0; x < 8; x++) for (int y = 1; y < 8; y++) for (int z = 0; z < 8; z++) if (h.getBlockState(new BlockPos(x, y, z)).is(ModBlocks.OVERWORLD_ORE)) if (x < 4) stone++; else deep++;
+		h.assertTrue(stone > 0 && deep > 0, "in stone " + stone + ", in deepslate " + deep);
+		h.succeed();
+	}
+
+	private static void put(GameTestHelper h, BlockPos pos, String block) {
+		com._new.ruby_mod.event.Event.at(h.getLevel(), h.absolutePos(pos), null, null).setBlock("here", block);
+	}
+
+	private static void isWhole(GameTestHelper h, net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.properties.IntegerProperty part, BlockPos... spaces) {
+		for (int i = 0; i < spaces.length; i++) {
+			BlockState state = h.getBlockState(spaces[i]);
+			h.assertTrue(state.is(block) && state.getValue(part) == i, "part " + i + " is " + state);
+		}
+	}
+
+	@GameTest
+	public void anEventPlacesLargeBlocksWhole(GameTestHelper h) {
+		var sofa = com._new.ruby_mod.block.SofaBlockBase.PART;
+		var table = com._new.ruby_mod.block.TableBlockBase.PART;
+		put(h, POS, "ruby_mod:sofa");
+		isWhole(h, ModBlocks.SOFA, sofa, POS, POS.east(), POS.east().above());
+		h.setBlock(POS.east(2), Blocks.STONE);
+		put(h, POS, "ruby_mod:table");
+		isWhole(h, ModBlocks.SOFA, sofa, POS, POS.east(), POS.east().above()); // no room: nothing happened
+		h.setBlock(POS.east(2), Blocks.AIR);
+		put(h, POS.east(), "ruby_mod:sofa"); // where another part of it is
+		h.assertBlockPresent(Blocks.AIR, POS);
+		h.assertBlockPresent(Blocks.AIR, POS.east().above());
+		isWhole(h, ModBlocks.SOFA, sofa, POS.east(), POS.east(2), POS.east(2).above());
+		put(h, POS.east(), "ruby_mod:table"); // the room the sofa leaves counts
+		h.assertBlockPresent(Blocks.AIR, POS.east(2).above());
+		isWhole(h, ModBlocks.TABLE, table, POS.east(), POS.east(2), POS.east(3));
+		put(h, POS.east(2), "minecraft:stone");
+		h.assertBlockPresent(Blocks.AIR, POS.east());
+		h.assertBlockPresent(Blocks.AIR, POS.east(3));
+		h.succeed();
+	}
+
+	@GameTest
+	public void anEventKeepsTheDirection(GameTestHelper h) {
+		var side = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+		var any = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+		var axis = net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+		h.setBlock(POS, ModBlocks.CHAIR.defaultBlockState().setValue(side, Direction.EAST));
+		put(h, POS, "ruby_mod:points_playerall");
+		h.assertTrue(h.getBlockState(POS).getValue(any) == Direction.EAST, "one that also points up: " + h.getBlockState(POS));
+		put(h, POS, "ruby_mod:points_player");
+		h.assertTrue(h.getBlockState(POS).getValue(side) == Direction.EAST, "and back: " + h.getBlockState(POS));
+		put(h, POS, "ruby_mod:sofa");
+		h.assertTrue(h.getBlockState(POS).getValue(side) == Direction.EAST, "a large one: " + h.getBlockState(POS));
+		isWhole(h, ModBlocks.SOFA, com._new.ruby_mod.block.SofaBlockBase.PART, POS, POS.south(), POS.south().above());
+		put(h, POS, "ruby_mod:table");
+		h.assertTrue(h.getBlockState(POS).getValue(side) == Direction.NORTH, "one that never turns: " + h.getBlockState(POS));
+		h.setBlock(POS, ModBlocks.POINTS_SIDE.defaultBlockState().setValue(any, Direction.UP));
+		put(h, POS, "ruby_mod:chair");
+		h.assertTrue(h.getBlockState(POS).getValue(side) == Direction.NORTH, "a chair cannot point up: " + h.getBlockState(POS));
+		h.setBlock(POS, Blocks.OAK_LOG.defaultBlockState().setValue(axis, Direction.Axis.X));
+		put(h, POS, "ruby_mod:points_pillar");
+		put(h, POS, "ruby_mod:glass_pillar");
+		h.assertTrue(h.getBlockState(POS).getValue(axis) == Direction.Axis.X, "a pillar: " + h.getBlockState(POS));
+		// Nothing else of the old block: a repeater starts anew.
+		var delay = net.minecraft.world.level.block.state.properties.BlockStateProperties.DELAY;
+		h.setBlock(POS, Blocks.REPEATER.defaultBlockState().setValue(side, Direction.WEST).setValue(delay, 3));
+		put(h, POS, "minecraft:repeater");
+		h.assertTrue(h.getBlockState(POS).getValue(side) == Direction.WEST && h.getBlockState(POS).getValue(delay) == 1, "a repeater: " + h.getBlockState(POS));
+		h.succeed();
+	}
+
+	/** The sides between two of them are not drawn and skylight goes straight through, however they point. Other shapes are as they were. */
+	@GameTest
+	public void seeThroughCubesAreLikeGlass(GameTestHelper h) {
+		BlockState glass = Blocks.GLASS.defaultBlockState();
+		int found = 0;
+		for (var block : BuiltInRegistries.BLOCK) {
+			var id = BuiltInRegistries.BLOCK.getKey(block);
+			if (!id.getNamespace().equals("ruby_mod")) continue;
+			boolean like = id.getPath().startsWith("glass_");
+			if (like) found++;
+			for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+				for (Direction side : Direction.values()) h.assertTrue(state.skipRendering(block.defaultBlockState(), side) == like, state + " next to another, " + side);
+				h.assertTrue(!state.skipRendering(glass, Direction.UP), state + " next to glass");
+				if (like && !id.getPath().equals("glass_game")) // the launcher cannot see whether the game's pictures have gaps
+					h.assertTrue(state.propagatesSkylightDown() && state.getLightDampening() == glass.getLightDampening() && state.getShadeBrightness(h.getLevel(), BlockPos.ZERO) == glass.getShadeBrightness(h.getLevel(), BlockPos.ZERO), state + " in the light");
+				h.assertTrue(state.canOcclude() == (block == ModBlocks.RUBY_BLOCK || block == ModBlocks.MACHINE || block == ModBlocks.EVERY || id.getPath().endsWith("_ore")), state + " hides what is behind it");
+			}
+		}
+		h.assertTrue(found == 9, "found " + found);
+		var axis = net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+		BlockPos pos = h.absolutePos(POS);
+		BlockState pillar = ModBlocks.GLASS_PILLAR.getStateForPlacement(new BlockPlaceContext(h.makeMockPlayer(GameType.CREATIVE), InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.GLASS_PILLAR), new BlockHitResult(Vec3.atCenterOf(pos), Direction.EAST, pos, false)));
+		h.assertTrue(ModBlocks.GLASS_PILLAR.defaultBlockState().getValue(axis) == Direction.Axis.Y && pillar.getValue(axis) == Direction.Axis.X && pillar.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90).getValue(axis) == Direction.Axis.Z, "lies like a log: " + pillar);
+		h.succeed();
+	}
+
+	private static int dropped(GameTestHelper h, net.minecraft.world.level.block.Block block, net.minecraft.world.item.Item item, ItemStack tool) {
+		int n = 0;
+		for (int i = 0; i < 40; i++) for (ItemStack s : net.minecraft.world.level.block.Block.getDrops(block.defaultBlockState(), h.getLevel(), h.absolutePos(POS), null, null, tool)) if (s.is(item)) n += s.getCount();
+		return n;
+	}
+
+	/** Breaks one, and tells how much experience it leaves. */
+	private static int experience(GameTestHelper h, net.minecraft.world.level.block.Block block, ItemStack tool) {
+		var around = new net.minecraft.world.phys.AABB(h.absolutePos(POS)).inflate(2);
+		net.minecraft.world.level.block.Block.dropResources(block.defaultBlockState(), h.getLevel(), h.absolutePos(POS), null, null, tool);
+		int n = 0;
+		for (var orb : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, around)) {
+			n += orb.getValue();
+			orb.discard();
+		}
+		return n;
+	}
+
+	@GameTest
+	public void oresDropLikeOres(GameTestHelper h) {
+		var enchantments = h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+		ItemStack plain = new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE), lucky = plain.copy(), silky = plain.copy();
+		lucky.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FORTUNE), 3);
+		silky.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+		var ore = ModBlocks.OVERWORLD_ORE;
+		h.assertTrue(dropped(h, ore, ModItems.RUBY, plain) == 40, "one each");
+		h.assertTrue(dropped(h, ore, ModItems.RUBY, lucky) > 50, "more with Fortune: " + dropped(h, ore, ModItems.RUBY, lucky));
+		h.assertTrue(dropped(h, ore, ore.asItem(), silky) == 40 && dropped(h, ore, ModItems.RUBY, silky) == 0, "itself with Silk Touch");
+		h.assertTrue(dropped(h, ModBlocks.NETHER_ORE, ModItems.RUBY, silky) == 40, "not when that is off");
+		int xp = experience(h, ore, plain);
+		h.assertTrue(xp >= 3 && xp <= 7, "experience: " + xp);
+		h.assertTrue(experience(h, ore, silky) == 0, "none with Silk Touch");
+		h.assertTrue(experience(h, ModBlocks.RUBY_BLOCK, plain) == 0, "none unless it was chosen");
+		h.succeed();
+	}
+
 	private static com._new.ruby_mod.gui.GuiMenu openPress(GameTestHelper h, net.minecraft.server.level.ServerPlayer player, BlockPos pos) {
 		BlockPos at = h.absolutePos(pos);
 		player.setPos(Vec3.atCenterOf(at.above()));
@@ -379,6 +566,33 @@ func sameMob(t *testing.T, p probed, log string) {
 	}
 }
 
+// named makes a small mod with that ID from a few things of the sample, writes its code and returns its folder.
+func named(t *testing.T, s *Store, sample Mod, id string) string {
+	t.Helper()
+	m, err := s.Create("New", id, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, _ := s.Elements(sample.ID)
+	for _, e := range all {
+		as := map[string]string{"chair": "gem", "ruby_apple": "m1", "hammer": "ruby", "press": "press", "wisp": "wisp"}[e.ID]
+		if as == "" {
+			continue
+		}
+		if e.ID = as; e.Kind == "block" {
+			e.Interactable, e.Events = true, []Event{{On: "use", Do: []Step{{Is: "openGui", Gui: "press"}}}}
+		}
+		if _, err := s.AddElement(m.ID, e.Kind, as, as); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	generate(t, s, m)
+	return s.Dir(m.ID)
+}
+
 // TestSampleModBuilds builds the sample mod for real and tries it in the game
 // (NFR-55). Its tools take about 400 MB, so they are only downloaded when asked
 // with UDEOS_MOD_TEST=1; once they are there it runs every time.
@@ -448,12 +662,21 @@ func TestSampleModBuilds(t *testing.T) {
 	meta := filepath.Join(dir, "src/generated/resources/fabric.mod.json")
 	raw, _ := os.ReadFile(meta)
 	_ = os.WriteFile(meta, []byte(strings.Replace(string(raw), `"main": [`, `"fabric-gametest": ["com._new.ruby_mod.SampleTest"], "main": [`, 1)), 0o644)
+	// Mods called like what their own code uses, each in its own package: all of them must compile.
+	for _, id := range strings.Fields("event item block boxes gui memory mob string override identifier mod_initializer properties m1 ruby_item gem_block") {
+		other := named(t, s, m, id)
+		for _, folder := range []string{"src/generated/java", "src/main/java"} {
+			if err := os.CopyFS(filepath.Join(dir, "src/main/java"), os.DirFS(filepath.Join(other, folder))); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	log, err := b.gradle(t.Context(), dir, java, func(Progress) {}, "mobCheck", "runGameTest")
 	sameMob(t, p, log)
 	if !strings.Contains(log, "DRAWN true") {
 		t.Error("the class that draws mobs does not pose them")
 	}
-	if err != nil || !strings.Contains(log, "All 13 required tests passed") {
+	if err != nil || !strings.Contains(log, "All 19 required tests passed") {
 		t.Fatalf("%v\n%s", err, tail(log, 20000))
 	}
 	for _, l := range strings.Split(log, "\n") {

@@ -25,6 +25,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Make your own mods, without code. Mods, in Develop, adds blocks, items and recipes to
   Minecraft 26.3 with Fabric: choose a model, paint an item, lay out a recipe. Press
   Test in Minecraft to try it in a world of its own, and Export for a file to share.
+- Choose where a block of your mod points when it is placed: towards you or away, up and
+  down like a dispenser, on a wall like a ladder, on any side like an end rod, or lying like
+  a log.
+- Make ores. A block of your mod can appear in the ground of the Overworld, the Nether or the
+  End: choose how many, how big and how deep. It can give more with Fortune, itself with
+  Silk Touch, and experience.
 - Make your own 3D models. Models, in Develop, builds blocks and items from cubes:
   start from a chair, a lamp or one of Minecraft's own, drag the cubes into shape and
   paint right on them. A block can be as large as you like, up to 8 blocks on each

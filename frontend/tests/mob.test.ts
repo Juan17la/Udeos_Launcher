@@ -90,3 +90,31 @@ test('gear starts as good as the game\'s own', () => {
   const chest = gear.gearLike('chestplate', 'diamond'); assert.deepEqual([chest.gear.protection, chest.gear.toughness, chest.durability, chest.gear.worn], [8, 2, 528, 'diamond'])
   assert.ok(!gear.materialsOf('sword').includes('leather') && !gear.materialsOf('boots').includes('wood'))
 })
+
+/** Where every cube is, at rest and halfway through each animation. */
+const places = (model: m.Model, ids = model.cubes.map((c) => c.id)) => [undefined, ...model.animations!].flatMap((a) => { const at = mob.posed(model, a, 0.1); return ids.flatMap((id) => m.cornersOf(at, at.cubes.find((c) => c.id === id)!).flat()) })
+
+test('a new cube joins the group it is picked with, and the group stays what it is', () => {
+  const four = mob.bodied('four', 1, NAMES, 'P').model!
+  for (const name of ['head', 'frontRight', 'body']) {
+    const { model, id } = m.addCube(four, 'Ear', [9, 15, -6], [11, 18, -5]), home = model.groups.find((g) => g.name === name)!, there = model.cubes.find((c) => c.group === home.id)!
+    const g = m.group(model, { cubes: [id, there.id] }, 'New')!
+    assert.deepEqual(g.picked, { cubes: [], group: home.id }); assert.deepEqual(g.model.groups, four.groups); assert.deepEqual(g.model.animations, four.animations)
+    assert.equal(g.model.cubes.find((c) => c.id === id)!.group, home.id); assert.deepEqual(g.model.cubes.filter((c) => c.id !== id), four.cubes)
+  }
+  // Into a group that is turned, with a turn of its own: nothing moves.
+  const model = { ...odd(), animations: [] }, g = m.group(model, { cubes: [1, 4, 5] }, 'New')!
+  assert.equal(g.picked.group, 10); assert.deepEqual(g.model.groups, model.groups); near(places(g.model), places(model), 2e-3)
+})
+
+test('grouping never takes a movement away without a word', () => {
+  const model = mob.bodied('four', 1, NAMES, 'P').model!, of = (name: string) => model.cubes.find((c) => c.name === name)!.id, group = (name: string) => model.groups.find((g) => g.name === name)!
+  assert.equal(m.group(model, { cubes: [of('head'), of('frontRight')] }, 'New'), null); assert.equal(m.group(model, { cubes: [of('frontLeft'), of('frontRight')] }, 'New'), null)
+  // One of two moves: it takes the other's cubes. All of one group: it is a group already.
+  const both = m.group(model, { cubes: [of('body'), of('head')] }, 'New')!
+  assert.equal(both.picked.group, group('head').id); assert.deepEqual(both.model.groups, model.groups.filter((g) => g.name !== 'body')); assert.deepEqual(both.model.animations, model.animations)
+  assert.equal(m.group(model, { cubes: [of('head')] }, 'New')!.model, model)
+  // Part of one that moves: a group of its own, that still moves with it.
+  const added = m.addCube(model, 'Claw', [9, 0, 0], [13, 1, 1]), whole = m.group(added.model, { cubes: [added.id, of('frontRight')] }, 'New')!.model, apart = m.group(whole, { cubes: [added.id] }, 'Claw')!
+  assert.notEqual(apart.picked.group, group('frontRight').id); assert.equal(apart.model.groups.length, model.groups.length + 1); near(places(apart.model), places(whole))
+})

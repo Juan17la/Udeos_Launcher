@@ -13,9 +13,10 @@ import { useSignal } from '../../hooks/useSignal'
 import { useApp, useLaunch } from '../../state'
 import { fmt } from '../../i18n/format'
 import { messageOf } from '../../utils/errors'
-import { idFrom } from '../../utils/modIds'
+import { freeId, idFrom } from '../../utils/modIds'
 import { lowRes, compose, docOf } from '../../utils/pixels'
 import { readPicture, toPNG } from '../../utils/picture'
+import { intoView } from '../../utils/scroll'
 import type { EditorList, GameItem, MadeGui, MadeModel, ModBuild, ModElement, ModElementKind, ModInfo, ModProject, ModSpot } from '../../api/types'
 import { lastSave } from '../development/useTexture'
 import { build, building, cancelBuild, outcome } from '../../state/modBuild'
@@ -24,7 +25,7 @@ import GuiForm from '../guis/GuiForm'
 import { ChangedDialog, CodePanel, EditorDialog, RestoreDialog } from './Code'
 import ElementForm, { usersOf } from './ElementForm'
 import { knownNumbers } from './Events'
-import { ElementIcon, gameItems, nameOf, type Art } from './parts'
+import { ElementIcon, gameItems, IdHint, nameOf, type Art } from './parts'
 import PicturePainter from './PicturePainter'
 
 const KINDS: ModElementKind[] = ['block', 'item', 'mob', 'gui', 'recipe']
@@ -115,9 +116,7 @@ export default function ModEditor({ id }: { id: string }) {
   const addGui = async (gui: string, name: string): Promise<string | null> => {
     try {
       await flush()
-      const has = new Set(mod!.elements.map((e) => e.id)), word = idFrom(name) || 'gui'
-      let el = word
-      for (let n = 2; has.has(el); n++) el = `${word.slice(0, 36)}_${n}`
+      const el = freeId(idFrom(name) || 'gui', mod!.elements.map((e) => e.id))
       const e = { ...await api.AddModElement(id, 'gui', el, name), gui }
       await api.SaveModElement(id, e)
       setMod((cur) => cur && { ...cur, elements: [...cur.elements, e] }); setGuiLibrary(await api.ListGuis())
@@ -144,7 +143,10 @@ export default function ModEditor({ id }: { id: string }) {
     setNote(null); setError(null); setDialog(null)
     await flush()
     if (pending.current.size) return // it could not be saved, and the page says why
-    if ((await refresh())?.code.changed.length) { setLater(''); return } // the launcher's files, changed by hand: ask first
+    const now = await refresh()
+    if (now?.code.changed.length) { setLater(''); return } // the launcher's files, changed by hand: ask first
+    // Something is missing: said here, since a build downloads its tools before it looks.
+    if (now?.problems.length) { outcome.set({ id, build: { jar: '', problems: now.problems, faults: null, message: '', log: '', instanceId: '', path: '' } }); return }
     if (!sure && !mod.toolsReady) { setDialog({ first: how }); return }
     const b = await build(id, mod.name, how)
     refresh()
@@ -166,7 +168,7 @@ export default function ModEditor({ id }: { id: string }) {
   const words = text.trim().toLowerCase(), mine = busy?.id === id ? busy : null
   const broken = new Set(mod.problems.map((p) => p.element))
   const row = (e: ModElement): ReactNode => (
-    <li key={e.id}><button type="button" aria-current={e.id === open || undefined} onClick={() => setOpen(e.id)} className={`flex items-center gap-2.5 w-full h-9 px-2 text-left text-[13px] cursor-pointer ${e.id === open ? 'selected' : 'bg-transparent hover:bg-idle'}`}>
+    <li key={e.id}><button ref={e.id === open ? intoView : undefined} type="button" aria-current={e.id === open || undefined} onClick={() => setOpen(e.id)} className={`scroll-mt-8 scroll-mb-1 flex items-center gap-2.5 w-full h-9 px-2 text-left text-[13px] cursor-pointer ${e.id === open ? 'selected' : 'bg-transparent hover:bg-idle'}`}>
       <ElementIcon element={e} art={art} size={24} /><span className="flex-1 min-w-0 truncate">{nameOf(e)}</span>{broken.has(e.id) && <span className="flex-none w-2 h-2 bg-error" title={m.element.needsWork} role="img" aria-label={m.element.needsWork} />}
     </button></li>
   )
@@ -195,11 +197,11 @@ export default function ModEditor({ id }: { id: string }) {
             {KINDS.map((k) => { const l = mod.elements.filter((e) => e.kind === k && nameOf(e).toLowerCase().includes(words)); return l.length > 0 && <section key={k}><h6 className="mb-1 px-2">{m.kinds[k]}</h6><ul className="m-0 p-0.5 list-none">{l.map(row)}</ul></section> })}
           </div>
           <button type="button" aria-current={open === CODE || undefined} onClick={() => setOpen(CODE)} className={`flex items-center gap-2.5 h-9 px-2 text-left text-[13px] cursor-pointer ${open === CODE ? 'selected' : 'bg-transparent hover:bg-idle'}`}><Code size={16} /><span className="flex-1 truncate">{m.code.title}</span>{mod.code.files.length + mod.code.locked.length > 0 && <span className="font-mono text-xs text-muted">{mod.code.files.length + mod.code.locked.length}</span>}</button>
-          <div className="flex flex-col gap-2.5">{KINDS.map((k) => <Button key={k} size="sm" variant="idle" block onClick={() => setDialog({ add: k })}><Plus />{m.add[k]}</Button>)}</div>
+          <div className="grid grid-cols-2 gap-2.5">{KINDS.map((k) => <Button key={k} size="sm" variant="idle" className="px-1! last:col-span-2" title={m.add[k]} aria-label={m.add[k]} onClick={() => setDialog({ add: k })}><Plus />{m.one[k]}</Button>)}</div>
         </aside>
         {element && painting ? <PicturePainter key={element.id + painting} mod={id} id={painting === 'worn' ? `${element.id}-worn` : element.id} start={painting === 'worn' ? `assets/minecraft/textures/entity/equipment/${element.gear.what === 'leggings' ? 'humanoid_leggings' : 'humanoid'}/iron.png` : undefined} name={nameOf(element)} onDone={async () => { setPainting(false); await loadPictures(); refresh() }} />
-          : <section className="panel flex-1 min-w-0 min-h-0 overflow-y-auto p-5">
-              {open === CODE ? <CodePanel mod={mod} onOpen={openCode} onRestore={(restore) => setDialog({ restore })} onEditor={async () => { try { setDialog({ editors: await api.ListEditors() }) } catch (e) { setError(messageOf(e)) } }} /> : element ? <ElementForm key={element.id} element={element} art={art} library={library} problems={mod.problems.filter((p) => p.element === element.id)} onChange={change} onDelete={() => setDialog('remove')} onImage={addImage}
+          : <section key={open} className="panel flex-1 min-w-0 min-h-0 overflow-y-auto p-5">
+              {open === CODE ? <CodePanel mod={mod} onOpen={openCode} onRestore={(restore) => setDialog({ restore })} onEditor={async () => { try { setDialog({ editors: await api.ListEditors() }) } catch (e) { setError(messageOf(e)) } }} /> : element ? <ElementForm element={element} art={art} library={library} problems={mod.problems.filter((p) => p.element === element.id)} onChange={change} onDelete={() => setDialog('remove')} onImage={addImage}
                 guiLibrary={guiLibrary} onNewGui={() => setNewGui({})} onEditGui={async (x) => { await flush(); go({ name: 'guiEditor', id: x }) }}
                 locked={mod.code.locked.filter((f) => f.element === element.id)} onRestore={(restore) => setDialog({ restore })}
                 events={{ code: mod.code.events.filter((s) => s.element === element.id), onWrite: (on) => writeEvent(element.id, on), onOpenCode: openCode, library: guiLibrary, numbers, onAddGui: addGui, onNewGui: (then) => setNewGui({ then }) }}
@@ -211,7 +213,7 @@ export default function ModEditor({ id }: { id: string }) {
 
       {note && <StatusMessage kind="success" className="fixed bottom-5 right-8 z-60 w-96" headline={note.text} onDismiss={() => setNote(null)}
         detail={note.folder && <Exported path={note.path!} version={mod.minecraft} onAdded={(name) => setNote({ text: fmt(m.added, { name }) })} onError={setError} />} />}
-      {typeof dialog === 'object' && dialog && 'add' in dialog && <AddDialog mod={id} kind={dialog.add} onClose={() => setDialog(null)} onDone={async (e) => { setDialog(null); await flush(); await load(); setOpen(e.id) }} />}
+      {typeof dialog === 'object' && dialog && 'add' in dialog && <AddDialog mod={id} taken={mod.elements.map((e) => e.id)} kind={dialog.add} onClose={() => setDialog(null)} onDone={async (e) => { setDialog(null); await flush(); await load(); setOpen(e.id) }} />}
       {typeof dialog === 'object' && dialog && 'editors' in dialog && <EditorDialog editors={dialog.editors} onClose={() => setDialog(null)} onDone={() => { setDialog(null); dialog.then?.() }} />}
       {typeof dialog === 'object' && dialog && 'restore' in dialog && <RestoreDialog file={dialog.restore} onClose={() => setDialog(null)} onConfirm={() => { setDialog(null); settle('RestoreModFile', dialog.restore) }} />}
       {!dialog && changedFiles && later !== changedFiles && <ChangedDialog files={mod.code.changed} onKeep={(f) => settle('KeepModFile', f)} onRestore={(f) => settle('RestoreModFile', f)} onLater={() => setLater(changedFiles)} />}
@@ -233,28 +235,28 @@ export default function ModEditor({ id }: { id: string }) {
 
 /** After an export: the folder it is in, or straight into one of the player's own instances. */
 function Exported({ path, version, onAdded, onError }: { path: string; version: string; onAdded: (name: string) => void; onError: (m: string) => void }) {
-  const { t, instances, refreshInstances } = useApp()
+  const { t, go, instances, refreshInstances } = useApp()
   const m = t.mods, fits = instances.filter((i) => i.loader === 'Fabric' && i.version === version && !i.testMod)
   return (
     <span className="mt-2 flex flex-col gap-2.5">
       <Button size="sm" variant="idle" onClick={() => api.OpenDownloads()}>{m.openDownloads}</Button>
-      {fits.length ? <span className="flex flex-col gap-1.5"><span className="text-xs text-muted">{m.addTo}</span><span className="flex flex-wrap gap-2">{fits.map((i) => <Button key={i.id} size="sm" variant="secondary" onClick={async () => { try { await api.AddMod(i.id, path); await refreshInstances(); onAdded(i.name) } catch (e) { onError(messageOf(e)) } }}>{i.name}</Button>)}</span></span> : <span className="text-xs text-muted">{fmt(m.noInstance, { version })}</span>}
+      {fits.length ? <span className="flex flex-col gap-1.5"><span className="text-xs text-muted">{m.addTo}</span><span className="flex flex-wrap gap-2">{fits.map((i) => <Button key={i.id} size="sm" variant="secondary" onClick={async () => { try { await api.AddMod(i.id, path); await refreshInstances(); onAdded(i.name) } catch (e) { onError(messageOf(e)) } }}>{i.name}</Button>)}</span></span> : <><span className="text-xs text-muted">{fmt(m.noInstance, { version })}</span><Button size="sm" variant="secondary" onClick={() => go({ name: 'create' })}><Plus />{t.nav.newInstance}</Button></>}
     </span>
   )
 }
 
-function AddDialog({ mod, kind, onClose, onDone }: { mod: string; kind: ModElementKind; onClose: () => void; onDone: (e: ModElement) => void }) {
+function AddDialog({ mod, taken, kind, onClose, onDone }: { mod: string; /** The IDs it has. */ taken: string[]; kind: ModElementKind; onClose: () => void; onDone: (e: ModElement) => void }) {
   const { t } = useApp()
   const m = t.mods
   const [name, setName] = useState(''), [own, setOwn] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const id = own ?? idFrom(name)
+  const id = own ?? freeId(idFrom(name), taken)
   const submit = async () => { try { onDone(await api.AddModElement(mod, kind, id, name.trim())) } catch (e) { setError(messageOf(e)) } }
   return (
     <Dialog title={m.add[kind]} onClose={onClose} actions={<><Button variant="idle" onClick={onClose}>{t.common.cancel}</Button><Button variant="primary" disabled={!name.trim() || !id} onClick={submit}>{m.element.add}</Button></>}>
       <div className="flex flex-col gap-4">
         <div><Label htmlFor="el-name">{kind === 'recipe' ? m.element.recipeName : m.element.name}</Label><Input id="el-name" autoFocus maxLength={64} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && id) submit() }} /></div>
-        <div><Label htmlFor="el-id">{m.element.id}</Label><Input id="el-id" className="font-mono" maxLength={41} spellCheck={false} value={id} onChange={(e) => setOwn(e.target.value.toLowerCase())} /><p className="m-0 mt-2 text-xs text-muted">{m.element.idHint}</p></div>
+        <div><Label htmlFor="el-id">{m.element.id}</Label><Input id="el-id" className="font-mono" maxLength={41} spellCheck={false} value={id} onChange={(e) => setOwn(e.target.value.toLowerCase())} /><IdHint lacks={!!name.trim() && !id} hint={m.element.idHint} /></div>
         {error && <ErrorMessage message={error} />}
       </div>
     </Dialog>
@@ -280,7 +282,7 @@ function InfoDialog({ mod, exporting, onClose, onDone }: { mod: ModProject; expo
           <span className="flex-none well w-16 h-16 flex items-center justify-center">{icon ? <img src={`data:image/png;base64,${icon}`} alt="" className="w-14 h-14 object-contain [image-rendering:pixelated]" /> : <span className="text-muted"><ImageIcon size={24} /></span>}</span>
           <Button size="sm" variant="idle" onClick={pick}>{f.pickIcon}</Button>
         </div>
-        {field('name', m.form.name, undefined, 48)}{field('version', f.version, f.versionHint, 32)}{field('description', f.description, undefined, 300)}{field('author', f.author)}{field('license', f.license, f.licenseHint)}
+        {field('name', m.form.name, undefined, 48)}<div className="grid grid-cols-2 gap-4">{field('version', f.version, f.versionHint, 32)}{field('author', f.author)}</div>{field('description', f.description, undefined, 300)}{field('license', f.license, f.licenseHint)}
         {error && <ErrorMessage message={error} />}
       </div>
     </Dialog>

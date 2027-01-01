@@ -15,7 +15,8 @@ stays clean; the Minecraft flavour lives in moments (an item dropping into an
 empty list, the hopping-block loader, the icon dropping in on the Create page,
 the live Playing chip, "GG" when a game closes). Faint items are scattered on the
 canvas (the sidebar's empty middle and the page's open space, behind the
-cards) and a grass strip closes the sidebar.
+cards; not on the page of Develop's editors, whose buttons and hints are on it) and a
+grass strip closes the sidebar.
 Dark is the reference theme. Light (cool sky paper, the same blue one step
 deeper) and Custom (a light or dark base plus one accent, everything else
 derived with contrast checked) use the same tokens with other values.
@@ -104,7 +105,7 @@ Every wait shows where it happens.
   finished or failed job also flashes a short notice beside the sidebar (a
   success clears itself, an error stays until read).
 - **Undo, not confirm, for small removals.** Removing a mod, resource pack or
-  shader hides it at once with "Removed X · Undo" for 5 seconds; worlds,
+  shader, or deleting an event of a mod, hides it at once with "Removed X · Undo" for 5 seconds; worlds,
   instances, servers, backups and skins still ask first.
 - **Measured or not.** Real progress (game files, downloads) is a filled bar, cut into
   segments like the experience bar.

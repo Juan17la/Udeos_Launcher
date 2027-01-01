@@ -21,6 +21,23 @@ var (
 	recipes  = strings.Fields("shaped shapeless smelting stonecutting")
 )
 
+// facings is the direction a block gets when it is placed, in Java. The model's north side is its front, but
+// one that comes out of a side stands on it, and a pillar lies along it.
+var facings = map[Facing]string{
+	"player":    "context.getHorizontalDirection().getOpposite()",
+	"away":      "context.getHorizontalDirection()",
+	"wall":      "context.getClickedFace().getAxis().isHorizontal() ? context.getClickedFace() : context.getHorizontalDirection().getOpposite()",
+	"playerAll": "context.getNearestLookingDirection().getOpposite()",
+	"awayAll":   "context.getNearestLookingDirection()",
+	"side":      "context.getClickedFace()",
+	"pillar":    "context.getClickedFace().getAxis()",
+}
+
+// upright tells that a block can also point up and down. A large one cannot.
+func (f Facing) upright() bool {
+	return slices.Contains([]Facing{"playerAll", "awayAll", "side", "pillar"}, f)
+}
+
 func in(list []string, v string) bool { return v == "" || slices.Contains(list, v) }
 
 func between(what string, v, lo, hi float64) error {
@@ -64,13 +81,17 @@ func (e Element) check() error {
 		if e.Sound == "" || !in(sounds, e.Sound) || !in(tools, e.Tool) || !in(levels, e.Level) || !slices.Contains([]string{"self", "none", "item"}, e.Drop.What) {
 			return errors.New("unknown block setting")
 		}
+		if _, ok := facings[e.Facing]; !ok && e.Facing != "" {
+			return errors.New("unknown direction")
+		}
 		if e.Hardness != -1 {
 			if err := between("hardness", e.Hardness, 0, 1000); err != nil {
 				return err
 			}
 		}
-		return errors.Join(between("blast resistance", e.Blast, 0, 3600000), between("light", float64(e.Light), 0, 15), ref(e.Drop.Item),
-			between("the smallest drop", float64(e.Drop.Min), 0, 64), between("the largest drop", float64(e.Drop.Max), float64(max(1, e.Drop.Min)), 64))
+		return errors.Join(e.Ore.check(), between("blast resistance", e.Blast, 0, 3600000), between("light", float64(e.Light), 0, 15), ref(e.Drop.Item),
+			between("the smallest drop", float64(e.Drop.Min), 0, 64), between("the largest drop", float64(e.Drop.Max), float64(max(1, e.Drop.Min)), 64),
+			between("the least experience", float64(e.Drop.XPMin), 0, 1000), between("the most experience", float64(e.Drop.XPMax), float64(e.Drop.XPMin), 1000))
 	case "item":
 		if e.ID == "block" {
 			return errors.New("an item cannot be called block: the game has a BlockItem already")
@@ -193,6 +214,10 @@ func (s *Store) problems(m Mod, all []Element, code Code) []Problem {
 			if e.Durability > 0 && e.Stack > 1 {
 				add(e, "stack", "")
 			}
+			// Unless there is code in its class, which can make it something to drink.
+			if e.Food == 0 && has(e.live(), "eaten") && !slices.ContainsFunc(code.Files, func(at Spot) bool { return at.Element == e.ID }) {
+				add(e, "notFood", "")
+			}
 		case "recipe":
 			grid := e.Recipe.Grid
 			if e.Recipe.Type == "smelting" || e.Recipe.Type == "stonecutting" {
@@ -229,6 +254,14 @@ func (s *Store) checkModel(id string, e Element, add func(Element, string, strin
 	block, item := usesSheets(m)
 	if e.Kind == "block" && item || block && item {
 		add(e, "sheets", m.Name)
+	}
+	if e.Kind == "block" && len(m.Baked.Parts) > 1 {
+		if e.Facing.upright() {
+			add(e, "largeFacing", "")
+		}
+		if e.Ore.Where != "" {
+			add(e, "largeOre", "")
+		}
 	}
 }
 

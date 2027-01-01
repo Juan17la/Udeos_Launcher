@@ -40,7 +40,8 @@ Every piece has a **name**. The player does not see it; your mod finds the piece
 
 Slots have a purpose. **Storage** takes and gives anything, **Input** is what goes into
 a machine, **Output** can only be taken from, and **Fuel** takes only what burns in a
-furnace. You can also say which items they accept.
+furnace. You can also say which items they accept: Minecraft's, or those of
+the mods that use the GUI.
 
 Click where there is no piece to change the whole GUI: its size, its panel and how all
 its slots look.

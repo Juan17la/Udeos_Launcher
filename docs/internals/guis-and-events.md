@@ -60,6 +60,9 @@ if (event.holding("ruby_mod:ruby_key")) {
 }
 ```
 
+**Place a block** keeps where the old block pointed (`facing` or `axis`) when the new one can point
+there, and nothing else of it.
+
 What comes after a **wait** is put in `event.later` and runs in the same place, even if the
 player has gone or the block was broken. It is not saved: closing the world forgets it.
 

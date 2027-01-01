@@ -46,7 +46,7 @@ export default function Guis({ create }: { create?: number }) {
             <div className="relative flex items-center gap-3 pointer-events-none">
               <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                 <span className="font-bold text-base leading-[1.2] truncate" title={x.name}>{x.name}</span>
-                <span className="flex items-center gap-2 min-w-0"><span className="tag bg-tag-gray">{x.slots ? m.form.with : m.form.without}</span><span className="truncate text-xs text-muted">{ago(x.updatedAt, language)}</span></span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0"><span className="tag bg-tag-gray">{x.slots ? m.form.with : m.form.without}</span><span className="truncate text-xs text-muted">{ago(x.updatedAt, language)}</span></span>
                 {usedBy(x.id) && <span className="truncate text-xs text-muted">{fmt(t.models.usedIn, { list: usedBy(x.id) })}</span>}
               </div>
               <span className="flex-none flex gap-3 pointer-events-auto">

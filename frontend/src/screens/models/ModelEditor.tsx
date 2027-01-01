@@ -117,7 +117,7 @@ export default function ModelEditor({ id }: { id: string }) {
     paste: (from: Doc, what: Picked) => { const p = paste(model!, from, what); if (p.sources.size && change(p.model, p.sources)) { setPicked(p.picked); setTool('move') } },
     copy: () => { if (any) act.paste(tex.base()!, picked) },
     mirror: () => { if (any && !locked) { const r = mirror(model!, tex.base()!, picked); change(r.model, r.sources) } },
-    join: () => { if (picked.group !== undefined) { change(ungroup(model!, picked.group)); setPicked(NOTHING) } else if (any && !locked) { const g = group(model!, picked, `${e.group} ${model!.groups.length + 1}`); if (change(g.model)) setPicked(g.picked) } },
+    join: () => { if (picked.group !== undefined) { change(ungroup(model!, picked.group)); setPicked(NOTHING) } else if (any && !locked) { const g = group(model!, picked, `${e.group} ${model!.groups.length + 1}`); if (!g) refuse(e.joinMoving); else if (g.model === model || change(g.model)) setPicked(g.picked) } },
     remove: () => { if (any && !locked && change(remove(model!, picked))) setPicked(NOTHING) },
   }
   const place = async (get: () => Promise<{ name: string; url: string }>) => {

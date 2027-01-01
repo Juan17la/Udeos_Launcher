@@ -1,23 +1,52 @@
 # Make a mod
 
 Mods, in Develop, adds your own blocks, items and mobs to Minecraft without writing code.
-Mods are for Fabric on Minecraft 26.3.
+Mods are for Minecraft 26.3 with Fabric, which lets Minecraft run mods.
 
 ## Start a mod
 
 1. Press Develop at the top of the sidebar, then Mods, then New mod.
 2. Give it a name. The mod ID is suggested from it: it is the mod's unique name in the
-   game and cannot be changed later.
+   game and cannot be changed later. A name without letters from a to z gives no ID, so type one.
 
 ## Add things
 
+The buttons under the list add them.
+
 | Button | What to do |
 |--------|------------|
-| Add block | Choose a model from [Models](models.md), or make a new one and press Back when it is done. Then set how hard it is, its sound, its tool and what it drops |
-| Add item | Paint a picture, use an image or one of Minecraft's, or choose a 3D model. More options has food, fuel and durability |
-| Add mob | Choose a mob from Models, and say [what it is like](#mobs) |
-| Add GUI | Choose one of your [GUIs](guis.md), or make a new one. Then say what its buttons do |
-| Add recipe | Click a place in the grid and choose an item. Right-click empties it |
+| Block | Choose a model from [Models](models.md), or make a new one and press Back when it is done. Then set how hard it is, its sound, its tool and what it drops |
+| Item | Paint a picture, use an image or one of Minecraft's, or choose a 3D model. More options has food, fuel and durability |
+| Mob | Choose a mob from Models, and say [what it is like](#mobs) |
+| GUI | Choose one of your [GUIs](guis.md), or make a new one. Then say what its buttons do |
+| Recipe | Click a place in the grid and choose an item. Right-click empties it |
+
+**At least**, in a block with a best tool, says how good that tool must be. Choosing one also ticks
+**Drops nothing without that tool**: without the tick, anything breaks it and gets the item.
+
+**Direction**, in a block, says how it points when somebody places it:
+
+| Direction | Like |
+|-----------|------|
+| Always the same way | A crafting table |
+| Faces you | A furnace |
+| Faces away | Stairs |
+| On a wall | A ladder |
+| On any side | An end rod: on the floor, a wall or the ceiling |
+| Like a log | A log |
+| Faces you, up and down | A dispenser |
+| Faces away, up and down | An observer |
+
+The front of a block is the side marked N in its model. A block larger than one space cannot
+point up or down.
+
+**In the ground**, in a block, makes it appear in the world like an ore. Choose the Overworld,
+the Nether or the End, how many groups there are, how big they are and between which heights.
+It only appears in parts of a world nobody has been to yet, and not in the test world, which is
+flat: to look for it, add the mod to one of your own instances and make a new world.
+
+An ore usually leaves something else **When broken**: choose *Another item*. It can give more
+with Fortune, the block itself with Silk Touch, and experience, like Minecraft's ores.
 
 A red mark in the list means something is still missing. Open it to read what.
 
@@ -39,7 +68,7 @@ part goes where.
 
 ## Mobs
 
-1. Press Add mob, name it and choose its model. [Make one](models.md#mobs) if you have none.
+1. Press Mob under the list, name it and choose its model. [Make one](models.md#mobs) if you have none.
 2. Set its health, damage and speed, and whether it walks, flies or swims.
 3. Tick **what it does**: wander, come for an item, attack, run away…
 4. Add **what it drops**, each with its chance.
@@ -60,10 +89,11 @@ a sentence: *When right-clicked, if holding Ruby Key: open Press, then play Anvi
 | Part | What it is |
 |------|------------|
 | When | What happens: a right-click, somebody steps on it, redstone, every so often… |
-| Only if | Conditions, if you want: holding an item, sneaking, by chance… All must be true. **not** turns one around |
+| Only if | Conditions, if you want: holding an item, sneaking, by chance… All must be true. Tick **is not true** to turn one around |
 | Do | One or more actions, in order. The arrow moves one up. **Wait** leaves time before the next |
 
-Only what works there is offered. What is missing has a red border.
+Only what works there is offered. What is missing has a red border. If you delete an event by
+mistake, press **Undo** where it was: it is there for five seconds.
 
 **Open a GUI**: choose *Open a GUI* and pick one of yours, or *New GUI…* to draw it now.
 If it has slots, the block keeps the items when you close it, and drops them when it is
@@ -101,7 +131,8 @@ has the mistake.
 
 Press **Export**, check the name, version, author and licence, and the `.jar` is in your
 Downloads folder. Whoever uses it needs Fabric and Fabric API for Minecraft 26.3. You
-can also add it straight to one of your own Fabric 26.3 instances.
+can also add it straight to one of your own Fabric 26.3 instances. If you have none,
+**New Instance** opens the form to make one.
 
 ## Use your own code
 

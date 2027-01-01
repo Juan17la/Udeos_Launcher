@@ -88,6 +88,15 @@ function loose(m: Model, c: Cube): Cube {
   return { ...c, group: undefined, pivot, turn: angles(p.turn), from: map((i) => tidy(back[i] + pivot[i] - p.half[i])), to: map((i) => tidy(back[i] + pivot[i] + p.half[i])) }
 }
 
+/** The cube in a group, staying where it is: `loose` the other way round. */
+function joined(m: Model, c: Cube, g: Group): Cube {
+  const out = c.group === undefined ? c : loose(m, c), t = matrix(g.turn)
+  if (!isTurned(g.turn)) return { ...out, group: g.id }
+  const into = (v: Vec): Vec => { const r = undo(t, map((i) => v[i] - g.pivot[i])); return map((i) => r[i] + g.pivot[i]) }
+  const world = matrix(out.turn), turn = times(axesOf(t) as Matrix, world), pivot = map((i) => tidy(into(out.pivot)[i])), center = into(around(world, out.pivot, centerOf(out))), back = undo(turn, map((i) => center[i] - pivot[i]))
+  return { ...out, group: g.id, pivot, turn: angles(turn), from: map((i) => tidy(back[i] + pivot[i] - (out.to[i] - out.from[i]) / 2)), to: map((i) => tidy(back[i] + pivot[i] + (out.to[i] - out.from[i]) / 2)) }
+}
+
 // ── The texture's layout ──
 
 const boxOf = (c: Cube, detail: number): Vec => map((i) => Math.max(0, Math.ceil((c.to[i] - c.from[i]) * detail - 1e-6)))
@@ -370,11 +379,27 @@ export function mirror(m: Model, doc: Doc, p: Picked): { model: Model; sources: 
     faces: Object.fromEntries(SIDES.flatMap((s) => { const f = face(c.faces[OPPOSITE[s] ?? s]); return f ? [[s, f]] : [] })) }), (g) => ({ ...g, pivot: flip(g.pivot), turn: back(g.turn) }))
   return { model, sources }
 }
-export function group(m: Model, p: Picked, name: string): { model: Model; picked: Picked } {
-  const members = membersOf(m, p).map((c) => (c.group === undefined ? c : loose(m, c))), id = free(m), all = members.flatMap((c) => [c.from, c.to])
+/** Whether something would stop if the group went: an animation has it, or it follows what the mob looks at. */
+const moves = (m: Model, g: Group) => !!g.look || !!m.animations?.some((a) => Object.values(a.keys[g.id] ?? {}).some((l) => l?.length))
+/** Puts the picked cubes in one group. The group some of them are in takes the others and stays what it is; of several, the one
+ *  that moves does, and without one that moves they become a new group. null: more than one moves, and a group has one movement. */
+export function group(m: Model, p: Picked, name: string): { model: Model; picked: Picked } | null {
+  const own = membersOf(m, p), homes = m.groups.filter((g) => own.some((c) => c.group === g.id)), moving = homes.filter((g) => moves(m, g)), id = free(m)
+  if (moving.length > 1) return null
+  const home = moving[0] ?? (homes.length === 1 ? homes[0] : undefined), full = (cubes: Cube[], more: Group[] = []) => [...m.groups.filter((g) => cubes.some((c) => c.group === g.id)), ...more]
+  if (home && own.some((c) => c.group !== home.id)) {
+    const cubes = m.cubes.map((c) => (own.includes(c) && c.group !== home.id ? joined(m, c, home) : c))
+    return { picked: { cubes: [], group: home.id }, model: { ...m, cubes, groups: full(cubes) } }
+  }
+  if (home && m.cubes.every((c) => c.group !== home.id || own.includes(c))) return { picked: { cubes: [], group: home.id }, model: m }
+  if (home && moving.length) { // some of its cubes, for a group of their own: they go on moving as they did
+    const cubes = m.cubes.map((c) => (own.includes(c) ? { ...c, group: id } : c))
+    return { picked: { cubes: [], group: id }, model: { ...m, cubes, groups: full(cubes, [{ ...home, id, name }]), animations: m.animations?.map((a) => (a.keys[home.id] ? { ...a, keys: { ...a.keys, [id]: a.keys[home.id] } } : a)) } }
+  }
+  const members = own.map((c) => (c.group === undefined ? c : loose(m, c))), all = members.flatMap((c) => [c.from, c.to])
   const pivot = map((i) => tidy((Math.min(...all.map((v) => v[i])) + Math.max(...all.map((v) => v[i]))) / 2))
-  const cubes = m.cubes.map((c) => { const own = members.find((x) => x.id === c.id); return own ? { ...own, group: id } : c })
-  return { picked: { cubes: [], group: id }, model: { ...m, cubes, groups: [...m.groups.filter((g) => cubes.some((c) => c.group === g.id)), { id, name, pivot, turn: [0, 0, 0] }] } }
+  const cubes = m.cubes.map((c) => { const mine = members.find((x) => x.id === c.id); return mine ? { ...mine, group: id } : c })
+  return { picked: { cubes: [], group: id }, model: { ...m, cubes, groups: full(cubes, [{ id, name, pivot, turn: [0, 0, 0] }]) } }
 }
 export const ungroup = (m: Model, id: number): Model => ({ ...m, cubes: m.cubes.map((c) => (c.group === id ? loose(m, c) : c)), groups: m.groups.filter((g) => g.id !== id) })
 

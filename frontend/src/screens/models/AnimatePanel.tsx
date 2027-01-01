@@ -19,7 +19,7 @@ export default function AnimatePanel({ model, animation: a, picked, time, onOpen
     <div className="flex flex-col gap-3">
       <div><Label htmlFor="animation">{m.title}</Label>
         {all.length > 0 && <Select id="animation" value={a?.id ?? ''} onChange={(e) => onOpen(Number(e.target.value))}>{all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}
-        {all.length < MAX_ANIMATIONS && <div className="mt-2.5 flex flex-wrap gap-2">{free.map((k) => <Button key={k} size="sm" variant="idle" title={m.known[k]} onClick={() => add(k)}><Plus />{k}</Button>)}<Button size="sm" variant="idle" title={m.otherHint} onClick={() => add('other')}><Plus />{m.other}</Button></div>}
+        {all.length < MAX_ANIMATIONS && <div className="mt-2.5 flex flex-wrap gap-2">{free.map((k) => <Button key={k} size="sm" variant="idle" title={m.known[k]} onClick={() => add(k)}><Plus />{t.mods.mob.states[k]}</Button>)}<Button size="sm" variant="idle" title={m.otherHint} onClick={() => add('other')}><Plus />{m.other}</Button></div>}
       </div>
       {a ? <>
         <Name key={a.id} value={a.name} taken={all.filter((x) => x.id !== a.id).map((x) => x.name)} onChange={(name) => onChange(withAnimation(model, a.id, { name }))} />

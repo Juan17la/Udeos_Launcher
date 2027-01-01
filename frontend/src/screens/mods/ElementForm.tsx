@@ -7,7 +7,7 @@ import SegmentedControl from '../../components/molecules/SegmentedControl'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
 import { usersOfGui } from '../../utils/events'
-import type { MadeGui, MadeModel, ModElement, ModProblem, ModSpot } from '../../api/types'
+import type { MadeGui, MadeModel, ModElement, ModOre, ModProblem, ModSpot } from '../../api/types'
 import Fold from '../development/Fold'
 import GameTextureDialog from '../models/GameTextureDialog'
 import ModelForm from '../models/ModelForm'
@@ -15,7 +15,7 @@ import ModelPreview from '../models/ModelPreview'
 import GuiPreview from '../guis/GuiPreview'
 import { fileName } from './Code'
 import Events, { Links, type EventTools } from './Events'
-import { Amount, Choice, FIELDS, Slot } from './fields'
+import { Amount, Choice, FIELDS, Group, Slot } from './fields'
 import GearFields from './GearFields'
 import MobFields from './MobFields'
 import { ElementIcon, Field, ItemDialog, nameOf, type Art } from './parts'
@@ -122,34 +122,53 @@ function ModelPicker({ models, chosen, onPick }: { models: MadeModel[]; chosen: 
   )
 }
 
+/** Ways to point that a block larger than one space cannot have. */
+const UPRIGHT = ['side', 'pillar', 'playerAll', 'awayAll']
+/** What an ore starts with in each place: about as common as iron, quartz, and that again in the End. */
+const ORES: Record<string, Omit<ModOre, 'where'>> = { overworld: { veins: 10, size: 9, low: -24, high: 56 }, nether: { veins: 16, size: 14, low: 10, high: 117 }, end: { veins: 10, size: 9, low: 5, high: 60 } }
+
 function BlockFields({ element: e, art, onChange }: Props) {
   const { t } = useApp()
   const m = t.mods, f = m.fields, set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
   const [picking, setPicking] = useState(false)
+  const ore = e.ore ?? { where: '' }, dig = (patch: Partial<ModOre>) => set({ ore: { ...ore, ...patch } }), placed = m.ore.places[ore.where as keyof typeof m.ore.places]
+  const large = (art.models.get(e.model)?.baked.parts?.length ?? 0) > 1
   return <>
     <div className={FIELDS}>
+      <Choice label={f.facing} hint={m.facingHints[e.facing as keyof typeof m.facingHints]} words={Object.fromEntries(Object.entries(m.facings).filter(([v]) => !large || v === e.facing || !UPRIGHT.includes(v)))} value={e.facing} onChange={(facing) => set({ facing })} />
       {e.hardness >= 0 ? <Amount label={f.hardness} hint={f.hardnessHint} value={e.hardness} min={0} max={1000} onChange={(hardness) => set({ hardness })} /> : <Field label={f.hardness}><Checkbox label={f.unbreakable} checked onChange={() => set({ hardness: 1.5 })} /></Field>}
       <Choice label={f.sound} hint={f.soundHint} words={m.sounds} value={e.sound} onChange={(sound) => set({ sound })} />
       <Choice label={f.tool} hint={f.toolHint} words={m.tools} value={e.tool} onChange={(tool) => set({ tool })} />
-      {e.tool && <Choice label={f.level} hint={f.levelHint} words={m.levels} value={e.level} onChange={(level) => set({ level })} />}
+      {e.tool && <Choice label={f.level} hint={f.levelHint} words={m.levels} value={e.level} onChange={(level) => set({ level, ...(level && !e.level && { needsTool: true }) })} />}
+      {e.tool && <div className="flex items-center"><Checkbox label={f.needsTool} checked={e.needsTool} onChange={(x) => set({ needsTool: x.target.checked })} /></div>}
       <Choice label={f.drop} hint={f.dropHint} words={m.drops} value={e.drop.what} onChange={(what) => set({ drop: { ...e.drop, what: what as ModElement['drop']['what'] } })} />
       {e.drop.what === 'item' && <div className="flex items-end gap-2.5">
         <Slot item={e.drop.item} art={art} label={m.drops.item} onClick={() => setPicking(true)} />
         <Amount label={f.min} value={e.drop.min} min={0} max={64} whole onChange={(min) => set({ drop: { ...e.drop, min, max: Math.max(1, min, e.drop.max) } })} />
         <Amount label={f.max} value={e.drop.max} min={1} max={64} whole onChange={(max) => set({ drop: { ...e.drop, max, min: Math.min(max, e.drop.min) } })} />
       </div>}
+      {e.drop.what === 'item' && <div className="flex flex-col justify-center items-start gap-2">
+        <Checkbox label={f.fortune} checked={!!e.drop.fortune} onChange={(x) => set({ drop: { ...e.drop, fortune: x.target.checked } })} />
+        <Checkbox label={f.silk} checked={!!e.drop.silk} onChange={(x) => set({ drop: { ...e.drop, silk: x.target.checked } })} />
+      </div>}
+      {e.drop.what !== 'self' && <Group label={f.dropXp} hint={f.dropXpHint}><span className="flex items-center gap-2.5 text-[13px] text-muted"><Amount bare label={f.min} value={e.drop.xpMin ?? 0} min={0} max={1000} whole onChange={(xpMin) => set({ drop: { ...e.drop, xpMin, xpMax: Math.max(xpMin, e.drop.xpMax ?? 0) } })} />{f.max}<Amount bare label={f.max} value={e.drop.xpMax ?? 0} min={0} max={1000} whole onChange={(xpMax) => set({ drop: { ...e.drop, xpMax, xpMin: Math.min(xpMax, e.drop.xpMin ?? 0) } })} /></span></Group>}
       <Choice label={f.tab} hint={f.tabHint} words={m.tabs} value={e.tab} onChange={(tab) => set({ tab })} />
     </div>
+    <Fold name="modOre" closed title={m.ore.title} note={placed}>
+      <div className={FIELDS}>
+        <Choice label={m.ore.where} hint={m.ore.whereHint} words={m.ore.places} value={ore.where} onChange={(where) => dig({ where, ...ORES[where] })} />
+        {ore.where && <>
+          <Amount label={m.ore.veins} hint={m.ore.veinsHint} value={ore.veins} min={1} max={100} whole onChange={(veins) => dig({ veins })} />
+          <Amount label={m.ore.size} hint={m.ore.sizeHint} value={ore.size} min={3} max={64} whole onChange={(size) => dig({ size })} />
+          <Group label={m.ore.heights} hint={m.ore.heightsHint}><span className="flex items-center gap-2.5 text-[13px] text-muted"><Amount bare label={f.min} value={ore.low} min={-64} max={320} whole onChange={(low) => dig({ low, high: Math.max(low, ore.high) })} />{f.max}<Amount bare label={f.max} value={ore.high} min={-64} max={320} whole onChange={(high) => dig({ high, low: Math.min(high, ore.low) })} /></span></Group>
+        </>}
+      </div>
+    </Fold>
     <Fold name="modMore" closed title={f.more}>
       <div className={FIELDS}>
         <Amount label={f.light} hint={f.lightHint} value={e.light} min={0} max={15} whole onChange={(light) => set({ light })} />
         <Amount label={f.blast} hint={f.blastHint} value={e.blast} min={0} max={3600000} onChange={(blast) => set({ blast })} />
-        <div className="flex flex-col items-start gap-3">
-          <Checkbox label={f.facing} title={f.facingHint} checked={e.facing} onChange={(x) => set({ facing: x.target.checked })} />
-          <Checkbox label={f.unbreakable} checked={e.hardness < 0} onChange={(x) => set({ hardness: x.target.checked ? -1 : 1.5 })} />
-          {e.tool && <Checkbox label={f.needsTool} checked={e.needsTool} onChange={(x) => set({ needsTool: x.target.checked })} />}
-          <span className="text-xs text-muted">{f.facingHint}</span>
-        </div>
+        <div className="flex items-center"><Checkbox label={f.unbreakable} checked={e.hardness < 0} onChange={(x) => set({ hardness: x.target.checked ? -1 : 1.5 })} /></div>
       </div>
     </Fold>
     {picking && <ItemDialog art={art} empty={false} onClose={() => setPicking(false)} onPick={(item) => { setPicking(false); set({ drop: { ...e.drop, item } }) }} />}

@@ -214,7 +214,7 @@ Numbers missing here are still [planned](../developer-mode/README.md#fr-12-model
 
 | ID | Requirement | Priority | Feature |
 |----|-------------|----------|---------|
-| FR-14.1 | The system shall add blocks: model, hardness, blast resistance, sound, light, tool needed, drops, direction it faces, creative tab. | Must | F-38 |
+| FR-14.1 | The system shall add blocks: model, hardness, blast resistance, sound, light, tool needed, drops (with Fortune, Silk Touch and experience), how it points when placed (towards or away from the player, up and down, on a wall, on any side, like a log), where it appears in the ground, creative tab. | Must | F-38 |
 | FR-14.2 | The system shall add items: model or flat picture, stack size, rarity, creative tab, and food, fuel or durability if wanted. | Must | F-38 |
 | FR-14.3 | Model options shall open the player's own library, with a button to make a new one and come back. Pictures shall be painted in the launcher, taken from a file or from the game. | Must | F-38 |
 | FR-14.4 | Every option shall have a default and one plain sentence about what it does. Advanced options shall start folded. | Must | F-38 |

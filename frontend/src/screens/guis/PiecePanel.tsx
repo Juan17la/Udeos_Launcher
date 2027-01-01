@@ -12,12 +12,12 @@ import { changePiece, FIXED, freeName, layerPiece, MAX_SIDE, removePiece, type G
 import type { GameItem } from '../../api/types'
 import Fold from '../development/Fold'
 import { Num } from '../models/BuildPanel'
-import { ItemDialog, ItemIcon, itemName, type Art } from '../mods/parts'
+import { ItemDialog, ItemIcon, itemName, type Art, type ModArt } from '../mods/parts'
 
 /** What the picked piece is and does; without one, the GUI itself. */
-export default function PiecePanel({ gui, picked, onPick, onChange, onSize, items, onItems, onError }: {
+export default function PiecePanel({ gui, picked, onPick, onChange, onSize, items, mods, onItems, onError }: {
   gui: Gui; picked: string | null; onPick: (name: string | null) => void; onChange: (g: Gui) => void; onSize: (w: number, h: number) => void
-  items: GameItem[] | null; /** Asks for the game's items, for Accepts. */ onItems: () => void; onError: (e: unknown) => void
+  items: GameItem[] | null; /** The mods this GUI is in. */ mods: ModArt[]; /** Asks for the game's items, for Accepts. */ onItems: () => void; onError: (e: unknown) => void
 }) {
   const { t } = useApp()
   const e = t.guis.editor, p = gui.pieces.find((x) => x.name === picked)
@@ -36,7 +36,7 @@ export default function PiecePanel({ gui, picked, onPick, onChange, onSize, item
       {p.kind === 'slots' && <>
         <div className="grid grid-cols-2 gap-2.5">{num(e.cols, p.cols!, 'cols', 1, 14)}{num(e.rows, p.rows!, 'rows', 1, 14)}</div>
         <div><Label htmlFor="piece-role">{e.role}</Label><Select id="piece-role" value={p.role} onChange={(x) => set({ role: x.target.value as Piece['role'] })}>{(['storage', 'input', 'output', 'fuel'] as const).map((r) => <option key={r} value={r}>{e.roles[r]}</option>)}</Select><p className="m-0 mt-1.5 text-xs text-muted">{e.rolesHint[p.role!]}</p></div>
-        {(p.role === 'storage' || p.role === 'input') && <Accepts piece={p} items={items} onItems={onItems} onChange={(accepts) => set({ accepts })} />}
+        {(p.role === 'storage' || p.role === 'input') && <Accepts piece={p} items={items} mods={mods} onItems={onItems} onChange={(accepts) => set({ accepts })} />}
       </>}
       {p.kind === 'bar' && <>
         <div><Label>{e.shape}</Label><SegmentedControl aria-label={e.shape} value={p.shape!} onChange={(shape) => set({ shape })} options={(['arrow', 'bar'] as const).map((v) => ({ value: v, label: e.shapes[v] }))} /></div>
@@ -65,18 +65,18 @@ function Name({ value, onChange }: { value: string; onChange: (v: string) => voi
 }
 
 /** The only items some slots take. */
-function Accepts({ piece, items, onItems, onChange }: { piece: Piece; items: GameItem[] | null; onItems: () => void; onChange: (a: string[]) => void }) {
+function Accepts({ piece, items, mods, onItems, onChange }: { piece: Piece; items: GameItem[] | null; mods: ModArt[]; onItems: () => void; onChange: (a: string[]) => void }) {
   const { t } = useApp()
   const e = t.guis.editor, [picking, setPicking] = useState(false), list = piece.accepts ?? []
-  const art: Art = { modId: '', elements: [], models: new Map(), pictures: new Map(), guis: new Map(), items }
+  const art: Art = { modId: '', elements: [], models: new Map(), pictures: new Map(), guis: new Map(), items }, from = (item: string) => mods.find((x) => item.startsWith(`${x.art.modId}:`))?.art ?? art
   return (
     <div>
       <Label>{e.accepts}</Label>
       <div className="flex flex-wrap gap-2">
-        {list.map((a) => <button key={a} type="button" title={`${itemName(a, art)} · ${t.common.delete}`} onClick={() => onChange(list.filter((x) => x !== a))} className="flex items-center justify-center w-9 h-9 well cursor-pointer hover:[--edge:var(--color-error)]"><ItemIcon item={a} art={art} size={24} /></button>)}
+        {list.map((a) => <button key={a} type="button" title={`${itemName(a, from(a))} · ${t.common.delete}`} onClick={() => onChange(list.filter((x) => x !== a))} className="flex items-center justify-center w-9 h-9 well cursor-pointer hover:[--edge:var(--color-error)]"><ItemIcon item={a} art={from(a)} size={24} /></button>)}
         <Button size="sm" variant="idle" onClick={() => { onItems(); setPicking(true) }}>{list.length ? '+' : e.anyItem}</Button>
       </div>
-      {picking && <ItemDialog art={art} empty={false} onClose={() => setPicking(false)} onPick={(a) => { setPicking(false); if (!list.includes(a)) onChange([...list, a]) }} />}
+      {picking && <ItemDialog art={art} mods={mods} empty={false} onClose={() => setPicking(false)} onPick={(a) => { setPicking(false); if (!list.includes(a)) onChange([...list, a]) }} />}
     </div>
   )
 }

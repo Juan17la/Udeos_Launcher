@@ -19,7 +19,7 @@ import type { MadeModel, ModelFile } from '../../api/types'
 import { workOf } from './work'
 
 /** The form of a new model (file: one to start from) or, with `model`, its name. */
-export default function ModelForm({ model, file, only, onClose, onDone }: { model?: MadeModel; file?: ModelFile; /** What the model is for: nothing else can be chosen. */ only?: Model['kind']; onClose: () => void; onDone: (id: string) => void }) {
+export default function ModelForm({ model, file, only, onClose, onDone }: { model?: MadeModel; file?: ModelFile; /** What the model is for. An item can use a block's too. */ only?: Model['kind']; onClose: () => void; onDone: (id: string) => void }) {
   const { t } = useApp()
   const f = t.models.form, e = t.models.editor
   const [name, setName] = useState(model?.name ?? (file ? pretty(file.name) : f.defaultName))
@@ -39,8 +39,9 @@ export default function ModelForm({ model, file, only, onClose, onDone }: { mode
   }, [from])
   const list = useMemo(() => {
     const words = text.trim().toLowerCase()
-    return (games ?? []).map((id) => ({ id, name: pretty(id), item: id.startsWith('item/') })).filter((m) => m.name.toLowerCase().includes(words)).sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, 60)
-  }, [games, text])
+    return (games ?? []).map((id) => ({ id, name: pretty(id), item: id.startsWith('item/') })).filter((m) => m.name.toLowerCase().includes(words) && !(m.item && only === 'block')).sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, 60)
+  }, [games, text, only])
+  const ready = !!name.trim() && !busy && (!!model || !!file || kind === 'mob' || from !== 'game' || !!chosen)
   const submit = async () => {
     setBusy(true); setError(null)
     try {
@@ -54,12 +55,12 @@ export default function ModelForm({ model, file, only, onClose, onDone }: { mode
   return (
     <Dialog title={model ? t.models.rename : t.models.new} width={500} onClose={onClose} actions={<>
       <Button variant="idle" disabled={busy} onClick={onClose}>{t.common.cancel}</Button>
-      <Button variant="primary" loading={busy} disabled={!name.trim() || (!model && !file && kind !== 'mob' && from === 'game' && !chosen)} onClick={submit}>{model ? t.common.save : f.create}</Button>
+      <Button variant="primary" loading={busy} disabled={!ready} onClick={submit}>{model ? t.common.save : f.create}</Button>
     </>}>
       <div className="flex flex-col gap-4">
         {file && <p className="m-0 text-muted">{fmt(f.file, { name: `${file.name}.json` })}</p>}
-        <div><Label htmlFor="model-name">{f.name}</Label><Input id="model-name" autoFocus maxLength={48} value={name} onChange={(x) => setName(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && model && name.trim()) submit() }} /></div>
-        {!model && only !== 'mob' && <div><Label>{f.kind}</Label><SegmentedControl aria-label={f.kind} value={kind} onChange={setKind} options={(file || only ? (['block', 'item'] as const) : (['block', 'item', 'mob'] as const)).map((k) => ({ value: k, label: t.models.kinds[k] }))} /></div>}
+        <div><Label htmlFor="model-name">{f.name}</Label><Input id="model-name" autoFocus maxLength={48} value={name} onFocus={(x) => x.target.select()} onChange={(x) => setName(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && ready) submit() }} /></div>
+        {!model && (!only || only === 'item') && <div><Label>{f.kind}</Label><SegmentedControl aria-label={f.kind} value={kind} onChange={setKind} options={(file || only ? (['block', 'item'] as const) : (['block', 'item', 'mob'] as const)).map((k) => ({ value: k, label: t.models.kinds[k] }))} /></div>}
         {!model && !file && <>
           {kind !== 'mob' && <div><Label>{f.from}</Label><SegmentedControl aria-label={f.from} value={from} onChange={setFrom} options={(['shape', 'game'] as const).map((k) => ({ value: k, label: f[k] }))} /></div>}
           {from === 'shape' || kind === 'mob' ? <>

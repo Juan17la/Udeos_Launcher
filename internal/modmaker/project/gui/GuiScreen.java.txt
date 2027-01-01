@@ -14,8 +14,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 
-import PACKAGE.MAIN;
-
 /** Draws any Gui. This class is only on the player's side. */
 public final class GuiScreen extends AbstractContainerScreen<GuiMenu> {
 	private final Gui gui;
@@ -26,8 +24,8 @@ public final class GuiScreen extends AbstractContainerScreen<GuiMenu> {
 	public GuiScreen(GuiMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, menu.gui.width, menu.gui.height);
 		gui = menu.gui;
-		background = MAIN.id("textures/gui/" + gui.name() + ".png");
-		filled = MAIN.id("textures/gui/" + gui.name() + "_filled.png");
+		background = Identifier.fromNamespaceAndPath("MODID", "textures/gui/" + gui.name() + ".png");
+		filled = Identifier.fromNamespaceAndPath("MODID", "textures/gui/" + gui.name() + "_filled.png");
 	}
 
 	@Override

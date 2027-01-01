@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -19,10 +21,12 @@ import (
 	"udeos/launcher/internal/models"
 )
 
-func pic() string {
-	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
+func pic() string { return picOf(255) }
+
+func picOf(alpha uint8) string {
+	img := image.NewNRGBA(image.Rect(0, 0, 16, 16))
 	for i := range 256 {
-		img.Set(i%16, i/16, color.RGBA{180, 30, 40, 255})
+		img.Set(i%16, i/16, color.NRGBA{180, 30, 40, alpha})
 	}
 	var b bytes.Buffer
 	_ = png.Encode(&b, img)
@@ -61,6 +65,9 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		"sofa": work("block", models.Part{Elements: []models.Element{cube([3]float64{}, [3]float64{16, 8, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 8, 16}}},
 			models.Part{At: [3]int{1, 0, 0}, Elements: []models.Element{cube([3]float64{}, [3]float64{16, 8, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 8, 16}}},
 			models.Part{At: [3]int{1, 1, 0}, Elements: []models.Element{{To: [3]float64{4, 4, 4}, Rotation: json.RawMessage(`{"origin":[2,2,2],"x":0,"y":45,"z":0}`), Faces: cube([3]float64{}, [3]float64{}).Faces}}}),
+		"table": work("block", models.Part{Elements: []models.Element{cube([3]float64{}, [3]float64{16, 4, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 4, 16}}},
+			models.Part{At: [3]int{1, 0, 0}, Elements: []models.Element{cube([3]float64{}, [3]float64{16, 4, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 4, 16}}},
+			models.Part{At: [3]int{2, 0, 0}, Elements: []models.Element{cube([3]float64{}, [3]float64{16, 4, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 4, 16}}}),
 		"wire": work("block", models.Part{Elements: []models.Element{cube([3]float64{0, 0, 7}, [3]float64{16, 0, 9})}}),
 	}
 	for id, w := range shapes {
@@ -78,7 +85,7 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 			e.Tool, e.Level, e.NeedsTool, e.Tab, e.Light = "pickaxe", "iron", true, "building_blocks", 7
 			e.Drop = Drop{What: "item", Item: "ruby_mod:ruby", Min: 1, Max: 3}
 		case "chair", "sofa":
-			e.Facing, e.Sound, e.Tool = true, "wood", "axe"
+			e.Facing, e.Sound, e.Tool = "player", "wood", "axe"
 		case "wire":
 			e.Hardness, e.Drop.What, e.Tab = -1, "none", ""
 		}
@@ -183,8 +190,47 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 	if err := s.SaveElement(m.ID, every); err != nil {
 		t.Fatal(err)
 	}
+	// One block for every way to point: a plate on its front, or on its bottom for those that stand on a side.
+	for facing := range facings {
+		box := [6]float64{4, 4, 0, 12, 12, 4}
+		if facing == "side" {
+			box = [6]float64{4, 0, 4, 12, 4, 12}
+		} else if facing == "pillar" {
+			box = [6]float64{4, 0, 4, 12, 16, 12}
+		}
+		e := s.block(t, m, "points_"+strings.ToLower(string(facing)), work("block", models.Part{Elements: []models.Element{cube([3]float64(box[:3]), [3]float64(box[3:]))}, Solid: [][6]float64{box}}))
+		e.Facing, e.Interactable, e.Events = facing, true, []Event{{On: "placed", Do: []Step{{Is: "setBlock", Block: "minecraft:gold_block", Where: "front"}}}}
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Full cubes that can be seen through, for every way to point too, and one with a picture of the game's.
+	glass := map[string]Facing{"still": "", "game": ""}
+	for facing := range facings {
+		glass[string(facing)] = facing
+	}
+	for name, facing := range glass {
+		w := shapes["ruby_block"]
+		w.PNG = picOf(100)
+		if name == "game" {
+			w.Baked.Textures = map[string]string{"own": "assets/minecraft/textures/block/glass.png"}
+		}
+		e := s.block(t, m, "glass_"+strings.ToLower(name), w)
+		e.Facing, e.Interactable, e.Events = facing, true, []Event{{On: "redstoneOn", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}}
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, where := range slices.Sorted(maps.Keys(grounds)) {
+		e := s.block(t, m, where+"_ore", shapes["ruby_block"])
+		e.Ore = Ore{Where: where, Veins: 20, Size: 12, Low: 5, High: 60}
+		e.Drop = Drop{What: "item", Item: "ruby_mod:ruby", Min: 1, Max: 1, Fortune: true, Silk: where == "overworld", XPMin: 3, XPMax: 7}
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(err)
+		}
+	}
 	add("item", "wand", func(e *Element) {
-		e.Picture, e.Interactable = "assets/minecraft/textures/item/stick.png", true
+		e.Picture, e.Food, e.Interactable = "assets/minecraft/textures/item/stick.png", 1, true
 		for on := range happenings["item"] {
 			e.Events = append(e.Events, Event{On: on, Seconds: 2, Do: []Step{{Is: "give", Item: "minecraft:apple", N: 1}}})
 		}
@@ -403,6 +449,45 @@ func TestCreatorFilesAreNeverTouched(t *testing.T) {
 	}
 }
 
+func TestFacing(t *testing.T) {
+	// Blocks saved when it was yes or no.
+	for raw, want := range map[string]Facing{`{"facing":true}`: "player", `{"facing":false}`: "", `{}`: "", `{"facing":"side"}`: "side"} {
+		var e Element
+		if err := json.Unmarshal([]byte(raw), &e); err != nil || e.Facing != want {
+			t.Errorf("%s is %q, %v", raw, e.Facing, err)
+		}
+	}
+	// The same turns as the game's own observer, end rod and log.
+	for f, want := range map[Facing]string{
+		"playerAll": "[{facing=north 0 0} {facing=east 0 90} {facing=south 0 180} {facing=west 0 270} {facing=up 270 0} {facing=down 90 0}]",
+		"side":      "[{facing=north 90 0} {facing=east 90 90} {facing=south 90 180} {facing=west 90 270} {facing=up 0 0} {facing=down 180 0}]",
+		"pillar":    "[{axis=y 0 0} {axis=z 90 0} {axis=x 90 90}]",
+	} {
+		if got := fmt.Sprint(turnsOf(f, false)); got != want {
+			t.Errorf("%s: %s", f, got)
+		}
+	}
+	s, m := sample(t, t.TempDir())
+	all, _ := s.Elements(m.ID)
+	sofa := all[slices.IndexFunc(all, func(e Element) bool { return e.ID == "sofa" })]
+	sofa.Facing = "north; evil()"
+	if err := s.SaveElement(m.ID, sofa); err == nil {
+		t.Error("a direction that is not in the list was let through")
+	}
+	sofa.Facing, sofa.Ore = "pillar", Ore{Where: "nether", Veins: 1, Size: 3, Low: 10, High: 10}
+	if err := s.SaveElement(m.ID, sofa); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Problems(m.ID); err != nil || !slices.Contains(got, Problem{"sofa", "largeFacing", ""}) || !slices.Contains(got, Problem{"sofa", "largeOre", ""}) {
+		t.Errorf("a large block that lies like a log and is an ore: %v, %v", got, err)
+	}
+	for _, bad := range []Ore{{Where: "moon", Veins: 1, Size: 3}, {Where: "end", Size: 3}, {Where: "end", Veins: 1, Size: 2}, {Where: "end", Veins: 1, Size: 3, Low: 20, High: 10}} {
+		if bad.check() == nil {
+			t.Errorf("%+v was let through", bad)
+		}
+	}
+}
+
 func TestProblems(t *testing.T) {
 	s, m := sample(t, t.TempDir())
 	if err := s.DeleteElement(m.ID, "ruby"); err != nil {
@@ -420,8 +505,58 @@ func TestProblems(t *testing.T) {
 			t.Errorf("no %v in %v", want, got)
 		}
 	}
-	if len(got) != 19 { // the ruby is used by nearly everything
+	if len(got) != 22 { // the ruby is used by nearly everything
 		t.Errorf("%d problems: %v", len(got), got)
+	}
+	// "When eaten" of something nobody can eat.
+	all, _ := s.Elements(m.ID)
+	wand, want := all[slices.IndexFunc(all, func(e Element) bool { return e.ID == "wand" })], Problem{"wand", "notFood", ""}
+	wand.Food = 0
+	if err := s.SaveElement(m.ID, wand); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Problems(m.ID); !slices.Contains(got, want) {
+		t.Errorf("no %v in %v", want, got)
+	}
+	write(t, filepath.Join(s.Dir(m.ID), "src/main/java/com/_new/ruby_mod/item/WandItem.java"), "class WandItem { /* drinks */ }")
+	if got, _ := s.Problems(m.ID); slices.Contains(got, want) {
+		t.Error("its own code may make it something to drink")
+	}
+}
+
+// A mod can be called like any class its code uses: only the main class's own file knows that class.
+func TestNames(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	generate(t, s, m)
+	const main = "java/com/_new/ruby_mod/RubyMod.java"
+	for name, raw := range files(t, filepath.Join(s.Dir(m.ID), "src", "generated")) {
+		if strings.HasSuffix(name, ".java") && name != main && strings.Contains(blank(raw), "RubyMod") {
+			t.Errorf("%s uses the main class", name)
+		}
+		if name != main {
+			continue
+		}
+		for _, used := range regexp.MustCompile(`import [\w.]+;|(?:^|[^.\w])[A-Z]\w*`).FindAllString(blank(raw), -1) {
+			used = regexp.MustCompile(`[A-Z]\w*`).FindString(used)
+			id := strings.TrimPrefix(strings.ToLower(regexp.MustCompile(`[A-Z]`).ReplaceAllString(used, "_$0")), "_")
+			if used != "RubyMod" && pascal(id) == used && mainClass(Project{ModID: id}) == used {
+				t.Errorf("a mod called %s has two classes called %s", id, used)
+			}
+		}
+	}
+	for kind, ids := range reserved {
+		for _, id := range ids {
+			if _, err := s.AddElement(m.ID, kind, id, "x"); err == nil || !strings.Contains(err.Error(), id) {
+				t.Errorf("a %s called %s: %v", kind, id, err)
+			}
+			if _, err := s.AddElement(m.ID, "item", id, "x"); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	// A mod that had one before they were refused still opens.
+	if err := (Element{ID: "large", Kind: "block", Sound: "stone", Drop: Drop{What: "self", Max: 1}}).check(); err != nil {
+		t.Error(err)
 	}
 }
 

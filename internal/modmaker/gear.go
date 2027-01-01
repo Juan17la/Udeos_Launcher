@@ -58,7 +58,7 @@ func wornName(el string) string { return el + "-worn" }
 // gear writes what makes an item a tool or armor, and returns it for its properties.
 func (g *generator) gear(e Element) (imports []string, props string, err error) {
 	r, k := e.Gear, gears[e.Gear.What]
-	main, mc := mainClass(g.m.Project), "net.minecraft."
+	const mc = "net.minecraft."
 	g.tags["item/"+k.tag] = append(g.tags["item/"+k.tag], g.key(e.ID))
 	repairs := []string{}
 	if r.Repair != "" {
@@ -66,7 +66,7 @@ func (g *generator) gear(e Element) (imports []string, props string, err error) 
 	}
 	g.json("data/"+g.m.ModID+"/tags/item/repairs/"+e.ID+".json", obj{"values": repairs})
 	imports = []string{mc + "tags.TagKey"}
-	repair := fmt.Sprintf("TagKey.create(Registries.ITEM, %s.id(%q))", main, "repairs/"+e.ID)
+	repair := fmt.Sprintf("TagKey.create(Registries.ITEM, %s)", g.ident("repairs/"+e.ID))
 	if k.armor == "" {
 		imports = append(imports, mc+"tags.BlockTags", mc+"world.item.ToolMaterial")
 		return imports, fmt.Sprintf("\n\t\t\t.%s(new ToolMaterial(BlockTags.INCORRECT_FOR_%s_TOOL, %d, %s, 0, %d,\n\t\t\t\t%s), %s, %s)", k.method, gearLevels[r.Level], e.Durability, float(r.Speed), r.Enchant, repair, float(r.Damage-1), float(float64(int((r.Attack-4)*1000))/1000)), nil
@@ -94,5 +94,5 @@ func (g *generator) gear(e Element) (imports []string, props string, err error) 
 		sound = "IRON"
 	}
 	imports = append(imports, "java.util.Map", mc+"sounds.SoundEvents", mc+"world.item.equipment.ArmorMaterial", mc+"world.item.equipment.ArmorType", mc+"world.item.equipment.EquipmentAssets")
-	return imports, fmt.Sprintf("\n\t\t\t.humanoidArmor(new ArmorMaterial(1, Map.of(ArmorType.%s, %d), %d, SoundEvents.ARMOR_EQUIP_%s, %s, 0,\n\t\t\t\t%s,\n\t\t\t\tResourceKey.create(EquipmentAssets.ROOT_ID, %s.id(%q))), ArmorType.%s)", k.armor, r.Protection, r.Enchant, sound, float(r.Toughness), repair, main, e.ID, k.armor), nil
+	return imports, fmt.Sprintf("\n\t\t\t.humanoidArmor(new ArmorMaterial(1, Map.of(ArmorType.%s, %d), %d, SoundEvents.ARMOR_EQUIP_%s, %s, 0,\n\t\t\t\t%s,\n\t\t\t\tResourceKey.create(EquipmentAssets.ROOT_ID, %s)), ArmorType.%s)", k.armor, r.Protection, r.Enchant, sound, float(r.Toughness), repair, g.ident(e.ID), k.armor), nil
 }

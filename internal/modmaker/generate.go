@@ -159,9 +159,10 @@ func pascal(id string) string {
 
 func className(e Element) string { return pascal(e.ID) + pascal(e.Kind) }
 
+// mainClass is named after the mod, except when its own file or those next to it already mean something else by that name.
 func mainClass(p Project) string {
 	switch n := pascal(p.ModID); n {
-	case "ModBlocks", "ModItems", "ModTabs", "ModGuis", "ModMobs":
+	case "ModBlocks", "ModItems", "ModTabs", "ModGuis", "ModMobs", "ModInitializer", "Identifier", "String", "Override":
 		return n + "Main"
 	default:
 		return n
@@ -195,6 +196,8 @@ type generator struct {
 	owner map[string]string // file → the element it is about
 	lang  map[string]map[string]string
 	tags  map[string][]string // file → values
+	// events: the mod has the classes that run events and GUIs.
+	events bool
 }
 
 const res = "resources/"
@@ -214,10 +217,17 @@ func (g *generator) java(pkg, class, body string) {
 
 func (g *generator) key(id string) string { return g.m.ModID + ":" + id }
 
+// ident is the Java for a name of this mod. The main class has a method for that, but only the creator uses it: that
+// class can be called Item or Event, like the mod, so no other file may need it.
+func (g *generator) ident(path string) string {
+	return fmt.Sprintf("Identifier.parse(%q)", g.key(path))
+}
+
 type obj = map[string]any
 
 func (g *generator) run() error {
 	id := g.m.ModID
+	g.events = g.eventClasses()
 	for _, e := range g.all {
 		var err error
 		switch e.Kind {
@@ -242,14 +252,13 @@ func (g *generator) run() error {
 			}
 		}
 	}
-	events := g.eventClasses()
 	mobs := slices.DeleteFunc(slices.Clone(g.all), func(e Element) bool { return e.Kind != "mob" })
 	if len(mobs) > 0 {
 		if err := g.mobRegistry(mobs); err != nil {
 			return err
 		}
 	}
-	g.registries(events)
+	g.registries()
 	for locale, names := range g.lang {
 		g.json("assets/"+id+"/lang/"+locale+".json", names)
 	}
@@ -262,7 +271,7 @@ func (g *generator) run() error {
 		"depends":     obj{"fabricloader": ">=" + LoaderVersion, "minecraft": "~" + g.m.Minecraft, "java": ">=25", "fabric-api": "*"},
 	}
 	client := []string{}
-	if events {
+	if g.events {
 		client = append(client, g.m.Package+".gui.GuiClient")
 	}
 	if len(mobs) > 0 {
@@ -341,7 +350,8 @@ func (g *generator) block(e Element) error {
 		return err
 	}
 	parts, base := m.Baked.Parts, "assets/"+g.m.ModID+"/"
-	large, whole := len(parts) > 1, opaqueCube(m)
+	large, cube := len(parts) > 1, cubeClass(m)
+	whole := cube == "Block" // the game can leave out what is behind it
 	modelOf := func(p models.Part) string {
 		if p.At == [3]int{} {
 			return g.key("block/" + e.ID)
@@ -350,16 +360,15 @@ func (g *generator) block(e Element) error {
 	}
 
 	// Which model shows for which state.
-	variants, turns := obj{}, []string{"north", "east", "south", "west"}
+	variants := obj{}
 	for i, p := range parts {
-		if !large && !e.Facing {
-			variants[""] = obj{"model": modelOf(p)}
-			break
-		}
-		for t, facing := range turns {
-			v, state := obj{"model": modelOf(p)}, "facing="+facing
-			if t > 0 {
-				v["y"] = t * 90
+		for _, t := range turnsOf(e.Facing, large) {
+			v, state := obj{"model": modelOf(p)}, t.state
+			if t.x > 0 {
+				v["x"] = t.x
+			}
+			if t.y > 0 {
+				v["y"] = t.y
 			}
 			if large {
 				state += ",part=" + strconv.Itoa(i)
@@ -385,7 +394,14 @@ func (g *generator) block(e Element) error {
 			if e.Drop.Max > e.Drop.Min {
 				count = obj{"type": "minecraft:uniform", "min": e.Drop.Min, "max": e.Drop.Max}
 			}
-			entry["modifier"] = []any{obj{"type": "minecraft:set_count", "count": count}, obj{"type": "minecraft:explosion_decay"}}
+			modifiers := []any{obj{"type": "minecraft:set_count", "count": count}}
+			if e.Drop.Fortune {
+				modifiers = append(modifiers, obj{"type": "minecraft:apply_bonus", "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"})
+			}
+			entry["modifier"] = append(modifiers, obj{"type": "minecraft:explosion_decay"})
+			if e.Drop.Silk {
+				entry = obj{"type": "minecraft:alternatives", "children": []any{obj{"type": "minecraft:item", "condition": "minecraft:tool/can_silk_touch", "name": g.key(e.ID)}, entry}}
+			}
 		}
 		pool := obj{"rolls": 1, "entries": []any{entry}}
 		if e.Drop.What == "self" {
@@ -400,8 +416,12 @@ func (g *generator) block(e Element) error {
 		}
 	}
 
+	if e.Ore.Where != "" {
+		g.ore(e)
+	}
+
 	// The class.
-	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.BLOCK, %s.id(%q)))\n\t\t\t.strength(%s, %s)\n\t\t\t.sound(SoundType.%s)", mainClass(g.m.Project), e.ID, float(e.Hardness), float(e.Blast), strings.ToUpper(e.Sound))
+	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.BLOCK, %s))\n\t\t\t.strength(%s, %s)\n\t\t\t.sound(SoundType.%s)", g.ident(e.ID), float(e.Hardness), float(e.Blast), strings.ToUpper(e.Sound))
 	if e.Light > 0 {
 		props += fmt.Sprintf("\n\t\t\t.lightLevel(state -> %d)", e.Light)
 	}
@@ -414,7 +434,7 @@ func (g *generator) block(e Element) error {
 	if large {
 		props += "\n\t\t\t.pushReaction(PushReaction.IMMOVEABLE)"
 	}
-	imports := []string{g.m.Package + "." + mainClass(g.m.Project), "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceKey", "net.minecraft.world.level.block.SoundType", "net.minecraft.world.level.block.state.BlockBehaviour"}
+	imports := []string{"net.minecraft.core.registries.Registries", "net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceKey", "net.minecraft.world.level.block.SoundType", "net.minecraft.world.level.block.state.BlockBehaviour"}
 	body, extends := "", "Block"
 	if large {
 		extends = "LargeBlock"
@@ -424,14 +444,14 @@ func (g *generator) block(e Element) error {
 			spaces = append(spaces, fmt.Sprintf("{%d, %d, %d}", p.At[0], p.At[1], p.At[2]))
 		}
 		facing := "Direction.NORTH"
-		if e.Facing {
-			facing = "context.getHorizontalDirection().getOpposite()"
+		if e.Facing != "" {
+			facing = facings[e.Facing]
 		}
 		body += fmt.Sprintf(`
 	public static final IntegerProperty PART = IntegerProperty.create("part", 0, %d);
 	private static final int[][] SPACES = {%s};
 `, len(parts)-1, strings.Join(spaces, ", "))
-		body += g.shapes(parts)
+		body += g.shapes(parts, false)
 		body += g.constructor(e, props, "")
 		body += fmt.Sprintf(`
 	@Override
@@ -449,47 +469,69 @@ func (g *generator) block(e Element) error {
 		return %s;
 	}
 `, facing)
+		if e.Facing == "" {
+			body += "\n\t@Override\n\tprotected boolean turns() {\n\t\treturn false;\n\t}\n"
+		}
 	} else {
-		imports = append(imports, "net.minecraft.world.level.block.Block")
-		if e.Facing {
-			imports = append(imports, "net.minecraft.core.Direction", "net.minecraft.world.item.context.BlockPlaceContext", "net.minecraft.world.level.block.Rotation", "net.minecraft.world.level.block.state.StateDefinition", "net.minecraft.world.level.block.state.BlockState",
+		if cube != "" {
+			extends = cube
+		}
+		turns := e.Facing != ""
+		if e.Facing == "pillar" && extends == "Block" {
+			extends, turns = "RotatedPillarBlock", false
+		}
+		field, way, property, first, rotated := "FACING", "Direction", "HORIZONTAL_FACING", "NORTH", "state.setValue(FACING, rotation.rotate(state.getValue(FACING)))"
+		switch {
+		case e.Facing == "pillar": // one like glass, which cannot be the game's own class for these too
+			field, way, property, first, rotated = "AXIS", "Direction.Axis", "AXIS", "Y", "RotatedPillarBlock.rotatePillar(state, rotation)"
+			imports = append(imports, "net.minecraft.world.level.block.RotatedPillarBlock")
+		case e.Facing == "side":
+			property, first = "FACING", "UP"
+		case e.Facing.upright():
+			property = "FACING"
+		}
+		imports = append(imports, "net.minecraft.world.level.block."+extends)
+		if turns {
+			imports = append(imports, "net.minecraft.core.Direction", "net.minecraft.world.item.context.BlockPlaceContext", "net.minecraft.world.level.block.Block", "net.minecraft.world.level.block.Rotation", "net.minecraft.world.level.block.state.StateDefinition", "net.minecraft.world.level.block.state.BlockState",
 				"net.minecraft.world.level.block.state.properties.BlockStateProperties", "net.minecraft.world.level.block.state.properties.EnumProperty")
-			body += "\n\tpublic static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;\n"
+			body += fmt.Sprintf("\n\tpublic static final EnumProperty<%s> %s = BlockStateProperties.%s;\n", way, field, property)
 		}
 		if !whole {
-			body += g.shapes(parts)
+			body += g.shapes(parts, e.Facing == "side" || e.Facing == "pillar")
 		}
 		after := ""
-		if e.Facing {
-			after = "\n\t\tregisterDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));"
+		if turns {
+			after = fmt.Sprintf("\n\t\tregisterDefaultState(stateDefinition.any().setValue(%s, %s.%s));", field, way, first)
 		}
 		body += g.constructor(e, props, after)
-		if e.Facing {
-			body += `
+		if turns {
+			body += fmt.Sprintf(`
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING);
+		builder.add(%s);
 	}
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+		return defaultBlockState().setValue(%s, %s);
 	}
 
 	@Override
 	protected BlockState rotate(BlockState state, Rotation rotation) {
-		return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+		return %s;
 	}
-`
+`, field, field, facings[e.Facing], rotated)
 		}
 	}
 	if !whole {
 		imports = append(imports, "net.minecraft.core.BlockPos", "net.minecraft.world.level.BlockGetter", "net.minecraft.world.level.block.state.BlockState", "net.minecraft.world.phys.shapes.CollisionContext", "net.minecraft.world.phys.shapes.VoxelShape")
-		at := "[0][Direction.NORTH.get2DDataValue()]"
+		at := "[0][Direction.NORTH.get3DDataValue()]"
 		if large {
-			at = "[state.getValue(PART)][state.getValue(FACING).get2DDataValue()]"
-		} else if e.Facing {
-			at = "[0][state.getValue(FACING).get2DDataValue()]"
+			at = "[state.getValue(PART)][state.getValue(FACING).get3DDataValue()]"
+		} else if e.Facing == "pillar" {
+			at = "[0][state.getValue(AXIS).getPositive().get3DDataValue()]"
+		} else if e.Facing != "" {
+			at = "[0][state.getValue(FACING).get3DDataValue()]"
 		}
 		imports = append(imports, "net.minecraft.core.Direction")
 		body += fmt.Sprintf(`
@@ -505,6 +547,16 @@ func (g *generator) block(e Element) error {
 `, at, at)
 		g.files[javaPath(g.m.Package+".block", "Boxes")] = bytes.ReplaceAll(template("Boxes.java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
 	}
+	if e.Drop.What != "self" && e.Drop.XPMax > 0 {
+		imports = append(imports, "net.minecraft.core.BlockPos", "net.minecraft.server.level.ServerLevel", "net.minecraft.util.valueproviders.UniformInt", "net.minecraft.world.item.ItemStack", "net.minecraft.world.level.block.state.BlockState")
+		body += fmt.Sprintf(`
+	@Override
+	protected void spawnAfterBreak(BlockState state, ServerLevel level, BlockPos pos, ItemStack tool, boolean dropExperience) {
+		super.spawnAfterBreak(state, level, pos, tool, dropExperience);
+		if (dropExperience) tryDropExperience(level, pos, tool, UniformInt.of(%d, %d));
+	}
+`, e.Drop.XPMin, e.Drop.XPMax)
+	}
 	if large {
 		g.files[javaPath(g.m.Package+".block", "LargeBlock")] = bytes.ReplaceAll(template("LargeBlock.java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
 	}
@@ -512,6 +564,9 @@ func (g *generator) block(e Element) error {
 	imports = append(imports, more...)
 	if g.remembers(e) {
 		extends += " implements EntityBlock, EventBlock"
+	} else if large && g.events { // so events can place all of it
+		extends += " implements EventBlock"
+		imports = append(imports, g.m.Package+".event.EventBlock")
 	}
 	g.class(e, imports, extends, body+events)
 	return nil
@@ -525,9 +580,37 @@ func (g *generator) constructor(e Element, props, after string) string {
 	return fmt.Sprintf("\n\tprotected %sBase() {\n\t\tsuper(%s%s);%s\n\t}\n", className(e), from, props, after)
 }
 
+// turn is one state of a block, and how far its model is turned for it.
+type turn struct {
+	state string
+	x, y  int
+}
+
+// turnsOf lists the ways a block can point, as the game's own blocks have them (furnace, observer, end rod, log).
+func turnsOf(f Facing, large bool) []turn {
+	flat := []turn{{"facing=north", 0, 0}, {"facing=east", 0, 90}, {"facing=south", 0, 180}, {"facing=west", 0, 270}}
+	switch {
+	case large:
+		return flat
+	case f == "":
+		return []turn{{}}
+	case f == "pillar":
+		return []turn{{"axis=y", 0, 0}, {"axis=z", 90, 0}, {"axis=x", 90, 90}}
+	case f == "side":
+		for i := range flat {
+			flat[i].x = 90
+		}
+		return append(flat, turn{"facing=up", 0, 0}, turn{"facing=down", 180, 0})
+	case f.upright():
+		return append(flat, turn{"facing=up", 270, 0}, turn{"facing=down", 90, 0})
+	}
+	return flat
+}
+
 // shapes are what the player bumps into, and what is outlined when they look at
-// it: the same, or the cubes themselves where nothing is solid.
-func (g *generator) shapes(parts []models.Part) string {
+// it: the same, or the cubes themselves where nothing is solid. Boxes wants them
+// looking north, so what stands upright is laid down first.
+func (g *generator) shapes(parts []models.Part, upright bool) string {
 	var solid, outline []string
 	for _, p := range parts {
 		s, o := boxText(p.Solid), p.Solid
@@ -544,12 +627,24 @@ func (g *generator) shapes(parts []models.Part) string {
 		if len(o) == 0 {
 			o = [][6]float64{{0, 0, 0, 16, 16, 16}}
 		}
+		if upright {
+			s, o = boxText(lay(p.Solid)), lay(o)
+		}
 		solid, outline = append(solid, s), append(outline, boxText(o))
 	}
 	if slices.Equal(solid, outline) {
 		return fmt.Sprintf("\tprivate static final VoxelShape[][] SOLID = Boxes.shapes(\n\t\t%s);\n\tprivate static final VoxelShape[][] OUTLINE = SOLID;\n", quoted(solid))
 	}
 	return fmt.Sprintf("\tprivate static final VoxelShape[][] SOLID = Boxes.shapes(\n\t\t%s);\n\tprivate static final VoxelShape[][] OUTLINE = Boxes.shapes(\n\t\t%s);\n", quoted(solid), quoted(outline))
+}
+
+// lay turns boxes so that their top looks north.
+func lay(boxes [][6]float64) [][6]float64 {
+	out := make([][6]float64, len(boxes))
+	for i, b := range boxes {
+		out[i] = [6]float64{b[0], b[2], 16 - b[4], b[3], b[5], 16 - b[1]}
+	}
+	return out
 }
 
 // class writes an element's base class.
@@ -637,39 +732,43 @@ func sign(n float64) float64 {
 	return 1
 }
 
-// opaqueCube reports whether a model is one full cube the player painted without
-// gaps, so the game can leave out what is behind it. Anything else is drawn with care.
-func opaqueCube(m models.Model) bool {
+// cubeClass is the game's class for a block that is one full cube, by what can be seen through it: Block when it was painted
+// without gaps, TransparentBlock, which glass is, when it has any. The game's own pictures may have them or not: then only the
+// sides between two of the same block are left out (HalfTransparentBlock). "" is any other shape.
+func cubeClass(m models.Model) string {
 	if len(m.Baked.Parts) != 1 || len(m.Baked.Parts[0].Elements) != 1 || len(m.Baked.Parts[0].Solid) != 1 {
-		return false
+		return ""
 	}
 	full := [6]float64{0, 0, 0, 16, 16, 16}
 	e := m.Baked.Parts[0].Elements[0]
 	if m.Baked.Parts[0].Solid[0] != full || e.From != [3]float64{} || e.To != [3]float64{16, 16, 16} || len(e.Rotation) > 0 || len(e.Faces) != 6 {
-		return false
+		return ""
 	}
 	raw, err := base64.StdEncoding.DecodeString(m.PNG)
 	if err != nil {
-		return false
+		return ""
 	}
 	img, err := png.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return false
+		return ""
 	}
+	class := "Block"
 	w, h := float64(img.Bounds().Dx())/16, float64(img.Bounds().Dy())/16
 	for _, f := range e.Faces {
 		if m.Baked.Textures[strings.TrimPrefix(f.Texture, "#")] != "" {
-			return false // the game's own may have gaps, like glass
+			// shortcut: nobody looks whether it has gaps, so the game's glass on a cube dims skylight by one; read the game's pictures if that matters.
+			class = "HalfTransparentBlock"
+			continue
 		}
 		for y := int(min(f.UV[1], f.UV[3]) * h); y < int(max(f.UV[1], f.UV[3])*h); y++ {
 			for x := int(min(f.UV[0], f.UV[2]) * w); x < int(max(f.UV[0], f.UV[2])*w); x++ {
 				if _, _, _, a := img.At(x, y).RGBA(); a != 0xffff {
-					return false
+					return "TransparentBlock"
 				}
 			}
 		}
 	}
-	return true
+	return class
 }
 
 func (g *generator) item(e Element) error {
@@ -706,8 +805,8 @@ func (g *generator) item(e Element) error {
 	}
 	g.name("item", e)
 
-	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.ITEM, %s.id(%q)))", mainClass(g.m.Project), e.ID)
-	imports := []string{g.m.Package + "." + mainClass(g.m.Project), "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceKey", "net.minecraft.world.item.Item"}
+	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.ITEM, %s))", g.ident(e.ID))
+	imports := []string{"net.minecraft.core.registries.Registries", "net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceKey", "net.minecraft.world.item.Item"}
 	if e.Gear.What != "" {
 		more, gear, err := g.gear(e)
 		if err != nil {
@@ -734,7 +833,7 @@ func (g *generator) item(e Element) error {
 	}
 	if e.Fuel > 0 {
 		// The game reads burning times from data files, and halves them itself in fast furnaces.
-		props += fmt.Sprintf("\n\t\t\t.cookingFuel(ResourceKey.create(Registries.CONTEXT_INT_PROVIDER, %s.id(%q)))", mainClass(g.m.Project), "cooking/"+e.ID)
+		props += fmt.Sprintf("\n\t\t\t.cookingFuel(ResourceKey.create(Registries.CONTEXT_INT_PROVIDER, %s))", g.ident("cooking/"+e.ID))
 		g.json("data/"+g.m.ModID+"/context_int_provider/cooking/"+e.ID+".json", obj{"type": "minecraft:div", "left": e.Fuel * 20, "right": obj{
 			"type": "minecraft:conditional", "condition": "minecraft:block/fast_cooking", "on_true": "minecraft:cooking/fast_burn_time_reduction_factor", "on_false": "minecraft:cooking/normal_burn_time_reduction_factor"}})
 	}
@@ -788,7 +887,7 @@ func (g *generator) recipe(e Element) {
 }
 
 // registries writes the classes that tell the game about everything.
-func (g *generator) registries(events bool) {
+func (g *generator) registries() {
 	pkg, main := g.m.Package, mainClass(g.m.Project)
 	kinds := map[string][]Element{}
 	inTab := map[string][]string{}
@@ -810,7 +909,7 @@ func (g *generator) registries(events bool) {
 		return
 	}
 	imports, body := fields("block", "Block")
-	if events {
+	if g.events {
 		var remember []string
 		for _, e := range kinds["block"] {
 			if g.remembers(e) {
@@ -818,11 +917,13 @@ func (g *generator) registries(events bool) {
 			}
 		}
 		imports += "import " + pkg + ".event.ModBlockEntity;\nimport net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;\nimport net.minecraft.world.level.block.entity.BlockEntityType;\n"
-		body += fmt.Sprintf("\n\t/** What gives the blocks that need it a memory. */\n\tpublic static final BlockEntityType<ModBlockEntity> MEMORY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, %s.id(\"memory\"),\n\t\tFabricBlockEntityTypeBuilder.create(%s).build());\n", main, strings.Join(append([]string{"ModBlockEntity::new"}, remember...), ", "))
+		body += fmt.Sprintf("\n\t/** What gives the blocks that need it a memory. */\n\tpublic static final BlockEntityType<ModBlockEntity> MEMORY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, %s,\n\t\tFabricBlockEntityTypeBuilder.create(%s).build());\n", g.ident("memory"), strings.Join(append([]string{"ModBlockEntity::new"}, remember...), ", "))
 	}
-	g.java(pkg, "ModBlocks", imports+fmt.Sprintf(`import net.minecraft.core.Registry;
+	oreImports, ores := g.ores(kinds["block"])
+	g.java(pkg, "ModBlocks", imports+oreImports+fmt.Sprintf(`import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -834,18 +935,20 @@ public final class ModBlocks {
 	private ModBlocks() {}
 
 	private static Block register(String name, Block block) {
-		ResourceKey<Item> item = ResourceKey.create(Registries.ITEM, %s.id(name));
+		Identifier id = Identifier.fromNamespaceAndPath(%q, name);
+		ResourceKey<Item> item = ResourceKey.create(Registries.ITEM, id);
 		Registry.register(BuiltInRegistries.ITEM, item, new BlockItem(block, new Item.Properties().setId(item).useBlockDescriptionPrefix()));
-		return Registry.register(BuiltInRegistries.BLOCK, %s.id(name), block);
+		return Registry.register(BuiltInRegistries.BLOCK, id, block);
 	}
 
 	/** Reading this class registers everything above. */
-	static void register() {}
+	static void register() {%s}
 }
-`, body, main, main))
+`, body, g.m.ModID, ores))
 	imports, body = fields("item", "Item")
 	g.java(pkg, "ModItems", imports+fmt.Sprintf(`import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 /** Every item of the mod that is not a block. */
@@ -854,18 +957,18 @@ public final class ModItems {
 	private ModItems() {}
 
 	private static Item register(String name, Item item) {
-		return Registry.register(BuiltInRegistries.ITEM, %s.id(name), item);
+		return Registry.register(BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(%q, name), item);
 	}
 
 	/** Reading this class registers everything above. */
 	static void register() {}
 }
-`, body, main))
+`, body, g.m.ModID))
 
 	imports, body = "", ""
 	if own := inTab["own"]; len(own) > 0 {
-		imports += "import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;\nimport net.minecraft.core.Registry;\nimport net.minecraft.core.registries.BuiltInRegistries;\nimport net.minecraft.network.chat.Component;\nimport net.minecraft.world.item.ItemStack;\n"
-		body += fmt.Sprintf("\t\tRegistry.register(BuiltInRegistries.CREATIVE_MODE_TAB, %s.id(\"tab\"), FabricCreativeModeTab.builder()\n\t\t\t.title(Component.translatable(\"itemGroup.%s\"))\n\t\t\t.icon(() -> new ItemStack(%s))\n\t\t\t.displayItems((parameters, output) -> {\n", main, g.m.ModID, own[0])
+		imports += "import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;\nimport net.minecraft.core.Registry;\nimport net.minecraft.core.registries.BuiltInRegistries;\nimport net.minecraft.network.chat.Component;\nimport net.minecraft.resources.Identifier;\nimport net.minecraft.world.item.ItemStack;\n"
+		body += fmt.Sprintf("\t\tRegistry.register(BuiltInRegistries.CREATIVE_MODE_TAB, %s, FabricCreativeModeTab.builder()\n\t\t\t.title(Component.translatable(\"itemGroup.%s\"))\n\t\t\t.icon(() -> new ItemStack(%s))\n\t\t\t.displayItems((parameters, output) -> {\n", g.ident("tab"), g.m.ModID, own[0])
 		for _, f := range own {
 			body += "\t\t\t\toutput.accept(" + f + ");\n"
 		}
@@ -892,7 +995,7 @@ public final class ModItems {
 	g.java(pkg, "ModTabs", imports+fmt.Sprintf("/** Where things are in the creative inventory. */\npublic final class ModTabs {\n\tprivate ModTabs() {}\n\n\tstatic void register() {\n%s\t}\n}\n", body))
 
 	start := ""
-	if events {
+	if g.events {
 		imports, body = "", ""
 		var names []string
 		for _, e := range kinds["gui"] {
@@ -901,15 +1004,13 @@ public final class ModItems {
 			body += fmt.Sprintf("\tpublic static final Gui %s = new %s().register();\n", strings.ToUpper(e.ID), className(e))
 		}
 		g.java(pkg, "ModGuis", "import java.util.List;\n\nimport "+pkg+".gui.Gui;\n"+imports+"\n/** Every GUI of the mod. */\npublic final class ModGuis {\n"+body+"\n\tpublic static final List<Gui> ALL = List.of("+strings.Join(names, ", ")+");\n\n\tprivate ModGuis() {}\n\n\t/** Reading this class registers everything above. */\n\tstatic void register() {}\n}\n")
-		start = "\t\tModGuis.register();\n\t\tEvent.register();\n\t\tGuiText.register();\n"
-		imports = "import " + pkg + ".event.Event;\nimport " + pkg + ".gui.GuiText;\n"
-	} else {
-		imports = ""
+		// In full: this class may be called Event itself.
+		start = "\t\tModGuis.register();\n\t\t" + pkg + ".event.Event.register();\n\t\t" + pkg + ".gui.GuiText.register();\n"
 	}
 	if len(kinds["mob"]) > 0 {
 		start = "\t\tModMobs.register();\n" + start
 	}
-	g.java(pkg, main, imports+fmt.Sprintf(`import net.fabricmc.api.ModInitializer;
+	g.java(pkg, main, fmt.Sprintf(`import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
 /** The mod starts here. */

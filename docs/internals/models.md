@@ -80,6 +80,8 @@ needs whole sizes, so a mob's cubes have no others.
 
 - Every group is a **bone**, straight under the root. A cube with a turn of its own is a bone
   inside it, since the game only turns whole bones. Cubes in no group do not move.
+- `group` in `utils/model.ts` never drops a movement: loose cubes join the group they are picked
+  with, cubes taken out of a moving group keep its keys, and two moving groups are refused.
 - An animation keeps, for each group, how much it is moved, turned and resized at some
   moments. `posed` gives the model as it stands at a moment, which is a model like any other,
   so the view, the picking and the handles need nothing else. Dragging a part in Animate goes

@@ -33,13 +33,36 @@ in the launcher, and `RubyCrateBlock` in `src/main` extends it and is empty. Ove
 method there replaces what was chosen; `super` keeps it. Deleting a block deletes its
 class in `src/main` only while it is still as it was made.
 
+**Names.** The main class is named after the mod, which can be called *Item* or *Event*. So no other
+generated file uses it: names of the mod are written as `Identifier.parse("ruby_mod:…")`, and it writes
+in full what it needs from the others. Only the few names its own file always has get `Main` after them
+(`mainClass`). An element cannot take an ID the launcher uses itself: a block `large` or `memory`, a GUI
+`all` (`reserved` in `store.go`), a mob `mod` or `mob`, an item `block`.
+
 `ModBlocks`, `ModItems` and `ModTabs` register everything. `Boxes` turns the models'
-solid boxes into shapes, one per facing.
+solid boxes into shapes, one per direction.
+
+**Direction.** `facings` in `check.go` has the Java for each way of pointing, and `turnsOf`
+in `generate.go` how the model turns for each state. They follow the game's own blocks:
+furnace, observer, end rod and log. A model's front is its north side, except for *On any
+side* and *Like a log*, whose model is as it stands on the floor; their boxes are laid
+down before `Boxes` gets them. The first projects have `true` or `false` here, which is still read.
 
 **Large blocks** (`LargeBlock`) are one block with a `part` number, one per space that
 has something in it. Placing checks every space first; removing any part, by hand, by an
 explosion or by a command, removes the others, and only the one that was broken drops.
-Its item shows all the parts together, brought down to the size of one block.
+Its item shows all the parts together, brought down to the size of one block. An event places it
+through `placeAt`: every part, or nothing when one has no room.
+
+**See-through blocks.** A full cube painted with gaps, or see-through, extends what the game's glass is
+(`TransparentBlock`): the sides between two are not drawn and skylight goes straight through. With one of
+the game's pictures on it only the first is done, because the launcher does not look whether that has
+gaps (`cubeClass`). Any other shape is an ordinary block with `noOcclusion`.
+
+**Ores** (`ore.go`) are two data files, `worldgen/feature` and `worldgen/placed_feature`, and a
+line in `ModBlocks.register()` that adds them to every biome of a dimension. One block takes
+the place of stone, tuff and deepslate alike. Fortune and Silk Touch are in its loot table, and
+experience in `spawnAfterBreak`, as in the game's `DropExperienceBlock`.
 
 Things of 26.3 worth knowing: burning times are data files (`context_int_provider`), and
 a block's model can only use textures of the `block/` folder, an item's only one folder at

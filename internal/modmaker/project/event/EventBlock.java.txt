@@ -1,10 +1,19 @@
 package PACKAGE.event;
 
-/** A block with a memory: what happens to it as time passes. */
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** A block that events know more about: one with a memory, and what happens to it as time passes, or one of several parts. */
 public interface EventBlock {
 	/** Twenty times a second. */
 	default void everyTick(Event event) {}
 
 	/** One of its bars has filled. */
 	default void barFull(Event event, String bar) {}
+
+	/** An event places this block. A large one does it in its own way. */
+	default void placeAt(ServerLevel level, BlockPos pos, BlockState state) {
+		level.setBlockAndUpdate(pos, state);
+	}
 }

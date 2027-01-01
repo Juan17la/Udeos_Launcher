@@ -76,6 +76,10 @@ A texture becomes your paint, so you can draw over it. It replaces what was on t
 picture with see-through parts over your paint, add a layer first. A picture with more pixels
 than the model's texture detail loses some, so choose 32 or more in New model for a sharper pack.
 
+**Glass**: *Opacity* mixes your color with the paint that is there, so it does not let you see
+through. Paint the color first. Then choose the Eraser, set **How transparent** to about 60% and go
+over it.
+
 ## Large blocks
 
 In Build, under Model, set the size in spaces, for example 3 × 1 × 1 for a bench. Each
@@ -90,13 +94,16 @@ Choose Mob in New model, and a body: two legs, four legs, flying, fish or empty.
 are already grouped, with the point each one turns around, and it has a first animation.
 The mob looks north, where the **N** is.
 
-Shape and paint it like any other model. Only groups can move, so put new cubes in one.
+Shape and paint it like any other model. Only groups can move, so put new cubes in one: pick the
+new cube, Ctrl-click a cube of the group and press **Group**. The group keeps its name, the point
+it turns around and its animations. Two groups that move cannot become one: ungroup one first.
 **Turns to what it looks at**, on a group, is for heads: the mob follows players with it.
 
 **Animate** makes it move:
 
-1. Choose an animation, or add one. A mod uses *idle*, *walk*, *attack*, *hurt* and *death* by
-   themselves. **Another** is for one that an event of your mod plays.
+1. Choose an animation, or add one. The buttons say when a mod plays each by itself: *idle* all
+   the time, *walk* when walking, *attack* when it hits, *hurt* when it is hurt and *death* when it
+   dies. **Another** is for one that an event of your mod plays.
 2. Go to a moment on the line at the bottom.
 3. Click a part and drag it, or type the numbers. A yellow mark shows that the part has a pose
    there. The game fills in the rest.

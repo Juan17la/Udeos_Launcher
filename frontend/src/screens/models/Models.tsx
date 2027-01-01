@@ -76,7 +76,7 @@ function ModelCard({ model, usedBy, onRename, onDelete }: { model: MadeModel; us
       <div className="relative flex items-center gap-3 pointer-events-none">
         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
           <span className="font-bold text-base leading-[1.2] truncate" title={model.name}>{model.name}</span>
-          <span className="flex items-center gap-2 min-w-0"><span className="tag bg-tag-gray">{m.kinds[model.baked.kind]}</span>{x * y * z > 1 && <span className="tag bg-tag-gray font-mono">{fmt(m.spaces, { x, y, z })}</span>}<span className="truncate text-xs text-muted">{ago(model.updatedAt, language)}</span></span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0"><span className="tag bg-tag-gray">{m.kinds[model.baked.kind]}</span>{x * y * z > 1 && <span className="tag bg-tag-gray font-mono">{fmt(m.spaces, { x, y, z })}</span>}<span className="truncate text-xs text-muted">{ago(model.updatedAt, language)}</span></span>
           {usedBy && <span className="truncate text-xs text-muted" title={usedBy}>{fmt(m.usedIn, { list: usedBy })}</span>}
         </div>
         <span className="flex-none flex gap-3 pointer-events-auto">

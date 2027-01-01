@@ -8,6 +8,7 @@ import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
 import { messageOf } from '../../utils/errors'
 import { idFrom } from '../../utils/modIds'
+import { IdHint } from './parts'
 
 const EULA = 'https://aka.ms/MinecraftEULA'
 /** The one Minecraft version mods are made for (internal/modmaker). */
@@ -20,16 +21,16 @@ export default function ModForm({ onClose, onDone }: { onClose: () => void; onDo
   const [name, setName] = useState(f.defaultName), [id, setId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const modId = id ?? idFrom(name)
+  const modId = id ?? idFrom(name), ready = !!name.trim() && modId.length >= 2 && !busy
   const submit = async () => { setBusy(true); setError(null); try { onDone((await api.CreateMod(name, modId)).id) } catch (e) { setError(messageOf(e)); setBusy(false) } }
   return (
     <Dialog title={t.mods.new} width={480} onClose={onClose} actions={<>
       <Button variant="idle" disabled={busy} onClick={onClose}>{t.common.cancel}</Button>
-      <Button variant="primary" loading={busy} disabled={!name.trim() || modId.length < 2} onClick={submit}>{f.create}</Button>
+      <Button variant="primary" loading={busy} disabled={!ready} onClick={submit}>{f.create}</Button>
     </>}>
       <div className="flex flex-col gap-4">
-        <div><Label htmlFor="mod-name">{f.name}</Label><Input id="mod-name" autoFocus maxLength={48} value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <div><Label htmlFor="mod-id">{f.id}</Label><Input id="mod-id" className="font-mono" maxLength={41} spellCheck={false} value={modId} onChange={(e) => setId(e.target.value.toLowerCase())} /><p className="m-0 mt-2 text-xs text-muted">{f.idHint}</p></div>
+        <div><Label htmlFor="mod-name">{f.name}</Label><Input id="mod-name" autoFocus maxLength={48} value={name} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && ready) submit() }} /></div>
+        <div><Label htmlFor="mod-id">{f.id}</Label><Input id="mod-id" className="font-mono" maxLength={41} spellCheck={false} value={modId} onChange={(e) => setId(e.target.value.toLowerCase())} /><IdHint lacks={!!name.trim() && modId.length < 2} hint={f.idHint} /></div>
         <p className="m-0 text-xs text-muted">{fmt(f.about, { version: MOD_VERSION })} {f.eula}{' '}<a href={EULA} className="text-primary-hover underline" onClick={(e) => { e.preventDefault(); openExternal(EULA) }}>{t.servers.create.eulaLink}</a>.</p>
         {error && <ErrorMessage message={error} />}
       </div>

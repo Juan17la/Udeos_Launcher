@@ -637,7 +637,7 @@ func (g *generator) eventClasses() bool {
 		entries, _ := templates.ReadDir("project/" + dir)
 		for _, f := range entries {
 			raw := strings.ReplaceAll(string(template(dir+"/"+f.Name())), "PACKAGE", g.m.Package)
-			g.files[javaPath(g.m.Package+"."+dir, strings.TrimSuffix(f.Name(), ".java.txt"))] = []byte(strings.ReplaceAll(raw, "MAIN", mainClass(g.m.Project)))
+			g.files[javaPath(g.m.Package+"."+dir, strings.TrimSuffix(f.Name(), ".java.txt"))] = []byte(strings.ReplaceAll(raw, "MODID", g.m.ModID))
 		}
 	}
 	return true

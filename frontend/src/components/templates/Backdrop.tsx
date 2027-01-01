@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { iconURL } from '../../assets'
 import type { Scheme } from '../../assets'
 import { useApp } from '../../state'
+import { modeOf } from '../../utils/modes'
 
 /** Faint items in the sidebar's empty middle and the page's open space, per theme.
  *  Item sprites only: a full block texture reads as a missing image at this opacity. */
@@ -29,13 +30,13 @@ const SLOTS: [string, number, string, number][] = [
   [page(0.24), 64, '94vh', 10],
 ]
 
-/** Fixed, still layer under the shell (tokens.css .backdrop). Memoized: only the theme matters to it. */
+/** Fixed, still layer under the shell (tokens.css .backdrop). The editors of Develop have buttons and hints on the open page, so there only the sidebar has items. */
 export default memo(function Backdrop() {
-  const { scheme } = useApp()
-  const items = ITEMS[scheme]
+  const { scheme, screen } = useApp()
+  const items = ITEMS[scheme], editing = screen.name.endsWith('Editor') && modeOf(screen) === 'develop'
   return (
     <div aria-hidden className="backdrop">
-      {SLOTS.map(([x, size, y, rot], i) => (
+      {SLOTS.slice(0, editing ? 2 : undefined).map(([x, size, y, rot], i) => (
         <img key={i} src={iconURL(items[i % items.length])} alt="" width={size} height={size}
           style={{ '--x': x, '--y': y, '--r': `${rot}deg` } as CSSProperties} />
       ))}
