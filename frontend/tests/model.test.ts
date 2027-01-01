@@ -143,6 +143,12 @@ test('a texture covers a side at its own size and repeats, or stretches, and is 
   assert.deepEqual([m.sideOn(real.model!, [x, y]), m.sideOn(real.model!, [x + w - 1, y + h - 1]), m.sideOn(real.model!, [real.w - 1, real.h - 1])], [on[0], on[0], null])
 })
 
+test('every pixel of the texture knows the side it is mirrored in', () => {
+  const model = m.shaped('chair', 'block', 2, 'C', 'P').model!
+  for (const c of model.cubes) for (const s of m.SIDES) { const r = m.regionOf(c, s, false); if (r[2] && r[3]) assert.deepEqual([m.partOn(model, [r[0], r[1]]), m.partOn(model, [r[0] + r[2] - 1, r[1] + r[3] - 1])], [r, r]) }
+  assert.equal(m.partOn(model, [model.sheet - 1, model.sheet - 1]), null)
+})
+
 test('on a mob a texture is the right way up on every side, as on a block', () => {
   const img: Image = { w: 16, h: 16, px: blank(16, 16) }; words(img.px).forEach((_, i, p) => { p[i] = (0xff000000 | (i * 997 + 1)) >>> 0 })
   const seen = (kind: m.Kind, pitch: number, yaw: number) => {
@@ -161,4 +167,34 @@ test('cubes of a block join a group too; those of two groups make a new one, and
   const b = m.group(d, { cubes: [3] }, 'B')!, joined = m.group(b.model, { cubes: [1, 2] }, 'New')!, merged = m.group(joined.model, { cubes: [2, 3] }, 'New')!
   assert.deepEqual(joined.model.groups, b.model.groups); assert.equal(joined.picked.group, a.picked.group); near(corners(joined.model), corners(b.model))
   assert.deepEqual(merged.model.groups.map((g) => g.name), ['A', 'New']); near(corners(merged.model), corners(b.model))
+})
+
+/** Two arms of two cubes and a head of one, all with an animation, a body of one that does not move, and a loose cube. */
+function moving() {
+  const at = (from: m.Vec, group?: number) => ({ from, to: from.map((n) => n + 3) as m.Vec, ...(group ? { group } : {}) }), key = [{ t: 0, v: [10, 0, 0] as m.Vec }]
+  const d = m.start({ ...model([1, 1, 1], at([0, 0, 0], 11), at([0, 4, 0], 11), at([12, 0, 0], 12), at([12, 4, 0], 12), at([6, 12, 6], 13), at([6, 6, 6], 14), at([1, 1, 9])), kind: 'mob',
+    groups: ['Right arm', 'Left arm', 'Head', 'Body'].map((name, i): m.Group => ({ id: 11 + i, name, pivot: [6, 6, 6], turn: i ? [0, 0, 0] : [20, -30, 10], ...(name === 'Head' ? { look: true } : {}) })),
+    animations: [{ id: 1, name: 'walk', seconds: 1, loop: true, smooth: false, keys: { 11: { turn: key }, 12: { turn: key } } }, { id: 2, name: 'attack', seconds: 1, loop: false, smooth: false, keys: { 11: { move: key }, 12: { move: [] } } }] }, 'P')
+  return d.model!
+}
+
+test('a cube goes from one group that moves to another, and no group loses its movement', () => {
+  const d = moving(), homes = (x: m.Model) => x.cubes.map((c) => x.groups.find((g) => g.id === c.group)?.name ?? '-'), corners = (x: m.Model) => x.cubes.flatMap((c) => m.cornersOf(x, c).flat())
+  const same = (x: m.Model) => { assert.deepEqual([x.groups, x.animations], [d.groups, d.animations]); corners(x).forEach((n, i) => assert.ok(Math.abs(n - corners(d)[i]) < 2e-3)) }
+  // All of the head, one of the two of an arm: only the head can take both.
+  const head = m.group(d, { cubes: [2, 5] }, 'New')!; assert.equal(head.picked.group, 13); assert.deepEqual(homes(head.model), ['Right arm', 'Head', 'Left arm', 'Left arm', 'Head', 'Body', '-']); same(head.model)
+  // One of each arm: either could, so somebody has to say.
+  const two = { cubes: [2, 3] }; assert.equal(m.group(d, two, 'New'), null); assert.deepEqual(m.takers(d, two).map((g) => g.name), ['Right arm', 'Left arm'])
+  const left = m.group(d, two, 'New', 12)!; assert.deepEqual(homes(left.model), ['Right arm', 'Left arm', 'Left arm', 'Left arm', 'Head', 'Body', '-']); same(left.model)
+  const right = m.group(d, { cubes: [2, 3, 7] }, 'New', 11)!; assert.deepEqual(homes(right.model), ['Right arm', 'Right arm', 'Right arm', 'Left arm', 'Head', 'Body', 'Right arm']); same(right.model)
+  // All of two groups that move: one of them would stop.
+  for (const cubes of [[1, 2, 5], [1, 2, 3, 4]]) { assert.equal(m.group(d, { cubes }, 'New'), null); assert.deepEqual(m.takers(d, { cubes }), []); assert.equal(m.group(d, { cubes }, 'New', 11), null) }
+  assert.deepEqual(d.groups.map((g) => m.movesIn(d, g)), [{ animations: ['walk', 'attack'], look: false }, { animations: ['walk'], look: false }, { animations: [], look: true }, { animations: [], look: false }])
+})
+
+test('Ctrl-click adds a cube or a whole group to what is picked, and takes it out again', () => {
+  const d = moving(), arm = [1, 2]
+  assert.deepEqual(m.pickMore(d, { cubes: [7] }, arm), { cubes: [7, 1, 2] }); assert.deepEqual(m.pickMore(d, { cubes: [7, 1] }, arm), { cubes: [7, 1, 2] }); assert.deepEqual(m.pickMore(d, { cubes: [7, 1, 2] }, arm), { cubes: [7] })
+  assert.deepEqual(m.pickMore(d, { cubes: [], group: 11 }, [7]), { cubes: [1, 2, 7] }) // a picked group is its cubes
+  const g = m.group(d, m.pickMore(d, { cubes: [7] }, arm), 'New')!; assert.equal(g.picked.group, 11); assert.deepEqual(g.model.animations, d.animations)
 })

@@ -25,7 +25,7 @@ public final class GuiScreen extends AbstractContainerScreen<GuiMenu> {
 		super(menu, inventory, title, menu.gui.width, menu.gui.height);
 		gui = menu.gui;
 		background = Identifier.fromNamespaceAndPath("MODID", "textures/gui/" + gui.name() + ".png");
-		filled = Identifier.fromNamespaceAndPath("MODID", "textures/gui/" + gui.name() + "_filled.png");
+		filled = Identifier.fromNamespaceAndPath("MODID", "textures/gui/" + gui.name() + "-filled.png");
 	}
 
 	@Override

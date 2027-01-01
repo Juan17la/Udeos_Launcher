@@ -64,7 +64,7 @@ uses the texture.
 | Copy, cut, paste, select all | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A |
 | Deselect, invert the selection | Ctrl+D, Ctrl+I |
 | Undo, redo | Ctrl+Z, Ctrl+Y |
-| Zoom, fit to view | Mouse wheel, 0 |
+| Zoom, fit to view | Mouse wheel or + and -, 0 |
 | Move the view | Space-drag |
 | Turn the 3D model | Drag beside it, or right-drag on it |
 

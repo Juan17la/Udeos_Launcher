@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { signal } from '../../hooks/useSignal'
-import { activeLayer, addLayer, combine, composeAt, constrain, copyOut, erase, fillMask, floatOf, fromHex, gradient, isEmpty, isUntouched, lift, line, lowRes, resizeMask, sameColor, seeThrough, selectLasso, selectRect, settle, shapePoints, Stroke, toHex, withLayer, type Doc, type Image, type Mask, type Mirror, type Pixels, type Point, type RGBA, type Tip } from '../../utils/pixels'
+import { activeLayer, addLayer, combine, composeAt, constrain, copyOut, erase, fillMask, floatOf, fromHex, gradient, isEmpty, isUntouched, lift, line, lowRes, resizeMask, sameColor, seeThrough, selectLasso, selectRect, settle, shapePoints, Stroke, toHex, withLayer, type Doc, type Image, type Mask, type Mirror, type Pixels, type Point, type Rect, type RGBA, type Tip } from '../../utils/pixels'
+import { partOn } from '../../utils/model'
 import { passCanvas, repaint } from '../../utils/picture'
 import { raiseSlots } from '../../utils/slots'
 import type { OpenTexture } from './useTexture'
@@ -32,7 +33,9 @@ export function usePainter(tex: OpenTexture, layerName: string) {
 
   const rgba = (hex: string): RGBA => [...(fromHex(hex) ?? [0, 0, 0]), Math.round(alpha * 255)] as RGBA
   const used = () => setRecent((r) => [color, ...r.filter((c) => c !== color)].slice(0, 16))
-  const brush = (size: number, mask: Mask) => ({ ink: tool === 'eraser' ? 'erase' as const : tool === 'lighten' || tool === 'darken' ? tool : 'color' as const, color: rgba(color), left: Math.round(255 * (1 - options.clear)), size, tip: options.tip, mirror: options.mirror, dither: options.dither, mask })
+  /** A model's sides, where d may be a smaller copy of its texture. */
+  const sidesOf = ({ model, w }: Doc) => model && (([x, y]: Point) => { const k = w / model.sheet; return (partOn(model, [x / k, y / k])?.map((n) => Math.round(n * k)) ?? null) as Rect | null })
+  const brush = (d: Doc, size: number, mask: Mask) => ({ ink: tool === 'eraser' ? 'erase' as const : tool === 'lighten' || tool === 'darken' ? tool : 'color' as const, color: rgba(color), left: Math.round(255 * (1 - options.clear)), size, tip: options.tip, mirror: options.mirror, partAt: sidesOf(d), dither: options.dither, mask })
   /** A copy of the layer being painted (its image, if any, becomes pixels) and the texture around it. */
   const canvas = (base: Doc) => {
     const d = settle(base, base.active), from = activeLayer(d).px, px = from.slice()
@@ -53,7 +56,7 @@ export function usePainter(tex: OpenTexture, layerName: string) {
     const { w, h } = base, through = tool === 'eraser' && options.through
     const d = settle(base, through ? undefined : base.active)
     const copies = new Map(d.layers.filter((l) => (through ? l.visible && !isUntouched(l.px) : l.id === d.active)).map((l) => { const px: Pixels = l.px.slice(); passCanvas(l.px, { w, h, px }, 'copy'); return [l.id, px] }))
-    const strokes = [...copies.values()].map((px) => ({ px, s: new Stroke(px, w, h, brush(options.size, sel)) }))
+    const strokes = [...copies.values()].map((px) => ({ px, s: new Stroke(px, w, h, brush(base, options.size, sel)) }))
     const doc = (): Doc => ({ ...d, layers: d.layers.map((l) => (copies.has(l.id) ? { ...l, px: copies.get(l.id)!, visible: true } : l)) })
     let marked = false
     if (tool === 'pencil') used()
@@ -77,7 +80,7 @@ export function usePainter(tex: OpenTexture, layerName: string) {
       if (tool === 'gradient') gradient(c.px, on.w, on.h, at(p), at(end), rgba(color), rgba(second), options.dither, mask)
       else {
         const shape = tool as 'line' | 'rect' | 'ellipse'
-        new Stroke(c.px, on.w, on.h, brush(options.filled && shape !== 'line' ? 1 : Math.max(1, Math.round(options.size * k)), mask)).draw(shapePoints(shape, at(p), at(end), options.filled))
+        new Stroke(c.px, on.w, on.h, brush(on, options.filled && shape !== 'line' ? 1 : Math.max(1, Math.round(options.size * k)), mask)).draw(shapePoints(shape, at(p), at(end), options.filled))
       }
       return c.doc()
     }

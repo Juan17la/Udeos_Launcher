@@ -7,6 +7,8 @@ import { Spinner } from '../../components/atoms/Loader'
 import Dialog from '../../components/molecules/Dialog'
 import ErrorMessage from '../../components/molecules/ErrorMessage'
 import { useApp } from '../../state'
+import { fmt } from '../../i18n/format'
+import type { Dict } from '../../i18n/en'
 import { messageOf } from '../../utils/errors'
 import type { GameItem, MadeGui, MadeModel, ModElement, ModProject } from '../../api/types'
 import GuiPreview from '../guis/GuiPreview'
@@ -32,6 +34,8 @@ let all: Promise<GameItem[]> | null = null
 export const gameItems = () => (all ??= api.GameItems().catch((e) => { all = null; throw e }))
 
 export const nameOf = (e: ModElement) => e.names.en_us || e.id
+/** The same in a list that has things of every kind: a recipe is often called like what it makes. */
+export const nameIn = (e: ModElement, t: Dict) => (e.kind === 'recipe' ? fmt(t.mods.element.recipeOf, { name: nameOf(e) }) : nameOf(e))
 const pixel = '[image-rendering:pixelated] object-cover object-top'
 
 /** A block or item of the mod, small. */
@@ -75,7 +79,7 @@ export function ItemDialog({ art, mods, empty, blocks, onPick, onClose }: { art:
   const cell = (id: string, name: string, icon: ReactNode) => (
     <li key={id}><button type="button" title={name} onClick={() => onPick(id)} className="flex flex-col items-center gap-1.5 w-full h-full p-2 bg-panel-2 edged cursor-pointer hover:[--edge:var(--color-primary)]">{icon}<span className="w-full line-clamp-2 break-words text-center text-[11px] leading-[1.3]">{name}</span></button></li>
   )
-  const grid = 'm-0 p-1 list-none grid gap-2 grid-cols-[repeat(auto-fill,minmax(84px,1fr))]'
+  const grid = 'm-0 p-1.5 list-none grid gap-2 grid-cols-[repeat(auto-fill,minmax(84px,1fr))]'
   return (
     <Dialog title={m.title} width={600} onClose={onClose} actions={<>{empty && <Button variant="idle" onClick={() => onPick('')}>{m.empty}</Button>}<Button variant="idle" onClick={onClose}>{t.common.cancel}</Button></>}>
       <div className="flex flex-col gap-3">

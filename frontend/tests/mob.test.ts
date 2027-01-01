@@ -61,7 +61,11 @@ test('dragging a pose becomes keys, and showing them gives the same pose', () =>
   const g = mob.posed(next, next.animations![0], 0.25).groups.find((x) => x.id === id)!
   near(g.turn, [-170, 0, 30]); near(g.pivot, [model.groups[2].pivot[0] + 1, model.groups[2].pivot[1] + 2, 8])
   assert.deepEqual(next.groups, model.groups); assert.deepEqual(mob.momentsOf(next.animations![0], id), [0, 0.25, 0.5, 1])
-  const moved = mob.moveKeys(next, 1, id, 0.25, 0.5); assert.deepEqual(mob.momentsOf(moved.animations![0], id), [0, 0.5, 1])
+  // Dropped on another moment it stops beside it, on the side it came from, and the other keeps its pose.
+  const at = (from: number, to: number) => mob.momentsOf(mob.moveKeys(next, 1, id, from, to).animations![0], id)
+  assert.deepEqual([at(0.25, 0.5), at(0.25, 0), at(0.25, 7), at(0.5, 1)], [[0, 0.45, 0.5, 1], [0, 0.05, 0.5, 1], [0, 0.5, 0.95, 1], [0, 0.25, 0.95, 1]])
+  assert.deepEqual(mob.poseOf(mob.moveKeys(next, 1, id, 0.25, 0.5).animations![0], id, 0.5), mob.poseOf(next.animations![0], id, 0.5))
+  const close = mob.moveKeys(next, 1, id, 0.25, 0.45); assert.deepEqual([mob.landing(close.animations![0], id, 0, 0.5), mob.landing(close.animations![0], id, 0.45, 0.5), mob.landing(close.animations![0], id, 0.45, 0.3)], [0.4, 0.45, 0.3])
   assert.deepEqual(mob.momentsOf(mob.moveKeys(next, 1, id, 0.25, null).animations![0], id), [0, 0.5, 1])
   assert.deepEqual(mob.momentsOf(mob.withAnimation(next, 1, { seconds: 0.4 }).animations![0], id), [0, 0.25])
 })

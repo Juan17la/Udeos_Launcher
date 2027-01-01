@@ -53,7 +53,9 @@ A cube stops one block outside the model: Minecraft cannot show it further away.
 
 Paint has the same tools as the [texture packs](texture-packs.md). Paint on the model
 or on the flat picture beside it. The flat picture arranges itself, and your paint
-stays where it is when you change the cubes.
+stays where it is when you change the cubes. Only the parts of it that have color at the start
+are on the model: paint beside them does not show. **Mirror**, in More options, mirrors inside the
+side you paint on.
 
 **Texture** (T) puts a finished texture on the model, such as Minecraft's oak planks:
 
@@ -109,7 +111,8 @@ it turns around and its animations. Two groups that move cannot become one: ungr
    there. The game fills in the rest.
 4. Press Play, or Space.
 
-Drag a mark to another moment, or press Del to remove it. *Over and over* starts again at the
+Drag a mark to another moment, or move it with the arrow keys; it stops beside another mark. Press
+Del to remove it. *Over and over* starts again at the
 end: give the first and last moment the same pose. *Smooth* speeds up and slows down between
 poses.
 

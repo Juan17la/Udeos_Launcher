@@ -1,5 +1,5 @@
 import type { ModelElement, PackModel } from '../api/types'
-import { activeLayer, blank, compose, drawFloat, floatOf, freshPixels, isUntouched, settle, withLayer, words, type Doc, type Image, type Pixels, type Point } from './pixels.ts'
+import { activeLayer, blank, compose, drawFloat, floatOf, freshPixels, isUntouched, settle, withLayer, words, type Doc, type Image, type Pixels, type Point, type Rect } from './pixels.ts'
 
 /* A model being made (Develop, Models): cubes, their groups, and where each
  * cube's sides are on the texture. Units are sixteenths of a block like the
@@ -118,6 +118,8 @@ export function sideOn(m: Model, [px, py]: Point): { id: number; side: Side } | 
   for (const c of m.cubes) for (const side of SIDES) { const [x, y, w, h] = regionOf(c, side, m.kind === 'mob'); if (px >= x && py >= y && px < x + w && py < y + h) return { id: c.id, side } }
   return null
 }
+/** The part of the texture a pixel is in: its side's. */
+export const partOn = (m: Model, p: Point): Rect | null => { const on = sideOn(m, p); return on && regionOf(m.cubes.find((c) => c.id === on.id)!, on.side, m.kind === 'mob') }
 /** A picture as paint on these sides, on the active layer: a block's width of it is 16 long and it repeats, like in the game, or it is stretched over each side. */
 export function cover(doc: Doc, sides: { id: number; side: Side }[], img: Image, stretched: boolean): Doc {
   const d = settle(doc, doc.active), m = d.model!, mob = m.kind === 'mob', px = activeLayer(d).px.slice(), to = words(px)
@@ -316,6 +318,11 @@ export type Picked = { cubes: number[]; group?: number }
 export const membersOf = (m: Model, p: Picked): Cube[] => m.cubes.filter((c) => (p.group === undefined ? p.cubes.includes(c.id) : c.group === p.group))
 const free = (m: Model) => Math.max(0, ...m.cubes.map((c) => c.id), ...m.groups.map((g) => g.id)) + 1
 const change = (m: Model, p: Picked, cube: (c: Cube) => Cube, group: (g: Group) => Group = (g) => g): Model => { const ids = new Set(membersOf(m, p).map((c) => c.id)); return { ...m, cubes: m.cubes.map((c) => (ids.has(c.id) ? cube(c) : c)), groups: m.groups.map((g) => (g.id === p.group ? group(g) : g)) } }
+/** What is picked after a Ctrl-click on these cubes: they too, or without them when all were. A picked group counts as its cubes. */
+export function pickMore(m: Model, p: Picked, ids: number[]): Picked {
+  const had = p.group === undefined ? p.cubes : membersOf(m, p).map((c) => c.id)
+  return { cubes: ids.every((i) => had.includes(i)) ? had.filter((i) => !ids.includes(i)) : [...new Set([...had, ...ids])] }
+}
 export const isLocked = (m: Model, p: Picked) => membersOf(m, p).some((c) => c.locked || groupOf(m, c)?.locked)
 export const withCube = (m: Model, id: number, f: (c: Cube) => Cube) => change(m, { cubes: [id] }, f)
 export const withGroup = (m: Model, id: number, patch: Partial<Group>): Model => ({ ...m, groups: m.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) })
@@ -379,14 +386,22 @@ export function mirror(m: Model, doc: Doc, p: Picked): { model: Model; sources: 
     faces: Object.fromEntries(SIDES.flatMap((s) => { const f = face(c.faces[OPPOSITE[s] ?? s]); return f ? [[s, f]] : [] })) }), (g) => ({ ...g, pivot: flip(g.pivot), turn: back(g.turn) }))
   return { model, sources }
 }
-/** Whether something would stop if the group went: an animation has it, or it follows what the mob looks at. */
-const moves = (m: Model, g: Group) => !!g.look || !!m.animations?.some((a) => Object.values(a.keys[g.id] ?? {}).some((l) => l?.length))
+/** What stops if the group goes: the animations it moves in, and whether it follows what the mob looks at. */
+export const movesIn = (m: Model, g: Group) => ({ animations: (m.animations ?? []).filter((a) => Object.values(a.keys[g.id] ?? {}).some((l) => l?.length)).map((a) => a.name), look: !!g.look })
+const moves = (m: Model, g: Group) => { const x = movesIn(m, g); return x.look || x.animations.length > 0 }
+/** The moving groups all the picked cubes can go to. A group that gives up its last cube loses its movement, so every other one has to keep some. */
+export function takers(m: Model, p: Picked): Group[] {
+  const own = membersOf(m, p), moving = m.groups.filter((g) => own.some((c) => c.group === g.id) && moves(m, g)), keeps = (g: Group) => m.cubes.some((c) => c.group === g.id && !own.includes(c))
+  return moving.filter((g) => moving.every((o) => o === g || keeps(o)))
+}
 /** Puts the picked cubes in one group. The group some of them are in takes the others and stays what it is; of several, the one
- *  that moves does, and without one that moves they become a new group. null: more than one moves, and a group has one movement. */
-export function group(m: Model, p: Picked, name: string): { model: Model; picked: Picked } | null {
-  const own = membersOf(m, p), homes = m.groups.filter((g) => own.some((c) => c.group === g.id)), moving = homes.filter((g) => moves(m, g)), id = free(m)
-  if (moving.length > 1) return null
-  const home = moving[0] ?? (homes.length === 1 ? homes[0] : undefined), full = (cubes: Cube[], more: Group[] = []) => [...m.groups.filter((g) => cubes.some((c) => c.group === g.id)), ...more]
+ *  that moves does, and without one that moves they become a new group. Of several that move, the one the cubes can go to (takers):
+ *  `into`, when more than one could. null: none can, or somebody has to say which. */
+export function group(m: Model, p: Picked, name: string, into?: number): { model: Model; picked: Picked } | null {
+  const own = membersOf(m, p), homes = m.groups.filter((g) => own.some((c) => c.group === g.id)), moving = homes.filter((g) => moves(m, g)), id = free(m), can = takers(m, p)
+  const taker = can.find((g) => g.id === into) ?? (can.length === 1 ? can[0] : undefined)
+  if (moving.length > 1 && !taker) return null
+  const home = taker ?? (homes.length === 1 ? homes[0] : undefined), full = (cubes: Cube[], more: Group[] = []) => [...m.groups.filter((g) => cubes.some((c) => c.group === g.id)), ...more]
   if (home && own.some((c) => c.group !== home.id)) {
     const cubes = m.cubes.map((c) => (own.includes(c) && c.group !== home.id ? joined(m, c, home) : c))
     return { picked: { cubes: [], group: home.id }, model: { ...m, cubes, groups: full(cubes) } }

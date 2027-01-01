@@ -35,7 +35,7 @@ const SQUARE: Record<ButtonSize, string> = { sm: "w-8 h-8 after:absolute after:-
    lower face, pressed in when held. No transform and no permanent layer: a page of cards has
    dozens of buttons, and one compositing layer each made long lists scroll badly in WebKitGTK. */
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'keycap text-on-primary [--fill:var(--color-primary)] hover:[--fill:var(--color-primary-hover)]',
+  primary: 'keycap text-on-primary [--fill:var(--color-primary)] hover:[--fill:var(--color-primary-lit)]',
   secondary: 'keycap text-on-secondary [--fill:var(--color-secondary)] hover:[--fill:var(--color-secondary-hover)]',
   idle: 'keycap text-on-idle [--fill:var(--color-idle)] hover:[--fill:var(--color-idle-hover)]',
   danger: 'keycap text-error-soft [--fill:color-mix(in_srgb,var(--color-error)_22%,var(--color-panel))] hover:[--fill:color-mix(in_srgb,var(--color-error)_34%,var(--color-panel))]',

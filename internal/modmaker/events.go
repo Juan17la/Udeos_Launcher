@@ -3,6 +3,9 @@ package modmaker
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -259,7 +262,7 @@ func (s *Store) eventProblems(m Mod, e Element, all []Element, add func(Element,
 			add(e, "event", at)
 		}
 		if ev.Piece != "" && !s.hasPiece(m.ID, e, ev.Piece) {
-			add(e, "eventPiece", at)
+			add(e, "eventPiece", ev.Piece)
 		}
 		for _, list := range []struct {
 			steps []Step
@@ -280,7 +283,7 @@ func (s *Store) eventProblems(m Mod, e Element, all []Element, add func(Element,
 					if i < 0 {
 						add(e, "gone", id)
 					} else if piece != "" && !s.hasPiece(m.ID, all[i], piece) {
-						add(e, "eventPiece", at)
+						add(e, "eventPiece", piece)
 					}
 				}
 			}
@@ -291,6 +294,131 @@ func (s *Store) eventProblems(m Mod, e Element, all []Element, add func(Element,
 func (s *Store) hasPiece(mod string, e Element, piece string) bool {
 	g, err := s.gui(mod, e.Gui)
 	return err == nil && slices.ContainsFunc(g.Pieces, func(p guis.Piece) bool { return p.Name == piece })
+}
+
+// followNames gives the events and links of a mod the new names of pieces that were renamed in the GUI library since
+// the project took its copy. It changes all, and the files of those it changed.
+func (s *Store) followNames(id string, all []Element) error {
+	renamed := map[string]map[string]guis.Piece{} // element → old name → the piece now
+	shown := map[string]bool{}                    // element/old name of the bars and switches whose number something else uses too
+	for _, e := range all {
+		if e.Kind != "gui" {
+			continue
+		}
+		now, err := s.Guis.Get(e.Gui)
+		if err != nil { // the copy is all there is
+			continue
+		}
+		if was, err := s.guiCopy(id, e.Gui); err == nil {
+			r := guis.Renamed(was.Pieces, now.Pieces)
+			if len(r) > 0 {
+				renamed[e.ID] = r
+			}
+			for old, p := range r {
+				if p.Kind == "bar" || p.Kind == "switch" {
+					shown[e.ID+"/"+old] = s.usesNumber(id, all, now, old)
+				}
+			}
+		}
+	}
+	if len(renamed) == 0 {
+		return nil
+	}
+	for i := range all {
+		if all[i].follow(renamed, shown) {
+			if err := writeJSON(s.elementFile(id, all[i].ID), all[i]); err != nil {
+				return err
+			}
+		}
+	}
+	for _, e := range all {
+		if renamed[e.ID] != nil {
+			if _, err := s.gui(id, e.Gui); err != nil { // takes the new copy
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// follow changes the names in one element, and reports whether it had any.
+func (e *Element) follow(renamed map[string]map[string]guis.Piece, shown map[string]bool) bool {
+	own, changed := renamed[e.ID], false
+	var texts []string // {name} of a text box in a message
+	if own != nil {
+		// A bar or switch goes on showing the number it showed: events fill that one, and worlds have it stored.
+		links := map[string]string{}
+		for piece, number := range e.Links {
+			if _, ok := own[piece]; !ok {
+				links[piece] = number
+			}
+		}
+		for old, p := range own {
+			delete(links, p.Name) // of a piece that had this name before
+			number := e.Links[old]
+			if number == "" && shown[e.ID+"/"+old] {
+				number = old
+			}
+			if number != "" && number != p.Name {
+				links[p.Name] = number
+			}
+			if p.Kind == "textbox" {
+				texts = append(texts, "{"+old+"}", "{"+p.Name+"}")
+			}
+		}
+		e.Links, changed = links, true
+	}
+	for i := range e.Events {
+		ev := &e.Events[i]
+		if p, ok := own[ev.Piece]; ok {
+			ev.Piece = p.Name
+		}
+		for _, steps := range [][]Step{ev.If, ev.Do} {
+			for k := range steps {
+				st := &steps[k]
+				gui, piece, _ := strings.Cut(st.Slot, "/")
+				if p, ok := renamed[gui][piece]; ok {
+					st.Slot, changed = gui+"/"+p.Name, true
+				}
+				if st.Is == "message" {
+					st.Text = strings.NewReplacer(texts...).Replace(st.Text)
+				}
+			}
+		}
+	}
+	return changed
+}
+
+// usesNumber tells whether events, links or code of a mod use this stored number, or the words on this GUI.
+func (s *Store) usesNumber(id string, all []Element, g guis.GUI, number string) bool {
+	for _, p := range g.Pieces {
+		if p.Kind == "label" && slices.Contains(guis.Numbers(p.Text), number) {
+			return true
+		}
+	}
+	for _, e := range all {
+		for _, l := range e.Links {
+			if l == number {
+				return true
+			}
+		}
+		for _, ev := range e.Events {
+			if ev.Number == number || slices.ContainsFunc(ev.steps(), func(st Step) bool {
+				return st.Number == number || slices.Contains(guis.Numbers(st.Text), number)
+			}) {
+				return true
+			}
+		}
+	}
+	found := false
+	_ = filepath.WalkDir(filepath.Join(s.Dir(id), "src", "main"), func(file string, d fs.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(file, ".java") {
+			raw, _ := os.ReadFile(file)
+			found = found || strings.Contains(string(raw), `"`+number+`"`)
+		}
+		return nil
+	})
+	return found
 }
 
 // ── Code ──
@@ -446,6 +574,17 @@ func (g *generator) blockEvents(e Element, large bool) (imports []string, body s
 	made := "new ModBlockEntity(pos, state)"
 	if large {
 		made = "state.getValue(PART) == 0 ? " + made + " : null"
+	}
+	// One that takes the place of another block with a memory goes on with it: the game keeps the block entity.
+	body += "\n\t@Override\n\tprotected boolean shouldChangedStateKeepBlockEntity(BlockState old) {\n\t\treturn ModBlocks.MEMORY.isValid(old);\n\t}\n"
+	imports = append(imports, pkg+".ModBlocks")
+	if screens := g.opens(e); len(screens) > 0 {
+		var names []string
+		for _, o := range screens {
+			names = append(names, "ModGuis."+strings.ToUpper(o.ID))
+		}
+		body += "\n\t@Override\n\tpublic Gui[] guis() {\n\t\treturn new Gui[] {" + strings.Join(names, ", ") + "};\n\t}\n"
+		imports = append(imports, pkg+".gui.Gui")
 	}
 	body += "\n\t@Override\n\tpublic BlockEntity newBlockEntity(BlockPos pos, BlockState state) {\n\t\treturn " + made + ";\n\t}\n" + `
 	@Override

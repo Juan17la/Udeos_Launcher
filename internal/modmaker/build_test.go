@@ -174,6 +174,19 @@ public class SampleTest {
 		put(h, POS.east(2), "minecraft:stone");
 		h.assertBlockPresent(Blocks.AIR, POS.east());
 		h.assertBlockPresent(Blocks.AIR, POS.east(3));
+		// The game's own that are two blocks.
+		var half = net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF;
+		for (var door : new net.minecraft.world.level.block.Block[] {Blocks.OAK_DOOR, Blocks.IRON_DOOR}) { // the second in place of the first
+			put(h, POS, BuiltInRegistries.BLOCK.getKey(door).toString());
+			h.assertTrue(h.getBlockState(POS).is(door) && h.getBlockState(POS.above()).is(door) && h.getBlockState(POS.above()).getValue(half) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER, "a whole door: " + h.getBlockState(POS) + h.getBlockState(POS.above()));
+		}
+		h.setBlock(POS.above(), Blocks.AIR);
+		h.setBlock(POS, ModBlocks.CHAIR.defaultBlockState().setValue(com._new.ruby_mod.block.ChairBlockBase.FACING, Direction.WEST));
+		h.setBlock(POS.above(), Blocks.STONE);
+		put(h, POS, "minecraft:oak_door");
+		h.assertBlockPresent(ModBlocks.CHAIR, POS); // no room
+		put(h, POS, "minecraft:straw_bed");
+		h.assertTrue(h.getBlockState(POS).is(Blocks.STRAW_BED) && h.getBlockState(POS.west()).is(Blocks.STRAW_BED) && h.getBlockState(POS.west()).getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD, "a whole bed: " + h.getBlockState(POS.west()));
 		h.succeed();
 	}
 
@@ -222,7 +235,7 @@ public class SampleTest {
 				h.assertTrue(!state.skipRendering(glass, Direction.UP), state + " next to glass");
 				if (like && !id.getPath().equals("glass_game")) // the launcher cannot see whether the game's pictures have gaps
 					h.assertTrue(state.propagatesSkylightDown() && state.getLightDampening() == glass.getLightDampening() && state.getShadeBrightness(h.getLevel(), BlockPos.ZERO) == glass.getShadeBrightness(h.getLevel(), BlockPos.ZERO), state + " in the light");
-				h.assertTrue(state.canOcclude() == (block == ModBlocks.RUBY_BLOCK || block == ModBlocks.MACHINE || block == ModBlocks.EVERY || id.getPath().endsWith("_ore")), state + " hides what is behind it");
+				h.assertTrue(state.canOcclude() == (block == ModBlocks.RUBY_BLOCK || block == ModBlocks.MACHINE || block == ModBlocks.EVERY || block == ModBlocks.POWDER || id.getPath().endsWith("_ore")), state + " hides what is behind it");
 			}
 		}
 		h.assertTrue(found == 9, "found " + found);
@@ -230,6 +243,42 @@ public class SampleTest {
 		BlockPos pos = h.absolutePos(POS);
 		BlockState pillar = ModBlocks.GLASS_PILLAR.getStateForPlacement(new BlockPlaceContext(h.makeMockPlayer(GameType.CREATIVE), InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.GLASS_PILLAR), new BlockHitResult(Vec3.atCenterOf(pos), Direction.EAST, pos, false)));
 		h.assertTrue(ModBlocks.GLASS_PILLAR.defaultBlockState().getValue(axis) == Direction.Axis.Y && pillar.getValue(axis) == Direction.Axis.X && pillar.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90).getValue(axis) == Direction.Axis.Z, "lies like a log: " + pillar);
+		h.succeed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void blocksFallAndAreSlippery(GameTestHelper h) {
+		h.setBlock(POS, Blocks.STONE);
+		h.setBlock(POS.east(), Blocks.STONE);
+		h.setBlock(POS.above(4), ModBlocks.POWDER);
+		h.setBlock(POS.east().above(4), ModBlocks.POINTS_AWAY.defaultBlockState().setValue(com._new.ruby_mod.block.PointsAwayBlockBase.FACING, Direction.WEST));
+		h.assertTrue(ModBlocks.POINTS_AWAY.getFriction() == Blocks.ICE.getFriction() && ModBlocks.POWDER.getFriction() == Blocks.STONE.getFriction(), "slippery");
+		h.succeedWhen(() -> {
+			h.assertBlockPresent(ModBlocks.POWDER, POS.above());
+			h.assertBlockPresent(Blocks.AIR, POS.above(4));
+			h.assertTrue(h.getBlockState(POS.east().above()).equals(ModBlocks.POINTS_AWAY.defaultBlockState().setValue(com._new.ruby_mod.block.PointsAwayBlockBase.FACING, Direction.WEST)), "it still points west: " + h.getBlockState(POS.east().above()));
+		});
+	}
+
+	@GameTest
+	public void blocksHoldWater(GameTestHelper h) {
+		var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+		for (var block : new net.minecraft.world.level.block.Block[] {ModBlocks.REEF, ModBlocks.POINTS_WALL, ModBlocks.POINTS_PILLAR, ModBlocks.POINTS_AWAY}) {
+			Player player = h.makeMockPlayer(GameType.CREATIVE);
+			BlockPos pos = h.absolutePos(POS);
+			// A click decides where the block goes when it is made, so there is one for each.
+			java.util.function.Supplier<BlockPlaceContext> click = () -> new BlockPlaceContext(player, InteractionHand.MAIN_HAND, new ItemStack(block), new BlockHitResult(Vec3.atCenterOf(pos), Direction.EAST, pos, false));
+			h.setBlock(POS, Blocks.AIR);
+			h.assertTrue(!block.getStateForPlacement(click.get()).getValue(wet), block + " is dry in the air");
+			h.setBlock(POS, Blocks.WATER);
+			BlockState state = block.getStateForPlacement(click.get());
+			h.assertTrue(state.getValue(wet), block + " keeps the water it is placed in");
+			h.setBlock(POS, state);
+			h.assertTrue(h.getLevel().getFluidState(pos).isSourceOfType(net.minecraft.world.level.material.Fluids.WATER), block + " has water");
+			h.assertTrue(((net.minecraft.world.level.block.BucketPickup) block).pickupBlock(player, h.getLevel(), pos, state).is(net.minecraft.world.item.Items.WATER_BUCKET), "a bucket takes it");
+			h.assertTrue(!h.getBlockState(POS).getValue(wet), block + " is dry again");
+		}
+		h.assertTrue(ModBlocks.POINTS_PILLAR.defaultBlockState().hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS), "a pillar with water still lies down");
 		h.succeed();
 	}
 
@@ -330,6 +379,126 @@ public class SampleTest {
 			h.assertTrue(memory(h, POS).get("seconds") == 3, "counts to three and stops: " + memory(h, POS).get("seconds"));
 			h.succeed();
 		});
+	}
+
+	/** Blocks that redstone makes take each other's place see every change, and the power there is where they are placed. */
+	@GameTest(maxTicks = 100)
+	public void blocksChangeWithRedstone(GameTestHelper h) {
+		h.setBlock(POS, ModBlocks.LIGHT);
+		for (var power : new net.minecraft.world.level.block.Block[] {Blocks.REDSTONE_BLOCK, Blocks.REDSTONE_TORCH}) for (int i = 0; i < 3; i++) {
+			h.setBlock(POS.east(), power);
+			h.assertBlockPresent(ModBlocks.LIT, POS);
+			h.setBlock(POS.east(), Blocks.AIR);
+			h.assertBlockPresent(ModBlocks.LIGHT, POS);
+		}
+		h.assertTrue(memory(h, POS).get("swaps") == 12, "every change once: " + memory(h, POS).get("swaps"));
+		BlockPos light = new BlockPos(6, 2, 6), placed = new BlockPos(6, 2, 1), flip = new BlockPos(1, 2, 6), sofa = new BlockPos(1, 2, 1);
+		for (BlockPos pos : new BlockPos[] {light, placed, flip}) h.setBlock(pos.below(), Blocks.REDSTONE_BLOCK);
+		h.setBlock(sofa.east().north(), Blocks.REDSTONE_BLOCK);
+		h.setBlock(light, ModBlocks.LIGHT);
+		put(h, placed, "ruby_mod:light");
+		h.setBlock(flip, ModBlocks.FLIP);
+		put(h, sofa, "ruby_mod:sofa");
+		h.runAfterDelay(20, () -> {
+			h.assertBlockPresent(ModBlocks.LIT, light);
+			h.assertBlockPresent(ModBlocks.LIT, placed);
+			h.assertTrue(h.getBlockState(flip).is(ModBlocks.FLOP) && memory(h, flip).get("swaps") == 1, "two that place each other do it once: " + memory(h, flip).get("swaps"));
+			h.assertTrue(memory(h, sofa).get("pulses") == 1, "power at another part of a large one");
+			h.setBlock(light.below(), Blocks.AIR);
+			h.assertBlockPresent(ModBlocks.LIGHT, light);
+			h.succeed();
+		});
+	}
+
+	/** What the slots of the press and the places after them hold. */
+	private static String inside(com._new.ruby_mod.event.Memory memory) {
+		var items = memory.items("press", ModGuis.PRESS.size());
+		return java.util.stream.IntStream.range(0, items.getContainerSize()).mapToObj(items::getItem).map(s -> s.isEmpty() ? "-" : s.getCount() + " " + BuiltInRegistries.ITEM.getKey(s.getItem()).getPath()).collect(java.util.stream.Collectors.joining(", "));
+	}
+
+	@GameTest(maxTicks = 100)
+	public void aMachineKeepsWhatItHasWhenItChanges(GameTestHelper h) {
+		h.setBlock(POS, ModBlocks.MACHINE);
+		var player = h.makeMockServerPlayerInLevel();
+		var menu = openPress(h, player, POS);
+		var memory = memory(h, POS);
+		var items = memory.items("press", ModGuis.PRESS.size());
+		items.setItem(0, new ItemStack(ModItems.RUBY, 5));
+		items.setItem(1, new ItemStack(net.minecraft.world.item.Items.COAL, 3));
+		memory.set("made", 7);
+		memory.startBar("progress", 40);
+		Runnable same = () -> {
+			h.assertTrue(inside(memory(h, POS)).equals("5 ruby, 3 coal, -, -") && memory(h, POS).get("made") == 7, h.getBlockState(POS) + " has " + inside(memory(h, POS)) + ", made " + memory(h, POS).get("made"));
+			h.assertTrue(menu.stillValid(player) && menu.getSlot(0).getItem() == memory(h, POS).items("press", 4).getItem(0), "the screen stays open");
+			h.assertItemEntityNotPresent(ModItems.RUBY);
+		};
+		put(h, POS, "ruby_mod:sofa"); // a large one with the same GUI
+		h.assertBlockPresent(ModBlocks.SOFA, POS.east());
+		same.run();
+		put(h, POS, "ruby_mod:machine");
+		h.assertBlockPresent(Blocks.AIR, POS.east());
+		same.run();
+		h.setBlock(POS.east(), Blocks.STONE);
+		put(h, POS, "ruby_mod:sofa"); // no room
+		h.assertBlockPresent(ModBlocks.MACHINE, POS);
+		same.run();
+		h.setBlock(POS.east(), Blocks.AIR);
+		put(h, POS, "ruby_mod:sofa");
+		h.runAfterDelay(45, () -> {
+			h.assertTrue(inside(memory(h, POS)).equals("5 ruby, 3 coal, 1 ruby_apple, -") && memory(h, POS).get("made") == 8, "the bar went on: " + inside(memory(h, POS)) + ", made " + memory(h, POS).get("made"));
+			put(h, POS, "ruby_mod:glass_still"); // it remembers, but has no GUI
+			h.assertTrue(memory(h, POS).get("made") == 8 && memory(h, POS).allItems().isEmpty() && !menu.stillValid(player), "numbers stay, and the screen closes");
+			h.assertItemEntityCountIs(ModItems.RUBY, POS, 3, 5);
+			h.assertItemEntityCountIs(net.minecraft.world.item.Items.COAL, POS, 3, 3);
+			put(h, POS, "ruby_mod:machine");
+			memory(h, POS).items("press", 4).setItem(0, new ItemStack(ModItems.RUBY, 2));
+			put(h, POS, "minecraft:stone"); // it remembers nothing
+			h.assertItemEntityCountIs(ModItems.RUBY, POS, 3, 7);
+			h.succeed();
+		});
+	}
+
+	/** A machine as a world has it, whose press had these slots when it was saved. */
+	private static com._new.ruby_mod.event.ModBlockEntity saved(GameTestHelper h, String slots, String... items) {
+		String list = "";
+		for (int i = 0; i < items.length; i++) if (!items[i].isEmpty()) list += (list.isEmpty() ? "" : ",") + "{Slot:" + i + "b,count:" + (i + 1) + ",id:\"" + items[i] + "\"}";
+		try {
+			var tag = net.minecraft.nbt.TagParser.parseCompoundFully("{id:\"ruby_mod:memory\",guis:\"press\",gui_press:{size:" + items.length + "," + slots + "Items:[" + list + "]}}");
+			return (com._new.ruby_mod.event.ModBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(h.absolutePos(POS), ModBlocks.MACHINE.defaultBlockState(), tag, h.getLevel().registryAccess());
+		} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The press has input, fuel and two of output. */
+	@GameTest
+	public void slotsKeepTheirItems(GameTestHelper h) {
+		java.util.function.BiConsumer<com._new.ruby_mod.event.ModBlockEntity, String> has = (entity, want) -> {
+			h.assertTrue(inside(entity.memory).equals(want), inside(entity.memory) + ", not " + want);
+			var again = (com._new.ruby_mod.event.ModBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), entity.saveWithFullMetadata(h.getLevel().registryAccess()), h.getLevel().registryAccess());
+			h.assertTrue(inside(again.memory).equals(want), "saved and loaded: " + inside(again.memory) + ", not " + want);
+		};
+		has.accept(saved(h, "", "ruby_mod:ruby", "minecraft:coal", "minecraft:apple", ""), "1 ruby, 2 coal, 3 apple, -"); // before slots had names
+		has.accept(saved(h, "slots:\"fuel output input\",counts:[I;1,2,1],", "minecraft:coal", "minecraft:apple", "minecraft:bread", "ruby_mod:ruby"), "4 ruby, 1 coal, 2 apple, 3 bread"); // brought forward
+		has.accept(saved(h, "slots:\"output input fuel\",counts:[I;1,1,1],", "minecraft:apple", "ruby_mod:ruby", "minecraft:coal"), "2 ruby, 3 coal, 1 apple, -"); // made larger
+		has.accept(saved(h, "slots:\"top input fuel output\",counts:[I;2,1,1,3],", "minecraft:dirt", "minecraft:stone", "ruby_mod:ruby", "", "", "", "minecraft:apple"), "3 ruby, -, -, -, 1 dirt, 2 stone, 7 apple"); // deleted, and made smaller
+		has.accept(saved(h, "slots:\"ore fuel output\",counts:[I;1,1,2],", "ruby_mod:ruby", "", "", "minecraft:apple"), "1 ruby, -, -, 4 apple"); // called something else
+		// Out of a slot: what the game leaves of an item stays, where a furnace would leave it.
+		h.setBlock(POS, ModBlocks.MACHINE);
+		var event = com._new.ruby_mod.event.Event.at(h.getLevel(), h.absolutePos(POS), null, null);
+		var items = event.memory.items("press", ModGuis.PRESS.size());
+		items.setItem(1, new ItemStack(net.minecraft.world.item.Items.LAVA_BUCKET));
+		items.setItem(0, new ItemStack(net.minecraft.world.item.Items.HONEY_BOTTLE, 5));
+		h.assertTrue(event.slotHas(ModGuis.PRESS, "fuel", "", 1), "lava is fuel");
+		event.takeFromSlot(ModGuis.PRESS, "fuel", "", 1);
+		event.takeFromSlot(ModGuis.PRESS, "input", "", 2);
+		h.assertTrue(inside(event.memory).equals("3 honey_bottle, 1 bucket, -, -"), "the bucket stays: " + inside(event.memory));
+		h.assertItemEntityCountIs(net.minecraft.world.item.Items.GLASS_BOTTLE, POS, 3, 2);
+		h.assertTrue(!event.slotHas(ModGuis.PRESS, "fuel", "", 1) && event.slotHas(ModGuis.PRESS, "fuel", "minecraft:bucket", 1), "an empty bucket is not fuel");
+		event.takeFromSlot(ModGuis.PRESS, "fuel", "", 1);
+		event.takeFromSlot(ModGuis.PRESS, "input", "minecraft:honey_bottle", 3);
+		h.assertTrue(inside(event.memory).equals("3 glass_bottle, 1 bucket, -, -"), "nor taken as such: " + inside(event.memory));
+		h.succeed();
 	}
 
 	@GameTest
@@ -643,7 +812,13 @@ func TestSampleModBuilds(t *testing.T) {
 	// Every event written in code too: each method compiles, and what was chosen in the launcher still runs.
 	all, _ := s.Elements(m.ID)
 	for _, e := range all {
+		if e.Falls { // code can give a block a memory, which one that falls cannot have
+			continue
+		}
 		for on := range happenings[e.Kind] {
+			if on == "timer" && e.Ore.Where != "" { // nor can an ore run with time
+				continue
+			}
 			if _, err := s.WriteEvent(m.ID, e.ID, on); err != nil {
 				t.Fatal(err)
 			}
@@ -676,7 +851,7 @@ func TestSampleModBuilds(t *testing.T) {
 	if !strings.Contains(log, "DRAWN true") {
 		t.Error("the class that draws mobs does not pose them")
 	}
-	if err != nil || !strings.Contains(log, "All 19 required tests passed") {
+	if err != nil || !strings.Contains(log, "All 24 required tests passed") {
 		t.Fatalf("%v\n%s", err, tail(log, 20000))
 	}
 	for _, l := range strings.Split(log, "\n") {

@@ -93,6 +93,9 @@ type Element struct {
 	Level     string  `json:"level"`     // "" any | stone | iron | diamond
 	NeedsTool bool    `json:"needsTool"` // drops nothing without it
 	Facing    Facing  `json:"facing"`    // where it points when it is placed
+	Falls     bool    `json:"falls"`     // like sand
+	Slippery  bool    `json:"slippery"`  // like ice
+	Water     bool    `json:"water"`     // can have water in its space, like a fence
 	Drop      Drop    `json:"drop"`
 	Ore       Ore     `json:"ore"`
 
@@ -480,7 +483,7 @@ func (s *Store) elements(id string) ([]Element, error) {
 		}
 		out = append(out, e)
 	}
-	return out, nil
+	return out, s.followNames(id, out)
 }
 
 // Elements returns everything in a mod, by name.
@@ -500,7 +503,7 @@ var reserved = map[string][]string{"block": {"large", "memory"}, "gui": {"all"}}
 // AddElement puts a new block, item or recipe in the mod, with sensible values.
 func (s *Store) AddElement(id, kind, el, name string) (Element, error) {
 	e := Element{ID: el, Kind: kind, Names: map[string]string{"en_us": strings.TrimSpace(name)}, Tab: "own", Hardness: 1.5, Blast: 6, Sound: "stone", Stack: 64, Rarity: "common",
-		Drop: Drop{What: "self", Min: 1, Max: 1, Fortune: true, Silk: true}, Recipe: Recipe{Type: "shaped", Grid: make([]string, 9), Count: 1, Seconds: 10}, Mob: newMob()}
+		Drop: Drop{What: "self", Min: 1, Max: 1}, Recipe: Recipe{Type: "shaped", Grid: make([]string, 9), Count: 1, Seconds: 10}, Mob: newMob()}
 	if err := e.check(); err != nil {
 		return e, err
 	}
@@ -680,16 +683,24 @@ func (s *Store) model(id, model string) (models.Model, error) {
 
 // gui is the same for a GUI.
 func (s *Store) gui(id, gui string) (guis.GUI, error) {
-	copyFile := filepath.Join(s.Dir(id), "guis", gui+".json")
+	if g, err := s.Guis.Get(gui); err == nil {
+		g.Layers = ""
+		return g, writeJSON(s.guiFile(id, gui), g)
+	}
+	return s.guiCopy(id, gui)
+}
+
+func (s *Store) guiFile(id, gui string) string {
+	return filepath.Join(s.Dir(id), "guis", gui+".json")
+}
+
+// guiCopy is the copy a project keeps, as the GUI was when the launcher last looked at the mod.
+func (s *Store) guiCopy(id, gui string) (guis.GUI, error) {
 	if gui == "" || gui != filepath.Base(gui) {
 		return guis.GUI{}, library.ErrNotFound
 	}
-	if g, err := s.Guis.Get(gui); err == nil {
-		g.Layers = ""
-		return g, writeJSON(copyFile, g)
-	}
 	var g guis.GUI
-	raw, err := os.ReadFile(copyFile)
+	raw, err := os.ReadFile(s.guiFile(id, gui))
 	if err != nil {
 		return g, library.ErrNotFound
 	}

@@ -434,6 +434,9 @@ func (g *generator) block(e Element) error {
 	if large {
 		props += "\n\t\t\t.pushReaction(PushReaction.IMMOVEABLE)"
 	}
+	if e.Slippery {
+		props += "\n\t\t\t.friction(0.98F)"
+	}
 	imports := []string{"net.minecraft.core.registries.Registries", "net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceKey", "net.minecraft.world.level.block.SoundType", "net.minecraft.world.level.block.state.BlockBehaviour"}
 	body, extends := "", "Block"
 	if large {
@@ -477,7 +480,7 @@ func (g *generator) block(e Element) error {
 			extends = cube
 		}
 		turns := e.Facing != ""
-		if e.Facing == "pillar" && extends == "Block" {
+		if e.Facing == "pillar" && extends == "Block" && !e.Water {
 			extends, turns = "RotatedPillarBlock", false
 		}
 		field, way, property, first, rotated := "FACING", "Direction", "HORIZONTAL_FACING", "NORTH", "state.setValue(FACING, rotation.rotate(state.getValue(FACING)))"
@@ -499,12 +502,24 @@ func (g *generator) block(e Element) error {
 		if !whole {
 			body += g.shapes(parts, e.Facing == "side" || e.Facing == "pillar")
 		}
-		after := ""
+		// What the block remembers in its state, how it starts and what it is when somebody places it.
+		has, start, placed := []string{}, "", ""
 		if turns {
-			after = fmt.Sprintf("\n\t\tregisterDefaultState(stateDefinition.any().setValue(%s, %s.%s));", field, way, first)
+			has, start, placed = append(has, field), fmt.Sprintf(".setValue(%s, %s.%s)", field, way, first), fmt.Sprintf(".setValue(%s, %s)", field, facings[e.Facing])
+		}
+		if e.Water {
+			has, start = append(has, "WATERLOGGED"), start+".setValue(WATERLOGGED, false)"
+			placed += ".setValue(WATERLOGGED, context.getLevel().getFluidState(context.getClickedPos()).isSourceOfType(Fluids.WATER))"
+			imports = append(imports, "net.minecraft.world.item.context.BlockPlaceContext", "net.minecraft.world.level.block.Block", "net.minecraft.world.level.block.SimpleWaterloggedBlock", "net.minecraft.world.level.block.state.StateDefinition", "net.minecraft.world.level.block.state.BlockState",
+				"net.minecraft.world.level.block.state.properties.BlockStateProperties", "net.minecraft.world.level.block.state.properties.BooleanProperty", "net.minecraft.world.level.material.FluidState", "net.minecraft.world.level.material.Fluids")
+			body += "\n\tpublic static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;\n"
+		}
+		after := ""
+		if len(has) > 0 {
+			after = "\n\t\tregisterDefaultState(stateDefinition.any()" + start + ");"
 		}
 		body += g.constructor(e, props, after)
-		if turns {
+		if len(has) > 0 {
 			body += fmt.Sprintf(`
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -513,15 +528,20 @@ func (g *generator) block(e Element) error {
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		return defaultBlockState().setValue(%s, %s);
+		return defaultBlockState()%s;
 	}
-
+`, strings.Join(has, ", "), placed)
+		}
+		if turns {
+			body += fmt.Sprintf(`
 	@Override
 	protected BlockState rotate(BlockState state, Rotation rotation) {
 		return %s;
 	}
-`, field, field, facings[e.Facing], rotated)
+`, rotated)
 		}
+		more, moving := movement(e)
+		imports, body = append(imports, more...), body+moving
 	}
 	if !whole {
 		imports = append(imports, "net.minecraft.core.BlockPos", "net.minecraft.world.level.BlockGetter", "net.minecraft.world.level.block.state.BlockState", "net.minecraft.world.phys.shapes.CollisionContext", "net.minecraft.world.phys.shapes.VoxelShape")
@@ -562,11 +582,18 @@ func (g *generator) block(e Element) error {
 	}
 	more, events := g.blockEvents(e, large)
 	imports = append(imports, more...)
+	does := []string{}
 	if g.remembers(e) {
-		extends += " implements EntityBlock, EventBlock"
+		does = append(does, "EntityBlock", "EventBlock")
 	} else if large && g.events { // so events can place all of it
-		extends += " implements EventBlock"
+		does = append(does, "EventBlock")
 		imports = append(imports, g.m.Package+".event.EventBlock")
+	}
+	if e.Water {
+		does = append(does, "SimpleWaterloggedBlock")
+	}
+	if len(does) > 0 {
+		extends += " implements " + strings.Join(does, ", ")
 	}
 	g.class(e, imports, extends, body+events)
 	return nil
@@ -578,6 +605,47 @@ func (g *generator) constructor(e Element, props, after string) string {
 		from = "new Item.Properties()"
 	}
 	return fmt.Sprintf("\n\tprotected %sBase() {\n\t\tsuper(%s%s);%s\n\t}\n", className(e), from, props, after)
+}
+
+// movement is the Java of a block that falls or has water in it, as the game's FallingBlock and fences do it.
+func movement(e Element) (imports []string, body string) {
+	if !e.Falls && !e.Water {
+		return nil, ""
+	}
+	mc := "net.minecraft."
+	imports = []string{mc + "core.BlockPos", mc + "core.Direction", mc + "util.RandomSource", mc + "world.level.LevelReader", mc + "world.level.ScheduledTickAccess", mc + "world.level.block.state.BlockState"}
+	ticks := ""
+	if e.Water {
+		ticks += "\t\tif (state.getValue(WATERLOGGED)) ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));\n"
+		body += `
+	@Override
+	protected FluidState getFluidState(BlockState state) {
+		return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+	}
+`
+	}
+	if e.Falls {
+		imports = append(imports, mc+"server.level.ServerLevel", mc+"world.entity.item.FallingBlockEntity", mc+"world.level.Level", mc+"world.level.block.FallingBlock")
+		ticks += "\t\tticks.scheduleTick(pos, this, 2);\n"
+		body += `
+	@Override
+	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean movedByPiston) {
+		super.onPlace(state, level, pos, old, movedByPiston);
+		level.scheduleTick(pos, this, 2);
+	}
+
+	@Override
+	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+		if (pos.getY() >= level.getMinY() && FallingBlock.isFree(level.getBlockState(pos.below()))) FallingBlockEntity.fall(level, pos, state);
+	}
+`
+	}
+	return imports, body + `
+	@Override
+	protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction side, BlockPos otherPos, BlockState other, RandomSource random) {
+` + ticks + `		return super.updateShape(state, level, ticks, pos, side, otherPos, other, random);
+	}
+`
 }
 
 // turn is one state of a block, and how far its model is turned for it.
@@ -713,9 +781,9 @@ func (g *generator) small(m models.Model, id string) {
 	g.json("assets/"+g.m.ModID+"/models/item/"+id+".json", obj{"parent": "minecraft:block/block", "textures": main.Textures, "elements": elements})
 }
 
-// pictures puts a GUI's pictures in the mod.
+// pictures puts a GUI's pictures in the mod. No ID has a dash, so no other GUI has the second name.
 func (g *generator) pictures(d guis.GUI, id string) error {
-	for name, data := range map[string]string{id: d.Background, id + "_filled": d.Filled} {
+	for name, data := range map[string]string{id: d.Background, id + "-filled": d.Filled} {
 		raw, err := base64.StdEncoding.DecodeString(data)
 		if err != nil {
 			return err

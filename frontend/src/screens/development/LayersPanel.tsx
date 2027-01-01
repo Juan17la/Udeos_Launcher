@@ -27,7 +27,7 @@ export default function LayersPanel({ tex, doc }: { tex: OpenTexture; doc: Doc }
             <Button variant="ghost" size="sm" square title={l.visible ? e.hide : e.show} aria-pressed={!l.visible} onClick={() => tex.commit(withLayer(doc, l.id, { visible: !l.visible }))}>{l.visible ? <Eye size={14} /> : <EyeOff size={14} />}</Button>
             <Thumb layer={l} doc={doc} />
             {renaming === l.id
-              ? <input autoFocus defaultValue={l.name} maxLength={32} aria-label={e.rename} className="flex-1 min-w-0 h-7 px-1.5 bg-well text-[13px] text-text"
+              ? <input autoFocus defaultValue={l.name} maxLength={32} aria-label={e.rename} className="flex-1 min-w-0 h-7 px-1.5 bg-well text-[13px] text-text" onFocus={(ev) => ev.target.select()}
                   onBlur={(ev) => { setRenaming(null); const n = ev.target.value.trim(); if (n && n !== l.name) tex.commit(withLayer(doc, l.id, { name: n })) }}
                   onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); if (ev.key === 'Escape') setRenaming(null) }} />
               : <button type="button" title={e.rename} onClick={() => tex.choose(l.id)} onDoubleClick={() => setRenaming(l.id)} aria-pressed={l.id === doc.active}
@@ -35,7 +35,7 @@ export default function LayersPanel({ tex, doc }: { tex: OpenTexture; doc: Doc }
           </li>
         ))}
       </ul>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-[1fr_1fr] gap-2.5">{/* not grid-cols-2, whose columns may be narrower than their words */}
         {tool(e.up, <span className="flex rotate-180"><ChevronDown /></span>, at < doc.layers.length - 1, () => tex.commit(moveLayer(doc, active.id, 1)))}
         {tool(e.down, <ChevronDown />, at > 0, () => tex.commit(moveLayer(doc, active.id, -1)))}
         {tool(e.duplicate, <Copy size={14} />, true, () => tex.commit(duplicateLayer(doc, name)))}

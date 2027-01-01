@@ -82,6 +82,8 @@ export default function Activity() {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', onClick) }
   }, [open])
 
+  /** The list or the notice it was in goes, so the keyboard waits on the button while the dialog is open. */
+  const choose = (job: ContentJob) => { root.current!.querySelector('button')!.focus(); setOpen(false); setStrip(null); setOptions(job) }
   const active = jobs.filter((j) => j.status === 'queued' || j.status === 'installing')
   const failed = jobs.filter((j) => j.status === 'error')
   const items = jobs.length + (launching ? 1 : 0) + (mod ? 1 : 0)
@@ -122,7 +124,7 @@ export default function Activity() {
           )}
           {launching && inst && <StatusMessage still icon={<InstanceIcon inst={inst} size={32} />} headline={inst.name} aside={`${launchPct}%`} percent={launchPct} onDismiss={cancelLaunch} dismissLabel={t.common.cancel} />}
           {mod && <StatusMessage still icon={<PixelIcon name="redstone_block" size={32} />} headline={fmt(t.mods.building, { name: mod.name })} detail={t.mods.steps[mod.step]} percent={mod.percent >= 0 ? mod.percent : undefined} onDismiss={cancelBuild} dismissLabel={t.common.cancel} />}
-          {jobs.map((j) => <JobRow key={j.id} job={j} onDismiss={() => dismiss(j.id)} onCancel={() => cancel(j.id)} onOptions={() => { setOpen(false); setOptions(j) }} />)}
+          {jobs.map((j) => <JobRow key={j.id} job={j} onDismiss={() => dismiss(j.id)} onCancel={() => cancel(j.id)} onOptions={() => choose(j)} />)}
         </div>
       )}
 
@@ -133,7 +135,7 @@ export default function Activity() {
       )}
       {strip && !open && (
         <div className="fixed bottom-4 left-[calc(var(--side-w)+12px)] z-9100 w-[min(400px,calc(100vw-var(--side-w)-2rem))]">
-          <JobRow job={strip} onDismiss={() => setStrip(null)} onCancel={() => setStrip(null)} onOptions={() => { setOptions(strip); setStrip(null) }} compact />
+          <JobRow job={strip} onDismiss={() => setStrip(null)} onCancel={() => setStrip(null)} onOptions={() => choose(strip)} compact />
         </div>
       )}
       {options && <ConflictDialog instanceId={options.instanceId} result={options.result} onClose={() => { dismiss(options.id); setOptions(null) }} />}

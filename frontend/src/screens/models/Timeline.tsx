@@ -4,7 +4,7 @@ import { Play, Stop } from '../../components/atoms/icons'
 import { useSignal, type Signal } from '../../hooks/useSignal'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
-import { momentsOf, TICK } from '../../utils/mob'
+import { landing, momentsOf, TICK } from '../../utils/mob'
 import type { Animation, Model } from '../../utils/model'
 
 /** The room at both ends of a row, so the first and last moments are not cut: half of the slider's knob. */
@@ -32,7 +32,8 @@ export default function Timeline({ model, animation: a, group, time, playing, on
           <button type="button" aria-pressed={group === g.id} onClick={() => onGroup(g.id)} className="flex-none w-32 h-full px-2 text-left text-[12.5px] truncate bg-transparent cursor-pointer hover:text-primary-hover">{g.name}</button>
           <div className="relative flex-1 h-full shadow-[inset_0_-1px_0_var(--color-line)]">
             <Head time={time} animation={a} />
-            {momentsOf(a, g.id).map((k) => <Mark key={k} t={k} animation={a} label={fmt(m.moment, { name: g.name, t: k })} onPick={() => { onPlay(false); onGroup(g.id); time.set(k) }} onMove={(to) => { onMove(g.id, k, to); time.set(to) }} onRemove={() => onRemove(g.id, k)} />)}
+            {/* By its place among them, which moving does not change: the keyboard stays on it. */}
+            {momentsOf(a, g.id).map((k, i) => <Mark key={i} t={k} animation={a} land={(to) => landing(a, g.id, k, to)} label={fmt(m.moment, { name: g.name, t: k })} onPick={() => { onPlay(false); onGroup(g.id); time.set(k) }} onMove={(to) => { onMove(g.id, k, to); time.set(to) }} onRemove={() => onRemove(g.id, k)} />)}
           </div>
         </li>)}
         {!groups.length && <li className="py-1 text-xs text-muted">{m.noGroups}</li>}
@@ -49,9 +50,9 @@ function Scrub({ time, animation: a, onGrab }: { time: Signal<number>; animation
 }
 
 /** One moment of a group: click to go there, drag or use the arrow keys to move it. */
-function Mark({ t, animation: a, label, onPick, onMove, onRemove }: { t: number; animation: Animation; label: string; onPick: () => void; onMove: (to: number) => void; onRemove: () => void }) {
+function Mark({ t, animation: a, land, label, onPick, onMove, onRemove }: { t: number; animation: Animation; /** Where it can go, for a moment it is taken to. */ land: (to: number) => number; label: string; onPick: () => void; onMove: (to: number) => void; onRemove: () => void }) {
   const from = useRef<{ x: number; width: number } | null>(null), [to, setTo] = useState<number | null>(null)
-  const near = (x: number) => Math.max(0, Math.min(a.seconds, Math.round((t + ((x - from.current!.x) / from.current!.width) * a.seconds) / TICK) * TICK))
+  const near = (x: number) => land(t + ((x - from.current!.x) / from.current!.width) * a.seconds)
   return (
     <button type="button" title={label} aria-label={label} style={{ left: at(to ?? t, a) }} className="absolute top-1/2 w-3 h-3 -ml-1.5 -mt-1.5 rotate-45 bg-gold cursor-pointer touch-none hover:bg-text after:absolute after:-inset-1.5 after:content-['']"
       onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, width: e.currentTarget.parentElement!.clientWidth - EDGE * 2 }; onPick() }}
@@ -60,7 +61,7 @@ function Mark({ t, animation: a, label, onPick, onMove, onRemove }: { t: number;
       onPointerCancel={() => { from.current = null; setTo(null) }}
       onKeyDown={(e) => {
         const by = e.key === 'ArrowLeft' ? -TICK : e.key === 'ArrowRight' ? TICK : 0
-        if (by) { e.preventDefault(); e.stopPropagation(); if (t + by > -1e-6 && t + by <= a.seconds + 1e-6) onMove(t + by) }
+        if (by) { e.preventDefault(); e.stopPropagation(); const next = land(t + by); if (next !== t) onMove(next) }
         else if (e.key === 'Enter') { e.preventDefault(); onPick() }
         else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); onRemove() }
       }} />

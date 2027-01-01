@@ -14,7 +14,7 @@ import { BRUSHES, SHAPES, type Painter } from './usePainter'
 import type { OpenTexture } from './useTexture'
 
 /** What the chosen tool does, its kinds and settings, and the color when it paints with one. */
-export default function ToolPanel({ painter, tex, slots, area, hint }: { painter: Painter; tex: OpenTexture; /** The picture is a screen with slots to click. */ slots: boolean; /** Where Fit puts an image. */ area: () => Rect; /** How to get around the picture. */ hint: string }) {
+export default function ToolPanel({ painter, tex, slots, mirror = true, area, hint }: { painter: Painter; tex: OpenTexture; /** The picture is a screen with slots to click. */ slots: boolean; /** It has halves to mirror. */ mirror?: boolean; /** Where Fit puts an image. */ area: () => Rect; /** How to get around the picture. */ hint: string }) {
   const { t } = useApp()
   const e = t.dev.editor, { tool, options: o, set } = painter, doc = tex.doc!
   const { tools } = FAMILIES.find((f) => f.tools.includes(tool))!
@@ -46,8 +46,8 @@ export default function ToolPanel({ painter, tex, slots, area, hint }: { painter
           <Fold name="more" closed title={e.more} note={extras > 0 && fmt(e.moreOn, { n: extras })}>
             <div className="flex flex-col items-start gap-1.5">
               {marks && o.size > 2 && <SegmentedControl className="w-full mb-1 [&>button]:flex-1 [&>button]:px-1!" aria-label={e.tip} value={o.tip} onChange={(tip) => set({ tip })} options={(['square', 'round'] as const).map((v) => ({ value: v, label: e.tips[v] }))} />}
-              {marks && check(e.mirrorX, o.mirror.x, (x) => set({ mirror: { ...o.mirror, x } }))}
-              {marks && check(e.mirrorY, o.mirror.y, (y) => set({ mirror: { ...o.mirror, y } }))}
+              {marks && mirror && check(e.mirrorX, o.mirror.x, (x) => set({ mirror: { ...o.mirror, x } }))}
+              {marks && mirror && check(e.mirrorY, o.mirror.y, (y) => set({ mirror: { ...o.mirror, y } }))}
               {check(e.dither, o.dither, (dither) => set({ dither }))}
             </div>
           </Fold>
@@ -79,14 +79,14 @@ function ImageOptions({ tex, area, onDone }: { tex: OpenTexture; area: () => Rec
   // The image keeps all its pixels until it is part of the layer, so a texture with more of them shows more of the image.
   const base = tex.base()!, full = f.w >= f.src.w && f.h >= f.src.h, large = Math.max(base.w, base.h) * 2 > SHARPEST
   const change = (p: Partial<Float>) => tex.commit(withLayer(tex.base()!, tex.base()!.active, { float: { ...f, ...p } }))
-  const act = (label: string, icon: ReactNode, run: () => void) => <Button size="sm" variant="idle" className="px-1!" onClick={run}>{icon}{label}</Button>
+  const act = (label: string, icon: ReactNode, run: () => void, wide?: boolean) => <Button size="sm" variant="idle" className={`px-1! ${wide ? 'col-span-2' : ''}`} onClick={run}>{icon}{label}</Button>
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2.5">
         {act(e.turn, <Turn size={14} />, () => change({ angle: (f.angle + 90) % 360 }))}
         {act(e.fit, <Fit size={14} />, () => { const { x, y, w, h } = fitFloat(f.src, area()); change({ x, y, w, h, angle: 0 }) })}
-        {act(e.flipX, <MirrorX size={14} />, () => change({ flipX: !f.flipX }))}
-        {act(e.flipY, <MirrorY size={14} />, () => change({ flipY: !f.flipY }))}
+        {act(e.flipX, <MirrorX size={14} />, () => change({ flipX: !f.flipX }), true)}
+        {act(e.flipY, <MirrorY size={14} />, () => change({ flipY: !f.flipY }), true)}
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="flex justify-between text-[13px]">{e.quality}<span className="font-mono text-muted">{base.w}×{base.h}</span></span>

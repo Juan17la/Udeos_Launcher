@@ -8,8 +8,9 @@ import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
 import { ACTIONS, CONDITIONS, EVENTS, fits, GROUPS, incomplete, KEY, missing, moveTo, newEvent, newStep, PARTICLES, PLACES, SOUNDS, type Field, type StepKind } from '../../utils/events'
 import { numbersIn } from '../../utils/gui'
+import { animationWord } from '../../utils/mob'
 import { idFrom } from '../../utils/modIds'
-import { intoView } from '../../utils/scroll'
+import { intoFocus, intoView } from '../../utils/scroll'
 import type { GameNames, MadeGui, ModElement, ModEvent, ModSpot, ModStep } from '../../api/types'
 import { Num } from '../models/BuildPanel'
 import { designOf } from '../guis/work'
@@ -21,33 +22,39 @@ const gameNames = () => (names ??= api.GameNames().catch((e) => { names = null; 
 
 export type EventTools = { /** The GUIs of the library, to open one that is not in the mod yet. */ library: MadeGui[]; /** Puts it in the mod and returns its element. */ onAddGui: (id: string, name: string) => Promise<string | null>; /** Makes a new one for this event. */ onNewGui: (then: (element: string) => void) => void; /** Stored numbers in use, to choose from. */ numbers: string[]; /** The events this element handles in code. */ code: ModSpot[]; /** Puts an event's method in the creator's class and opens it. */ onWrite: (on: string) => void; onOpenCode: (at: ModSpot) => void }
 
+/** What just opened, in view and with the keyboard in it. */
+const opened = (el: HTMLElement | null) => { intoView(el); intoFocus(el) }
+
 /** When something happens, if all that holds, do these: one sentence per event, that opens into its parts. off: it is not interactable, so only what is in code happens. */
 export default function Events({ element: e, art, tools, off, onChange }: { off?: boolean; element: ModElement; art: Art; tools: EventTools; onChange: (events: ModEvent[]) => void }) {
   const { t } = useApp()
   const m = t.mods.events, kind = e.kind as keyof typeof EVENTS, list = off ? [] : e.events ?? []
   const [open, setOpen] = useState<number | null>(null)
+  /** Where the keyboard goes when what had it is gone: the event just closed or brought back, or the button that adds one. */
+  const [back, setBack] = useState<number | 'add' | null>(null)
   /** The event just deleted, and its place, while it can still come back. */
   const [gone, setGone] = useState<{ event: ModEvent; at: number } | null>(null)
-  useEffect(() => { if (!gone) return; const timer = setTimeout(() => setGone(null), 5000); return () => clearTimeout(timer) }, [gone])
+  useEffect(() => { if (!gone) return; const timer = setTimeout(() => { if (document.activeElement?.closest('[data-gone]')) setBack('add'); setGone(null) }, 5000); return () => clearTimeout(timer) }, [gone])
   const custom = (on: string) => tools.code.find((s) => s.on === on)
   const put = (i: number, ev: ModEvent) => onChange(list.map((x, j) => (j === i ? ev : x)))
-  const add = () => { onChange([...list, newEvent(kind === 'gui' ? 'pressed' : 'use')]); setOpen(list.length) }
-  const remove = (at: number) => { setGone({ event: list[at], at }); onChange(list.filter((_, j) => j !== at)); setOpen(null) }
-  const undo = ({ event, at }: { event: ModEvent; at: number }) => { onChange([...list.slice(0, at), event, ...list.slice(at)]); setGone(null); if (open !== null && open >= at) setOpen(open + 1) }
+  const add = () => { onChange([...list, newEvent(kind === 'gui' ? 'pressed' : 'use')]); setOpen(list.length); setBack(null) }
+  /** quiet: nothing was chosen in it, so nothing is lost. */
+  const remove = (at: number, quiet?: boolean) => { if (!quiet) setGone({ event: list[at], at }); onChange(list.filter((_, j) => j !== at)); setOpen(null); setBack(quiet ? 'add' : null) }
+  const undo = ({ event, at }: { event: ModEvent; at: number }) => { onChange([...list.slice(0, at), event, ...list.slice(at)]); setGone(null); setBack(at); if (open !== null && open >= at) setOpen(open + 1) }
   const only = tools.code.filter((s) => !list.some((ev) => ev.on === s.on)) // in code, and nothing chosen here
   if (off && !only.length) return null
   const rows = list.map((ev, i) => (open === i
-    ? <Editor key={i} event={ev} kind={kind} element={e} art={art} tools={tools} onChange={(x) => put(i, x)} onDone={() => setOpen(null)} onDelete={() => remove(i)} />
-    : <div key={i} className={`flex items-center gap-3 pl-4 pr-3 py-2 bg-panel-2 edged ${incomplete(ev, kind) ? '[--edge:var(--color-error)]' : ''}`}>
+    ? <Editor key={i} event={ev} kind={kind} element={e} art={art} tools={tools} onChange={(x) => put(i, x)} onDone={() => { setOpen(null); setBack(i) }} onDelete={(quiet) => remove(i, quiet)} />
+    : <div key={i} ref={back === i ? intoFocus : undefined} className={`flex items-center gap-3 pl-4 pr-3 py-2 bg-panel-2 edged ${incomplete(ev, kind) ? '[--edge:var(--color-error)]' : ''}`}>
         <div className="flex-1 min-w-0 flex gap-3 text-[13.5px] leading-[1.9]"><span className="flex-none font-mono text-muted">{i + 1}</span><div className="flex-1 min-w-0">{custom(ev.on) && <><Custom at={custom(ev.on)!} kind={kind} /><span className="block text-xs text-muted">{custom(ev.on)!.super ? m.codeAlso : m.codeInstead}</span></>}<Sentence event={ev} kind={kind} art={art} />{incomplete(ev, kind) && <span className="block text-xs text-error-soft">{m.incomplete}</span>}</div></div>
         {custom(ev.on) && <Button size="sm" variant="idle" onClick={() => tools.onOpenCode(custom(ev.on)!)}><Code size={14} />{t.mods.code.open}</Button>}
-        <Button size="sm" square variant="idle" title={m.edit} aria-label={m.edit} onClick={() => setOpen(i)}><Pencil size={13} /></Button>
+        <Button size="sm" square variant="idle" title={m.edit} aria-label={m.edit} onClick={() => { setOpen(i); setBack(null) }}><Pencil size={13} /></Button>
       </div>))
-  if (gone && !off) rows.splice(gone.at, 0, <div key="gone" ref={intoView}><StatusMessage headline={<span className="flex items-center justify-between gap-3">{fmt(t.instance.removed, { name: `"${(m.names[kind] as Record<string, string>)[gone.event.on]}"` })}
+  if (gone && !off) rows.splice(gone.at, 0, <div key="gone" data-gone ref={opened}><StatusMessage headline={<span className="flex items-center justify-between gap-3">{fmt(t.instance.removed, { name: `"${(m.names[kind] as Record<string, string>)[gone.event.on]}"` })}
     <Button variant="secondary" size="sm" onClick={() => undo(gone)}>{t.instance.undo}</Button></span>} /></div>)
   return (
     <section className="flex flex-col gap-3" aria-label={m.title}>
-      {!off && <div className="flex items-center gap-3"><h4 className="m-0 flex-1 text-[15px]!">{m.title}</h4><Button size="sm" variant="secondary" onClick={add}><Plus />{m.add}</Button></div>}
+      {!off && <div className="flex items-center gap-3"><h4 className="m-0 flex-1 text-[15px]!">{m.title}</h4><span ref={back === 'add' ? intoFocus : undefined} className="flex"><Button size="sm" variant="secondary" onClick={add}><Plus />{m.add}</Button></span></div>}
       {!off && !list.length && !only.length && <p className="m-0 text-xs text-muted">{m.empty}</p>}
       {rows}
       {only.map((s) => <div key={s.on} className="flex items-center gap-3 pl-4 pr-3 py-2 bg-panel-2 edged">
@@ -83,7 +90,7 @@ function useWords(art: Art, kind?: string) {
   const slot = (v: string) => { const [g, p] = v.split('/'); return v ? `${gui(g)} · ${p}` : null }
   return { game, values: (s: ModStep): Record<string, ReactNode> => ({
     item: item(s.item) ?? (s.is === 'slotHas' || s.is === 'slotTake' ? m.anything : blank), block: item(s.block) ?? blank, text: s.text ? `"${s.text}"` : blank, number: s.number || blank, gui: s.gui ? gui(s.gui) : blank, slot: slot(s.slot) ?? blank,
-    where: m.places[s.where as keyof typeof m.places] ?? blank, mode: m.modes[s.mode as keyof typeof m.modes] ?? s.mode, n: s.n, m: s.m, x: s.x, y: s.y, z: s.z, them: s.them ? (kind === 'mob' ? m.itself : m.them) : m.player, animation: s.animation || blank,
+    where: m.places[s.where as keyof typeof m.places] ?? blank, mode: m.modes[s.mode as keyof typeof m.modes] ?? s.mode, n: s.n, m: s.m, x: s.x, y: s.y, z: s.z, them: s.them ? (kind === 'mob' ? m.itself : m.them) : m.player, animation: s.animation ? animationWord(t.mods.mob.states, s.animation) : blank,
     mob: s.id ? game?.mobs.find((x) => x.id === s.id)?.name ?? s.id : blank, effect: s.id ? game?.effects.find((x) => x.id === s.id)?.name ?? s.id : blank,
     sound: s.id ? byID(SOUNDS, s.id, m.sounds) : blank, particle: s.id ? byID(PARTICLES, s.id, m.particles) : blank,
   }) }
@@ -101,7 +108,7 @@ function Sentence({ event: ev, kind, art }: { event: ModEvent; kind: keyof typeo
   </>
 }
 
-function Editor({ event: ev, kind, element, art, tools, onChange, onDone, onDelete }: { event: ModEvent; kind: keyof typeof EVENTS; element: ModElement; art: Art; tools: EventTools; onChange: (e: ModEvent) => void; onDone: () => void; onDelete: () => void }) {
+function Editor({ event: ev, kind, element, art, tools, onChange, onDone, onDelete }: { event: ModEvent; kind: keyof typeof EVENTS; element: ModElement; art: Art; tools: EventTools; onChange: (e: ModEvent) => void; onDone: () => void; onDelete: (quiet?: boolean) => void }) {
   const { t } = useApp()
   const m = t.mods.events, field = EVENTS[kind][ev.on]?.field, other = !!EVENTS[kind][ev.on]?.other
   const own = kind === 'gui' ? art.guis.get(element.gui) : undefined
@@ -125,7 +132,7 @@ function Editor({ event: ev, kind, element, art, tools, onChange, onDone, onDele
   }
   const firstOf = (table: Record<string, StepKind>) => Object.keys(table).find((k) => fits(table[k], kind, ev.on))!
   return (
-    <div ref={intoView} className="scroll-my-1 flex flex-col gap-3.5 p-4 bg-panel-2 edged [--edge:var(--color-primary-hover)]">
+    <div ref={opened} className="scroll-my-1 flex flex-col gap-3.5 p-4 bg-panel-2 edged [--edge:var(--color-primary-hover)]">
       {row(m.whenWord, <>
         <span className="max-w-full"><Select aria-label={m.event} value={ev.on} onChange={(x) => onChange(moveTo(ev, kind, x.target.value))}>{Object.keys(EVENTS[kind]).map((k) => <option key={k} value={k}>{(m.names[kind] as Record<string, string>)[k]}</option>)}</Select></span>
         {field === 'piece' && (pieces.length ? <span className="w-44"><Select aria-label={m.piece} value={ev.piece} onChange={(x) => onChange({ ...ev, piece: x.target.value })}><option value="" disabled>{m.choose}</option>{pieces.map((p) => <option key={p.name} value={p.name}>{p.kind === 'button' && p.text ? `${p.text} (${p.name})` : p.name}</option>)}</Select></span> : <span className="text-xs text-error-soft">{ev.on === 'pressed' ? m.noButtons : m.noSlots}</span>)}
@@ -136,9 +143,9 @@ function Editor({ event: ev, kind, element, art, tools, onChange, onDone, onDele
       <div className="flex flex-wrap items-center gap-3 pl-19">
         <Button size="sm" variant="idle" onClick={() => onChange({ ...ev, if: [...ev.if, newStep(firstOf(CONDITIONS), CONDITIONS[firstOf(CONDITIONS)])] })}><Plus />{m.condition}</Button>
         <Button size="sm" variant="idle" onClick={() => onChange({ ...ev, do: [...ev.do, newStep(firstOf(ACTIONS), ACTIONS[firstOf(ACTIONS)])] })}><Plus />{m.action}</Button>
-        <Button size="sm" variant="ghost" title={m.writeHint} onClick={() => { if (incomplete(ev, kind)) onDelete(); else onDone(); tools.onWrite(ev.on) }}><Code size={14} />{tools.code.some((s) => s.on === ev.on) ? t.mods.code.open : m.write}</Button>
+        <Button size="sm" variant="ghost" title={m.writeHint} onClick={() => { if (incomplete(ev, kind)) onDelete(!ev.if.length && !ev.do.length && !ev.piece && !ev.number); else onDone(); tools.onWrite(ev.on) }}><Code size={14} />{tools.code.some((s) => s.on === ev.on) ? t.mods.code.open : m.write}</Button>
         <span className="flex-1" />
-        <Button size="sm" variant="danger" onClick={onDelete}><Trash />{t.common.delete}</Button><Button size="sm" variant="primary" onClick={onDone}>{m.done}</Button>
+        <Button size="sm" variant="danger" onClick={() => onDelete()}><Trash />{t.common.delete}</Button><Button size="sm" variant="primary" onClick={onDone}>{m.done}</Button>
       </div>
     </div>
   )
@@ -179,7 +186,7 @@ function Fields({ step: s, kind: k, other, element, art, tools, onChange }: { st
     }}><option value="" disabled>{m.choose}</option>{screens.map((e) => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}{tools.library.filter((g) => !inMod.has(g.id)).map((g) => <option key={g.id} value={`+${g.id}`}>{g.name}</option>)}<option value="+">{m.newGui}</option></Select></span>{art.guis.get(screens.find((e) => e.id === s.gui)?.gui ?? '')?.pieces.some((p) => p.kind === 'slots') && element.kind !== 'gui' && <span className="basis-full text-xs text-muted">{element.kind === 'block' ? m.keeps : m.returns}</span>}</Fragment>,
     slot: () => (slots.length ? choice('slot', s.slot, slots, m.slot, 'w-52') : <span key="slot" className="text-xs text-error-soft">{m.noSlotsAnywhere}</span>),
     where: () => choice('where', s.where, PLACES.map((p) => [p, m.places[p]]), m.where), mode: () => choice('mode', s.mode, (k.modes ?? []).map((v) => [v, m.modes[v as keyof typeof m.modes]]), m.how),
-    animation: () => { const all = art.models.get(element.model)?.baked.mob?.animations ?? []; return all.length ? choice('animation', s.animation, all.map((a) => [a.name, a.name]), m.animation) : <span key="animation" className="text-xs text-error-soft">{m.noAnimations}</span> },
+    animation: () => { const all = art.models.get(element.model)?.baked.mob?.animations ?? []; return all.length ? choice('animation', s.animation, all.map((a) => [a.name, animationWord(t.mods.mob.states, a.name)]), m.animation) : <span key="animation" className="text-xs text-error-soft">{m.noAnimations}</span> },
     them: () => other && <span key="them" className="w-40"><Select aria-label={m.whom} value={s.them ? 'them' : 'me'} onChange={(e) => set({ them: e.target.value === 'them' })}><option value="me">{m.player}</option><option value="them">{element.kind === 'mob' ? m.itself : m.them}</option></Select></span>,
     // A stored number is compared with it, and the list before it says how.
     n: () => { const unit = (m.units as Record<string, string>)[s.is], word = s.is === 'explode' ? m.strength : m.amount; return <span key="n" className="inline-flex items-center gap-2">{!unit && s.is !== 'number' && <Said>{word}</Said>}<span className="w-20"><Amount label={unit ?? word} value={s.n} lo={k.lo ?? 0} hi={k.hi ?? 100} onChange={(n) => set({ n })} /></span>{unit && <Said>{unit}</Said>}</span> },

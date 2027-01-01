@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useApp } from '../../state'
 import { changePiece, FIXED, pieceAt, snap, type Gui, type Piece } from '../../utils/gui'
-import { drawGui, type GameLook, type Pictures } from './work'
+import { drawGui, type GameLook, type Pictures, type State } from './work'
 
 const BLUE = '#4E86F8', GRIP = 9
 
 /** The GUI being laid out: a click picks a piece, dragging moves it, its corner square resizes it. With `scale` it is
  *  a preview instead: the game's size at that GUI scale, with items in it, buttons that light up and bars that run. */
-export default function GuiStage({ gui, pictures, art, picked, onPick, onLive, onDone, scale }: {
-  gui: Gui; pictures: Pictures; art: GameLook | null; picked: string | null; onPick: (name: string | null) => void
-  /** Shown while dragging, and what it came to. */ onLive: (g: Gui) => void; onDone: (g: Gui) => void; /** 0 for editing. */ scale: number
+export default function GuiStage({ gui, pictures, art, accepted, picked, onPick, onLive, onDone, letGo, scale }: {
+  gui: Gui; pictures: Pictures; art: GameLook | null; accepted: State['accepted']; picked: string | null; onPick: (name: string | null) => void
+  /** Shown while dragging, and what it came to. */ onLive: (g: Gui) => void; onDone: (g: Gui) => void; /** Forgets the drag under way; false when there is none. */ letGo: MutableRefObject<() => boolean>; /** 0 for editing. */ scale: number
 }) {
   const { t, scheme } = useApp()
   const box = useRef<HTMLDivElement>(null), ref = useRef<HTMLCanvasElement>(null)
@@ -32,7 +32,7 @@ export default function GuiStage({ gui, pictures, art, picked, onPick, onLive, o
     if (scale) { // what is behind a screen in the game: the world, darkened
       for (const [a, b, color] of [[0, 0.55, '#3d5a8a'], [0.55, 0.62, '#3f6b2c'], [0.62, 1, '#5a4030']] as const) { g.fillStyle = color; g.fillRect(0, c.height * a, c.width, c.height * (b - a) + 1) }
       const run = Math.round((now / 40) % 130), values = Object.fromEntries(gui.pieces.filter((p) => p.kind === 'bar').map((p) => [p.name, (Math.min(100, run) * (p.max ?? 100)) / 100]))
-      drawGui(g, gui, pictures, art, ox, oy, k, { values: { ...values, ...on }, hover, items: true })
+      drawGui(g, gui, pictures, art, ox, oy, k, { values: { ...values, ...on }, hover, items: true, accepted })
       return
     }
     drawGui(g, gui, pictures, art, ox, oy, k, { values: Object.fromEntries(gui.pieces.filter((p) => p.kind === 'bar').map((p) => [p.name, (p.max ?? 100) / 2])), items: false })
@@ -61,6 +61,7 @@ export default function GuiStage({ gui, pictures, art, picked, onPick, onLive, o
     lines.current = s.lines
     return changePiece(d.from, p.name, s)
   }
+  letGo.current = () => { const held = !!drag.current; drag.current = null; lines.current = []; return held }
   const end = (e: React.PointerEvent) => { const d = drag.current; drag.current = null; lines.current = []; if (d?.last) onDone(move({ ...d }, at(e), e.altKey)); lines.current = []; if (!scale) latest.current(0) }
   return (
     <div ref={box} className="absolute inset-0 overflow-auto">

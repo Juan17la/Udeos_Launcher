@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { api, gameTextureURL } from '../../api/bridge'
 import { readPicture } from '../../utils/picture'
 import { bakeMob } from '../../utils/mob'
-import { bake, cornersOf, OWN, readModel, type Model } from '../../utils/model'
-import type { ModelWork } from '../../api/types'
+import { bake, cornersOf, elementsOf, OWN, readModel, type Model } from '../../utils/model'
+import { draw, frameOf, sceneOf, startCamera } from '../../utils/model3d'
+import type { MadeModel, ModelWork } from '../../api/types'
 import type { Doc, Image } from '../../utils/pixels'
 import type { TextureHome } from '../development/useTexture'
 
@@ -29,11 +30,24 @@ export async function readGameTextures(paths: string[]): Promise<GameTextures> {
   const pictures = new Map(all.filter((x): x is [string, Image] => !!x[1]))
   return { pictures, animated: new Set([...pictures].filter(([, i]) => i.h > i.w && i.h % i.w === 0).map(([p]) => p)) }
 }
+/** One of them as paint: its first frame, when it moves. null: it cannot be read. */
+export async function gamePaint(path: string): Promise<Image | null> {
+  const { pictures, animated } = await readGameTextures([path]), img = pictures.get(path)
+  if (!img) return null
+  const { w, h } = frameOf(img, animated.has(path))
+  return { w, h, px: img.px.subarray(0, w * h * 4) }
+}
 export const gamePaths = (m: Model) => [...new Set(m.cubes.flatMap((c) => Object.values(c.faces).flatMap((f) => (f.tex && !f.off && f.tex !== OWN ? [f.tex] : []))))].sort()
 export function useGameTextures(m: Model | undefined): GameTextures {
   const [got, setGot] = useState(NONE), key = m ? gamePaths(m).join('\n') : ''
   useEffect(() => { let off = false; readGameTextures(key ? key.split('\n') : []).then((g) => { if (!off) setGot(g) }); return () => { off = true } }, [key])
   return got
+}
+/** A picture of a model, seen from the corner. */
+export async function pictureOf(model: MadeModel, w: number, h: number): Promise<ImageData> {
+  const m = readModel(model.shape), [own, { pictures, animated }] = await Promise.all([readPicture(model.png), readGameTextures(gamePaths(m))]), image = new ImageData(w, h), textures = new Map(pictures).set(OWN, own)
+  draw(image.data, w, h, { ...sceneOf({ name: '', layers: [], elements: elementsOf(m, true).elements }, textures, animated), ...portrait(m) }, textures, startCamera(false), false)
+  return image
 }
 /** What the view turns around, and how much of it shows. */
 export function framing(m: Model): { center: [number, number, number]; span: number } {

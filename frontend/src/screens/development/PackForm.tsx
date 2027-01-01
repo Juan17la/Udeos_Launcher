@@ -38,6 +38,7 @@ export default function PackForm({ pack, from, onClose, onDone }: { pack?: Textu
     }).catch((e) => setError(messageOf(e)))
   }, [pack, from])
   const sizes = useMemo(() => (SIZES.includes(Number(size)) ? SIZES : [...SIZES, Number(size)]), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = !!name.trim() && !!version && !busy
   const submit = async () => {
     setBusy(true); setError(null)
     try {
@@ -48,9 +49,9 @@ export default function PackForm({ pack, from, onClose, onDone }: { pack?: Textu
   return (
     <Dialog title={pack ? t.dev.settings : t.dev.new} width={500} onClose={onClose} actions={<>
       <Button variant="idle" disabled={busy} onClick={onClose}>{t.common.cancel}</Button>
-      <Button variant="primary" loading={busy} disabled={!name.trim() || !version} onClick={submit}>{pack ? t.common.save : f.create}</Button>
+      <Button variant="primary" loading={busy} disabled={!ready} onClick={submit}>{pack ? t.common.save : f.create}</Button>
     </>}>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && ready) submit() }}>
         {from && <p className="m-0 text-muted"><b className="text-text">{fmt(f.from, { name: from.name, n: from.textures })}</b><br />{f.fromHint}</p>}
         <div><Label htmlFor="pack-name">{f.name}</Label><Input id="pack-name" autoFocus maxLength={48} value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div><Label htmlFor="pack-desc">{f.description}</Label><Input id="pack-desc" maxLength={120} placeholder={f.descriptionHint} value={description} onChange={(e) => setDescription(e.target.value)} /></div>

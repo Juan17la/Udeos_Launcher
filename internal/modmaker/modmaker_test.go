@@ -199,6 +199,7 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 			box = [6]float64{4, 0, 4, 12, 16, 12}
 		}
 		e := s.block(t, m, "points_"+strings.ToLower(string(facing)), work("block", models.Part{Elements: []models.Element{cube([3]float64(box[:3]), [3]float64(box[3:]))}, Solid: [][6]float64{box}}))
+		e.Falls, e.Slippery, e.Water = facing == "away", facing == "away", facing == "away" || facing == "wall" || facing == "pillar"
 		e.Facing, e.Interactable, e.Events = facing, true, []Event{{On: "placed", Do: []Step{{Is: "setBlock", Block: "minecraft:gold_block", Where: "front"}}}}
 		if err := s.SaveElement(m.ID, e); err != nil {
 			t.Fatal(err)
@@ -220,6 +221,24 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		if err := s.SaveElement(m.ID, e); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// Blocks that redstone makes take each other's place: a light, and two that would never end.
+	for id, swap := range map[string]struct{ on, to string }{"light": {"redstoneOn", "lit"}, "lit": {"redstoneOff", "light"}, "flip": {"redstoneOn", "flop"}, "flop": {"redstoneOn", "flip"}} {
+		e := s.block(t, m, id, shapes["wire"])
+		e.Interactable, e.Events = true, []Event{{On: swap.on, Do: []Step{{Is: "add", Number: "swaps", N: 1}, {Is: "setBlock", Block: "ruby_mod:" + swap.to, Where: "here"}}}}
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sand := s.block(t, m, "powder", shapes["ruby_block"])
+	sand.Falls = true
+	if err := s.SaveElement(m.ID, sand); err != nil {
+		t.Fatal(err)
+	}
+	reef := s.block(t, m, "reef", shapes["wire"])
+	reef.Water, reef.Interactable, reef.Events = true, true, []Event{{On: "redstoneOn", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}}
+	if err := s.SaveElement(m.ID, reef); err != nil {
+		t.Fatal(err)
 	}
 	for _, where := range slices.Sorted(maps.Keys(grounds)) {
 		e := s.block(t, m, where+"_ore", shapes["ruby_block"])
@@ -481,6 +500,36 @@ func TestFacing(t *testing.T) {
 	if got, err := s.Problems(m.ID); err != nil || !slices.Contains(got, Problem{"sofa", "largeFacing", ""}) || !slices.Contains(got, Problem{"sofa", "largeOre", ""}) {
 		t.Errorf("a large block that lies like a log and is an ore: %v, %v", got, err)
 	}
+	// Nobody wakes an ore up, so it cannot do something every few seconds: neither by an event nor by its own code.
+	ore := all[slices.IndexFunc(all, func(e Element) bool { return e.ID == "end_ore" })]
+	ore.Interactable, ore.Events = true, []Event{{On: "timer", Seconds: 1, Do: []Step{{Is: "add", Number: "seconds", N: 1}}}}
+	if err := s.SaveElement(m.ID, ore); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Problems(m.ID); err != nil || !slices.Contains(got, Problem{"end_ore", "oreTimer", ""}) {
+		t.Errorf("an ore with a timer: %v, %v", got, err)
+	}
+	ore.Events[0] = Event{On: "redstoneOn", Do: ore.Events[0].Do}
+	if err := s.SaveElement(m.ID, ore); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Problems(m.ID); err != nil || slices.ContainsFunc(got, func(p Problem) bool { return p.Code == "oreTimer" }) {
+		t.Errorf("an ore with another event: %v, %v", got, err)
+	}
+	code := filepath.Join(s.Dir(m.ID), "src/main/java/com/_new/ruby_mod/block/NetherOreBlock.java")
+	write(t, code, "class NetherOreBlock { public void everyTick(Event event) {} }")
+	if got, err := s.Problems(m.ID); err != nil || !slices.Contains(got, Problem{"nether_ore", "oreTimer", ""}) {
+		t.Errorf("an ore with a timer in code: %v, %v", got, err)
+	}
+	_ = os.Remove(code)
+	// What a block that falls remembers would be lost.
+	sofa.Facing, sofa.Ore, sofa.Falls = "player", Ore{}, true
+	if err := s.SaveElement(m.ID, sofa); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Problems(m.ID); err != nil || !slices.Equal(got, []Problem{{"sofa", "largeMore", ""}, {"sofa", "fallsMemory", ""}}) && !slices.Equal(got, []Problem{{"sofa", "fallsMemory", ""}, {"sofa", "largeMore", ""}}) {
+		t.Errorf("a large block with a memory that falls: %v, %v", got, err)
+	}
 	for _, bad := range []Ore{{Where: "moon", Veins: 1, Size: 3}, {Where: "end", Size: 3}, {Where: "end", Veins: 1, Size: 2}, {Where: "end", Veins: 1, Size: 3, Low: 20, High: 10}} {
 		if bad.check() == nil {
 			t.Errorf("%+v was let through", bad)
@@ -505,7 +554,7 @@ func TestProblems(t *testing.T) {
 			t.Errorf("no %v in %v", want, got)
 		}
 	}
-	if len(got) != 22 { // the ruby is used by nearly everything
+	if len(got) != 21 { // the ruby is used by nearly everything
 		t.Errorf("%d problems: %v", len(got), got)
 	}
 	// "When eaten" of something nobody can eat.
@@ -521,6 +570,126 @@ func TestProblems(t *testing.T) {
 	write(t, filepath.Join(s.Dir(m.ID), "src/main/java/com/_new/ruby_mod/item/WandItem.java"), "class WandItem { /* drinks */ }")
 	if got, _ := s.Problems(m.ID); slices.Contains(got, want) {
 		t.Error("its own code may make it something to drink")
+	}
+}
+
+// Events and links go on with a piece of a GUI that is called something else in the library, and say once which one they miss.
+func TestRenamedPieces(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	generate(t, s, m)
+	find := func(id string) Element {
+		all, err := s.Elements(m.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all[slices.IndexFunc(all, func(e Element) bool { return e.ID == id })]
+	}
+	press, every := find("press"), find("every")
+	design, _ := s.Guis.Get(press.Gui)
+	edit := func(names map[string]string) {
+		t.Helper()
+		w := design.Work
+		w.Pieces = slices.Clone(w.Pieces)
+		for i, p := range w.Pieces {
+			if names[p.Name] != "" {
+				w.Pieces[i].Name, w.Pieces[i].X = names[p.Name], p.X+2
+			}
+		}
+		if err := s.Guis.Save(press.Gui, w); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := files(t, filepath.Join(s.Dir(m.ID), "src", "main"))
+	edit(map[string]string{"input": "ore", "output": "input", "progress": "arrow", "power": "engine", "start": "go", "note": "memo"})
+	if p, err := s.Problems(m.ID); err != nil || len(p) > 0 {
+		t.Fatalf("after renaming six pieces: %v, %v", p, err)
+	}
+	now := find("press")
+	if want := map[string]string{"engine": "is_on", "arrow": "progress"}; !maps.Equal(now.Links, want) {
+		t.Errorf("links: %v", now.Links) // the bar shows the number the events fill, which worlds have too
+	}
+	pressed, full, text := now.Events[0], now.Events[1], now.Events[5].Do[0].Text
+	if pressed.Piece != "go" || pressed.If[0].Slot != "press/ore" || pressed.Do[0].Slot != "press/ore" || full.Do[0].Slot != "press/input" || now.Events[2].Piece != "ore" || now.Events[3].Piece != "input" {
+		t.Errorf("events: %+v", now.Events)
+	}
+	if full.Number != "progress" || !strings.HasPrefix(text, "Bye {memo} {made}") {
+		t.Errorf("%s, %s", full.Number, text)
+	}
+	if got := fmt.Sprintf("%+v", find("every")); got != strings.ReplaceAll(fmt.Sprintf("%+v", every), "press/input", "press/ore") {
+		t.Errorf("another element's events: %s", got)
+	}
+	generate(t, s, m)
+	if raw := files(t, filepath.Join(s.Dir(m.ID), "src", "generated"))["java/com/_new/ruby_mod/gui/PressGuiBase.java"]; !strings.Contains(raw, `Way.RIGHT, 100, "progress")`) {
+		t.Errorf("the bar shows another number:\n%s", raw)
+	}
+	if after := files(t, filepath.Join(s.Dir(m.ID), "src", "main")); !maps.Equal(before, after) {
+		t.Error("something in src/main changed")
+	}
+	edit(nil) // and back
+	if now := find("press"); !maps.Equal(now.Links, press.Links) || fmt.Sprintf("%+v", now.Events) != fmt.Sprintf("%+v", press.Events) {
+		t.Errorf("renamed back: %+v", now)
+	}
+
+	// A bar nothing fills yet is simply called something else, and so is its number.
+	press.Links["heat"] = "total" // left by a piece that was deleted
+	if err := s.SaveElement(m.ID, press); err != nil {
+		t.Fatal(err)
+	}
+	w := design.Work
+	w.Pieces = append(slices.Clone(w.Pieces), guis.Piece{Name: "bar", Kind: "bar", X: 1, Y: 1, W: 9, H: 9, Dir: "up", Shape: "bar", Max: 10})
+	for _, name := range []string{"bar", "heat"} {
+		if err := s.Guis.Save(press.Gui, w); err != nil {
+			t.Fatal(err)
+		}
+		if p, err := s.Problems(m.ID); err != nil || len(p) > 0 { // takes the copy, as opening the mod does
+			t.Fatal(p, err)
+		}
+		if name == "heat" {
+			delete(press.Links, "heat")
+		}
+		if now := find("press"); !maps.Equal(now.Links, press.Links) {
+			t.Errorf("a bar called %s: %v", name, now.Links)
+		}
+		g, _ := s.Guis.Get(press.Gui)
+		w = g.Work
+		w.Pieces[len(w.Pieces)-1].Name = "heat"
+	}
+
+	// One that is deleted is missed once by each element that used it, however often.
+	w = design.Work
+	w.Pieces = slices.DeleteFunc(slices.Clone(w.Pieces), func(p guis.Piece) bool { return p.Name == "input" })
+	if err := s.Guis.Save(press.Gui, w); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Problems(m.ID); !slices.Equal(got, []Problem{{"every", "eventPiece", "input"}, {"press", "eventPiece", "input"}}) {
+		t.Errorf("without the input: %v", got)
+	}
+}
+
+// Every GUI has pictures of its own, whatever the others are called.
+func TestGuiPictures(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	other, err := s.Guis.Create("New", "Other", guis.Work{W: 16, H: 16, Look: json.RawMessage(`{}`), PNG: picOf(10), Background: picOf(20), Filled: picOf(30)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := s.AddElement(m.ID, "gui", "press_filled", "Full press")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Gui = other.ID
+	if err := s.SaveElement(m.ID, e); err != nil {
+		t.Fatal(err)
+	}
+	generate(t, s, m)
+	all := files(t, filepath.Join(s.Dir(m.ID), "src", "generated"))
+	for name, want := range map[string]string{"press": pic(), "press-filled": pic(), "press_filled": picOf(20), "press_filled-filled": picOf(30)} {
+		if got := base64.StdEncoding.EncodeToString([]byte(all["resources/assets/ruby_mod/textures/gui/"+name+".png"])); got != want {
+			t.Errorf("%s.png is another picture, or none", name)
+		}
+	}
+	if !strings.Contains(all["java/com/_new/ruby_mod/gui/GuiScreen.java"], `"-filled.png"`) {
+		t.Error("the game looks for the full bars somewhere else")
 	}
 }
 
@@ -576,6 +745,9 @@ func TestNothingUnsafeGetsIn(t *testing.T) {
 		t.Error("two files that differ only in capitals")
 	}
 	good, _ := s.AddElement(m.ID, "block", "good", "x")
+	if good.Drop.Fortune || good.Drop.Silk {
+		t.Error("a new block that drops another one would give more of it with Fortune")
+	}
 	for name, fn := range map[string]func(*Element){
 		"sound":     func(e *Element) { e.Sound = "wood); evil(" },
 		"tab":       func(e *Element) { e.Tab = "x" },

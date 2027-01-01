@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, copyText } from '../../api/bridge'
 import Button from '../../components/atoms/Button'
 import { Input, Label } from '../../components/atoms/Field'
@@ -15,7 +15,8 @@ import { fmt } from '../../i18n/format'
 import { messageOf } from '../../utils/errors'
 import { freeId, idFrom } from '../../utils/modIds'
 import { lowRes, compose, docOf } from '../../utils/pixels'
-import { readPicture, toPNG } from '../../utils/picture'
+import { encodeAway } from '../../utils/encodeAway'
+import { overPainted, readPicture, toPNG } from '../../utils/picture'
 import { intoView } from '../../utils/scroll'
 import type { EditorList, GameItem, MadeGui, MadeModel, ModBuild, ModElement, ModElementKind, ModInfo, ModProject, ModSpot } from '../../api/types'
 import { lastSave } from '../development/useTexture'
@@ -25,7 +26,7 @@ import GuiForm from '../guis/GuiForm'
 import { ChangedDialog, CodePanel, EditorDialog, RestoreDialog } from './Code'
 import ElementForm, { usersOf } from './ElementForm'
 import { knownNumbers } from './Events'
-import { ElementIcon, gameItems, IdHint, nameOf, type Art } from './parts'
+import { ElementIcon, gameItems, IdHint, nameIn, nameOf, type Art } from './parts'
 import PicturePainter from './PicturePainter'
 
 const KINDS: ModElementKind[] = ['block', 'item', 'mob', 'gui', 'recipe']
@@ -62,6 +63,9 @@ export default function ModEditor({ id }: { id: string }) {
   const [note, setNote] = useState<{ text: string; folder?: boolean; path?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const busy = useSignal(building), ended = useSignal(outcome)
+  /** What opened the painter: the keyboard goes back to it. */
+  const opener = useRef<Element | null>(null)
+  useLayoutEffect(() => { if (painting) return; if (opener.current instanceof HTMLElement) opener.current.focus(); opener.current = null }, [painting])
   const setOpen = (el: string | null) => { setOpenId(el); setPainting(false); if (el) lastOpen.set(id, el); else lastOpen.delete(id) }
 
   // ── Loading ──
@@ -158,7 +162,9 @@ export default function ModEditor({ id }: { id: string }) {
     try {
       const f = await api.PickImage()
       if (!f.url || !element) return
-      await api.SaveModPicture(id, element.id, await smallPNG(f.url, 64), '')
+      const d = lowRes(docOf(await readPicture(f.url), ''), 64), img = { w: d.w, h: d.h, px: compose(d) }, was = await api.GetModPicture(id, element.id)
+      const { png, layers } = was.png ? await encodeAway(await overPainted(was, img, f.name.slice(0, 32) || t.dev.editor.image, t.dev.editor.base)) : { png: toPNG(img), layers: '' }
+      await api.SaveModPicture(id, element.id, png, layers)
       change({ ...element, picture: 'own', model: '' }); await loadPictures(); await flush()
       setPictures((p) => new Map(p)) // the same item, another picture
     } catch (e) { setError(messageOf(e)) }
@@ -191,7 +197,7 @@ export default function ModEditor({ id }: { id: string }) {
       {!mod.trusted && <div role="status" className="flex items-center gap-4 px-4 py-3 bg-panel-2 edged [--edge:var(--color-gold)]"><span className="flex-1 text-[13px]"><b>{m.trust.text}</b> {m.trust.hint}</span><Button size="sm" variant="secondary" onClick={() => api.TrustMod(id).then(refresh, (e) => setError(messageOf(e)))}>{m.trust.allow}</Button></div>}
 
       <div className="flex-1 min-h-0 flex gap-4 p-1">
-        <aside className="panel flex-none w-56 min-h-0 flex flex-col gap-3 p-3" aria-label={mod.name}>
+        <aside className={`panel flex-none w-56 min-h-0 flex flex-col gap-3 p-3 ${element && painting ? 'max-[1099px]:hidden' : ''}`} aria-label={mod.name}>
           <Input icon={<Search />} aria-label={m.find} placeholder={m.find} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 flex flex-col gap-3">
             {KINDS.map((k) => { const l = mod.elements.filter((e) => e.kind === k && nameOf(e).toLowerCase().includes(words)); return l.length > 0 && <section key={k}><h6 className="mb-1 px-2">{m.kinds[k]}</h6><ul className="m-0 p-0.5 list-none">{l.map(row)}</ul></section> })}
@@ -199,16 +205,20 @@ export default function ModEditor({ id }: { id: string }) {
           <button type="button" aria-current={open === CODE || undefined} onClick={() => setOpen(CODE)} className={`flex items-center gap-2.5 h-9 px-2 text-left text-[13px] cursor-pointer ${open === CODE ? 'selected' : 'bg-transparent hover:bg-idle'}`}><Code size={16} /><span className="flex-1 truncate">{m.code.title}</span>{mod.code.files.length + mod.code.locked.length > 0 && <span className="font-mono text-xs text-muted">{mod.code.files.length + mod.code.locked.length}</span>}</button>
           <div className="grid grid-cols-2 gap-2.5">{KINDS.map((k) => <Button key={k} size="sm" variant="idle" className="px-1! last:col-span-2" title={m.add[k]} aria-label={m.add[k]} onClick={() => setDialog({ add: k })}><Plus />{m.one[k]}</Button>)}</div>
         </aside>
-        {element && painting ? <PicturePainter key={element.id + painting} mod={id} id={painting === 'worn' ? `${element.id}-worn` : element.id} start={painting === 'worn' ? `assets/minecraft/textures/entity/equipment/${element.gear.what === 'leggings' ? 'humanoid_leggings' : 'humanoid'}/iron.png` : undefined} name={nameOf(element)} onDone={async () => { setPainting(false); await loadPictures(); refresh() }} />
-          : <section key={open} className="panel flex-1 min-w-0 min-h-0 overflow-y-auto p-5">
+        {element && painting && <PicturePainter key={element.id + painting} mod={id} id={painting === 'worn' ? `${element.id}-worn` : element.id} worn={painting === 'worn'} title={fmt(painting === 'worn' ? m.picture.titleWorn : m.picture.title, { name: nameOf(element) })}
+          start={painting === 'worn' ? { path: `assets/minecraft/textures/entity/equipment/${element.gear.what === 'leggings' ? 'humanoid_leggings' : 'humanoid'}/iron.png` } : element.picture && element.picture !== 'own' ? { path: element.picture, instead: true } : undefined}
+          onTouched={() => { if (painting === 'picture' && element.picture !== 'own') change({ ...element, picture: 'own', model: '' }) }} onSaved={loadPictures} onDone={async () => { setPainting(false); await loadPictures(); refresh() }} />}
+        {/* Out of sight while painting, so everything in it is as it was after that. */}
+        <section key={open} hidden={!!(element && painting)} className="panel flex-1 min-w-0 min-h-0 overflow-y-auto p-5">
               {open === CODE ? <CodePanel mod={mod} onOpen={openCode} onRestore={(restore) => setDialog({ restore })} onEditor={async () => { try { setDialog({ editors: await api.ListEditors() }) } catch (e) { setError(messageOf(e)) } }} /> : element ? <ElementForm element={element} art={art} library={library} problems={mod.problems.filter((p) => p.element === element.id)} onChange={change} onDelete={() => setDialog('remove')} onImage={addImage}
                 guiLibrary={guiLibrary} onNewGui={() => setNewGui({})} onEditGui={async (x) => { await flush(); go({ name: 'guiEditor', id: x }) }}
                 locked={mod.code.locked.filter((f) => f.element === element.id)} onRestore={(restore) => setDialog({ restore })}
                 events={{ code: mod.code.events.filter((s) => s.element === element.id), onWrite: (on) => writeEvent(element.id, on), onOpenCode: openCode, library: guiLibrary, numbers, onAddGui: addGui, onNewGui: (then) => setNewGui({ then }) }}
-                onPaint={(worn) => { if (worn) { setPainting('worn'); return } if (element.picture !== 'own' || element.model) change({ ...element, picture: 'own', model: '' }); setPainting('picture') }}
+                // One of the game's pictures stays until something is painted on it.
+                onPaint={(worn) => { opener.current = document.activeElement; if (!worn && (!element.picture || element.model)) change({ ...element, picture: 'own', model: '' }); setPainting(worn ? 'worn' : 'picture') }}
                 onEditModel={async (x) => { await flush(); go({ name: 'modelEditor', id: x }) }} />
                 : <p className="m-0 h-full flex items-center justify-center text-center text-muted">{mod.elements.length ? m.pick : m.empty}</p>}
-            </section>}
+            </section>
       </div>
 
       {note && <StatusMessage kind="success" className="fixed bottom-5 right-8 z-60 w-96" headline={note.text} onDismiss={() => setNote(null)}
@@ -226,7 +236,7 @@ export default function ModEditor({ id }: { id: string }) {
         await flush(); go({ name: 'guiEditor', id: gui })
       }} />}
       {dialog === 'remove' && element && <ConfirmDialog danger title={fmt(m.element.removeTitle, { name: nameOf(element) })} confirmLabel={t.common.delete} onClose={() => setDialog(null)}
-        body={[m.element.removeBody, usersOf(element.id, mod.modId, mod.elements).length > 0 && fmt(m.element.used, { list: usersOf(element.id, mod.modId, mod.elements).join(', ') })].filter(Boolean).join(' ')}
+        body={[m.element.removeBody, usersOf(element.id, mod.modId, mod.elements, t).length > 0 && fmt(m.element.used, { list: usersOf(element.id, mod.modId, mod.elements, t).join(', ') })].filter(Boolean).join(' ')}
         onConfirm={async () => { setDialog(null); await flush(); try { await api.DeleteModElement(id, element.id); setOpen(null) } catch (e) { setError(messageOf(e)) } load() }} />}
       {ended?.id === id && !busy && <FailedDialog build={ended.build} error={ended.error} mod={mod} onOpen={(e) => { outcome.set(null); setOpen(e) }} onCode={openCode} onClose={() => outcome.set(null)} />}
     </main>
@@ -293,7 +303,7 @@ function InfoDialog({ mod, exporting, onClose, onDone }: { mod: ModProject; expo
 function FailedDialog({ build: b, error, mod, onOpen, onCode, onClose }: { build?: ModBuild; error?: string; mod: ModProject; onOpen: (element: string) => void; onCode: (at: ModSpot) => void; onClose: () => void }) {
   const { t } = useApp()
   const m = t.mods, f = m.failed
-  const name = (id: string) => { const e = mod.elements.find((x) => x.id === id); return e ? nameOf(e) : id }
+  const name = (id: string) => { const e = mod.elements.find((x) => x.id === id); return e ? nameIn(e, t) : id }
   const show = (id: string) => mod.elements.some((x) => x.id === id) && <Button size="sm" variant="idle" onClick={() => onOpen(id)}>{f.show}</Button>
   const line = (key: number, id: string, title: string, detail: string, more?: ReactNode) => <li key={key} className="flex items-center gap-3 px-3 py-2 bg-panel-2 edged"><span className="flex-1 min-w-0"><b className="block">{title}</b><span className="text-[13px] break-words">{detail}</span></span>{more}{show(id)}</li>
   return (

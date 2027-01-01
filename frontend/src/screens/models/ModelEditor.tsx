@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { api, gameTextureURL, onFileDrop } from '../../api/bridge'
 import Button from '../../components/atoms/Button'
 import { Checkbox } from '../../components/atoms/Field'
-import { Copy, Download, Fit, Folder, Merge, MirrorX, Move, Plus, Redo, Reset, Trash, Turn, Undo, ZoomIn } from '../../components/atoms/icons'
+import { Copy, Download, Fit, Folder, Merge, MirrorX, Move, Plus, Redo, Reset, Trash, Turn, Undo, X, ZoomIn } from '../../components/atoms/icons'
 import BackButton from '../../components/molecules/BackButton'
 import ErrorMessage from '../../components/molecules/ErrorMessage'
 import SegmentedControl from '../../components/molecules/SegmentedControl'
@@ -12,10 +12,9 @@ import { signal } from '../../hooks/useSignal'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
 import { messageOf } from '../../utils/errors'
-import { addCube, cover, fits, gameFace, group, isLocked, membersOf, mirror, move, paste, rebuild, remove, sideOn, SIDES, ungroup, withCube, type Model, type Picked, type Side, type Source, type Vec } from '../../utils/model'
+import { addCube, cover, fits, gameFace, group, isLocked, membersOf, mirror, move, movesIn, paste, pickMore, rebuild, remove, sideOn, SIDES, takers, ungroup, withCube, type Model, type Picked, type Side, type Source, type Vec } from '../../utils/model'
 import { pretty } from '../../utils/format'
-import { frameOf } from '../../utils/model3d'
-import { momentsOf, moveKeys, TICK } from '../../utils/mob'
+import { animationWord, momentsOf, moveKeys, TICK } from '../../utils/mob'
 import { readPicture } from '../../utils/picture'
 import { addLayer, fitFloat, type Doc, type Image, type Point } from '../../utils/pixels'
 import { DropArea } from '../instance/TabParts'
@@ -34,7 +33,7 @@ import ModelForm from './ModelForm'
 import Stage, { type BuildTool, type StageControls } from './Stage'
 import Timeline from './Timeline'
 import type { MadeModel } from '../../api/types'
-import { MODEL, readGameTextures, useGameTextures } from './work'
+import { gamePaint, MODEL, useGameTextures } from './work'
 
 const NOTHING: Picked = { cubes: [] }
 const BUILD_KEYS: Record<BuildTool, string> = { move: 'V', size: 'S', turn: 'R' }
@@ -59,7 +58,9 @@ export default function ModelEditor({ id }: { id: string }) {
   const [picking, setPicking] = useState(false), [parts, setParts] = useState<Side[]>([])
   const [renaming, setRenaming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ kind: 'success' | 'error'; text: string; folder?: boolean } | null>(null)
+  const [note, setNote] = useState<{ kind: 'neutral' | 'success' | 'error'; text: string; folder?: boolean; /** What was made can be undone, while nothing else was. */ undo?: Doc } | null>(null)
+  /** What was picked when it was not clear which group the cubes go to. */
+  const [asking, setAsking] = useState<Picked | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [hover] = useState(() => signal<Point | null>(null))
   /** The open animation, and the moment of it that shows. */
@@ -108,7 +109,7 @@ export default function ModelEditor({ id }: { id: string }) {
   const pick = (cube: number | null, more: boolean) => {
     if (cube === null) { if (!more) setPicked(NOTHING); return }
     if (step === 'animate') { const g = model!.cubes.find((c) => c.id === cube)?.group; if (g === undefined) refuse(e.animate.loose); else setPicked({ cubes: [], group: g }); return }
-    setPicked((p) => (more && p.group === undefined ? { cubes: p.cubes.includes(cube) ? p.cubes.filter((x) => x !== cube) : [...p.cubes, cube] } : { cubes: [cube] }))
+    setPicked((p) => (more ? pickMore(model!, p, [cube]) : { cubes: [cube] }))
   }
   const stop = () => setPlaying(false)
   const go = (v: typeof step) => { stop(); setStep(v); if (v === 'animate') { if (tool === 'size') setTool('turn'); if (picked.group === undefined) setPicked(NOTHING) } }
@@ -117,7 +118,20 @@ export default function ModelEditor({ id }: { id: string }) {
     paste: (from: Doc, what: Picked) => { const p = paste(model!, from, what); if (p.sources.size && change(p.model, p.sources)) { setPicked(p.picked); setTool('move') } },
     copy: () => { if (any) act.paste(tex.base()!, picked) },
     mirror: () => { if (any && !locked) { const r = mirror(model!, tex.base()!, picked); change(r.model, r.sources) } },
-    join: () => { if (picked.group !== undefined) { change(ungroup(model!, picked.group)); setPicked(NOTHING) } else if (any && !locked) { const g = group(model!, picked, `${e.group} ${model!.groups.length + 1}`); if (!g) refuse(e.joinMoving); else if (g.model === model || change(g.model)) setPicked(g.picked) } },
+    join: (into?: number) => {
+      if (!any || locked) return
+      const g = group(model!, picked, `${e.group} ${model!.groups.length + 1}`, into)
+      if (g) { if (g.model === model || change(g.model)) setPicked(g.picked) }
+      else if (takers(model!, picked).length) setAsking(picked)
+      else refuse(e.joinMoving)
+    },
+    split: () => {
+      const g = model!.groups.find((x) => x.id === picked.group), { animations, look } = movesIn(model!, g!), name = g!.name
+      if (!change(ungroup(model!, g!.id))) return
+      setPicked(NOTHING)
+      const lost = [animations.length && fmt(e.lostMoves, { name, list: animations.map((a) => animationWord(t.mods.mob.states, a)).join(', ') }), look && fmt(e.lostLook, { name })].filter(Boolean)
+      if (lost.length) setNote({ kind: 'neutral', text: lost.join(' '), undo: tex.base()! })
+    },
     remove: () => { if (any && !locked && change(remove(model!, picked))) setPicked(NOTHING) },
   }
   const place = async (get: () => Promise<{ name: string; url: string }>) => {
@@ -141,10 +155,9 @@ export default function ModelEditor({ id }: { id: string }) {
     setFinding(null)
   }
   const takeGame = (path: string) => take(async () => {
-    const { pictures, animated } = await readGameTextures([path]), img = pictures.get(path)
+    const img = await gamePaint(path)
     if (!img) throw new Error(e.texture.unread)
-    const { w, h } = frameOf(img, animated.has(path))
-    return { name: pretty(path), url: gameTextureURL(path), img: { w, h, px: img.px.subarray(0, w * h * 4) } }
+    return { name: pretty(path), url: gameTextureURL(path), img }
   }, finding)
   /** Puts it on some sides of these cubes, or on every side that shows. */
   const put = (cubes: number[], only: Side[] = [], what = texture!) => {
@@ -227,6 +240,7 @@ export default function ModelEditor({ id }: { id: string }) {
   /** The side goes from the game's texture to the player's own paint, which was there all along. */
   const paintSide = () => { const s = notMine!; setNotMine(null); change(withCube(model!, s.id, (c) => ({ ...c, faces: { ...c.faces, [s.side]: {} } }))) }
 
+  const places = step === 'build' && model && asking === picked ? takers(model, picked) : []
   const animate = moving === undefined ? null : { id: moving, time, onGrab: stop }
   const problem = error ?? tex.error
   if (!info || !model || !tex.doc) return <main className="flex flex-col px-8 pb-6"><BackButton inner="px-0!" />{problem && <ErrorMessage message={problem} action={<Button variant="idle" size="sm" onClick={back}>{t.common.close}</Button>} />}</main>
@@ -256,12 +270,13 @@ export default function ModelEditor({ id }: { id: string }) {
             {tile('add', <Plus size={17} />, e.add, e.add, act.add)}
             {tile('copy', <Copy size={17} />, e.copy, `${e.copy} (Ctrl+D)`, act.copy, undefined, !any)}
             {tile('mirror', <MirrorX size={17} />, e.mirror, e.mirrorHint, act.mirror, undefined, !any || locked)}
-            {tile('join', picked.group === undefined ? <Folder size={17} /> : <Merge size={17} />, picked.group === undefined ? e.join : e.split, picked.group === undefined ? e.joinHint : e.split, act.join, undefined, !any || locked)}
+            {tile('join', picked.group === undefined ? <Folder size={17} /> : <Merge size={17} />, picked.group === undefined ? e.join : e.split, picked.group === undefined ? e.joinHint : e.split, () => (picked.group === undefined ? act.join() : act.split()), undefined, !any || locked)}
             {tile('remove', <Trash size={17} />, e.remove, `${e.remove} (Del)`, act.remove, undefined, !any || locked)}</>}
           </nav>
         )}
         <section className="@container flex-1 min-w-0 min-h-0 flex flex-col gap-2.5">
           {notMine && step === 'paint' && <div className="flex items-center gap-3 pl-3 pr-2 py-1.5 bg-panel-2 edged" role="status"><span className="flex-1 text-[13px] font-semibold">{e.notYours}</span><Button size="sm" variant="primary" onClick={paintSide}>{e.paintIt}</Button></div>}
+          {places.length > 1 && <div className="flex flex-wrap items-center gap-2.5 pl-3 pr-2 py-1.5 bg-panel-2 edged" role="status"><span className="flex-1 min-w-40 text-[13px] font-semibold">{e.joinWhere}</span>{places.map((g) => <Button key={g.id} size="sm" variant="secondary" onClick={() => act.join(g.id)}><Folder size={13} />{g.name}</Button>)}<Button size="sm" square variant="ghost" title={t.common.cancel} aria-label={t.common.cancel} onClick={() => setAsking(null)}><X size={12} /></Button></div>}
           <DropArea className="@container flex-1 min-h-0 grid">
             <div className={`min-h-0 grid gap-3 ${step === 'paint' ? '@min-[440px]:grid-cols-2 @max-[439px]:grid-rows-2' : ''}`}>
               {step === 'paint' && <div className="relative well overflow-hidden min-w-0 min-h-0"><PixelCanvas tex={tex} painter={brush} template={null} unit={1} guides={false} game={false} art={null} grid={grid} repeat={false} controls={canvas} hover={hover} partAt={() => null} label={info.name} /></div>}
@@ -270,7 +285,7 @@ export default function ModelEditor({ id }: { id: string }) {
           </DropArea>
           {moves && <Timeline model={model} animation={moves} group={picked.group} time={time} playing={playing} onPlay={setPlaying} onGroup={(group) => setPicked({ cubes: [], group })} onMove={(group, from, to) => change(moveKeys(model, moves.id, group, from, to))} onRemove={(group, t) => change(moveKeys(model, moves.id, group, t, null))} />}
           <div className="flex items-center gap-4 min-h-8 text-xs text-muted">
-            <span className="flex-1 min-w-0">{step === 'build' ? e.hint : step === 'animate' ? e.animate.hint : picking ? e.fillCubes.how : texture ? e.texture.how : d.editor.hint3d}</span>
+            <span className="flex-1 min-w-0">{step === 'build' ? e.hint : step === 'animate' ? e.animate.hint : picking ? e.fillCubes.how : texture ? e.texture.how : `${d.editor.hint3d}. ${e.onlySides}`}</span>
             {step === 'paint' && <Checkbox className="text-xs! gap-1.5!" label={d.editor.gridShort} checked={grid} onChange={(ev) => setGrid(ev.target.checked)} />}
             {(step !== 'paint' || picking) && <Button size="sm" square variant="idle" title={e.focus} aria-label={e.focus} disabled={!any} onClick={() => stage.current?.focus()}><ZoomIn size={14} /></Button>}
             <Button size="sm" square variant="idle" title={e.reset} aria-label={e.reset} onClick={() => { stage.current?.reset(); canvas.current?.fit() }}><Reset size={14} /></Button>
@@ -284,7 +299,7 @@ export default function ModelEditor({ id }: { id: string }) {
           </>}
         </aside>
       </div>
-      {note && <StatusMessage kind={note.kind} className="fixed bottom-5 right-8 z-60 w-88" headline={note.text} detail={note.folder && <span className="block mt-2"><Button size="sm" variant="idle" onClick={() => api.OpenDownloads()}>{d.openFolder}</Button></span>} onDismiss={() => setNote(null)} />}
+      {note && (!note.undo || note.undo === tex.doc) && <StatusMessage kind={note.kind} className="fixed bottom-5 right-8 z-60 w-88" headline={note.undo ? <span className="flex items-center justify-between gap-3">{note.text}<Button size="sm" variant="secondary" onClick={() => { tex.undo(); setNote(null) }}>{t.instance.undo}</Button></span> : note.text} detail={note.folder && <span className="block mt-2"><Button size="sm" variant="idle" onClick={() => api.OpenDownloads()}>{d.openFolder}</Button></span>} onDismiss={() => setNote(null)} />}
       {renaming && <ModelForm model={info} onClose={() => setRenaming(false)} onDone={async () => { setRenaming(false); setInfo(await api.GetModel(id)) }} />}
       {finding && <GameTextureDialog onClose={() => setFinding(null)} onPick={takeGame} onFile={() => take(api.PickImage, finding)} />}
       {choosing && <GameTextureDialog blocks={model.kind === 'block'} onClose={() => setChoosing(null)} onPick={(path) => { const { id: cube, sides } = choosing; setChoosing(null); change(withCube(model, cube, (c) => ({ ...c, faces: { ...c.faces, ...Object.fromEntries(sides.map((s) => [s, gameFace(c, s, path)])) } }))) }} />}

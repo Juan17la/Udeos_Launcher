@@ -1,5 +1,5 @@
 import type { Saved } from './encode'
-import { drawFloat, floatBox, freshPixels, isUntouched, sourceFor, type Doc, type Float, type Image, type Pixels, type Rect } from './pixels'
+import { docOf, drawFloat, floatBox, freshPixels, isUntouched, replaceDoc, sourceFor, type Doc, type Float, type Image, type Pixels, type Rect } from './pixels'
 
 /* Between pictures as files (PNG, data URLs), as pixels, and on a canvas. */
 
@@ -124,3 +124,5 @@ export async function unpackLayers(json: string): Promise<Doc> {
     return { ...l, px, float: { ...rest, src: await readPicture(src) } }
   })) }
 }
+/** A picture in the place of one painted before (as it is saved), which stays under it on hidden layers. base: what its layer is called when it had only one. */
+export const overPainted = async ({ png, layers }: { png: string; layers: string }, img: Image, name: string, base: string): Promise<Doc> => replaceDoc(layers ? await unpackLayers(layers) : docOf(await readPicture(png), base), img, name)

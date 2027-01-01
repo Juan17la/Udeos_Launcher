@@ -150,7 +150,8 @@ export default function PackEditor({ id, texture }: { id: string; texture?: stri
             <div className="flex-1 min-h-0 grid"><TextureBrowser pack={pack} textures={textures} stamps={stamps} filter={filter} onFilter={setFilter} open={last.current} onOpen={openTexture} /></div>
           </div>}
 
-      {note && <StatusMessage kind="success" className="fixed bottom-5 right-8 z-60 w-88" headline={note.headline} detail={note.action && <span className="block mt-2">{note.action}</span>} onDismiss={() => setNote(null)} />}
+      {/* Over the picture while one is open: beside it are the options, and under it the zoom. */}
+      {note && <StatusMessage kind="success" className={`fixed z-60 w-88 ${texture ? 'bottom-20 right-72 min-[1100px]:right-82' : 'bottom-5 right-8'}`} headline={note.headline} detail={note.action && <span className="block mt-2">{note.action}</span>} onDismiss={() => setNote(null)} />}
       {dialog === 'versions' && <VersionsDialog pack={pack} onClose={() => setDialog(null)} onRestored={async () => { setDialog(null); setNote({ headline: d.versions.restored }); setStamps({}); await load(); if (tex.path) tex.open(tex.path) }} />}
       {dialog === 'settings' && <PackForm pack={pack} onClose={() => setDialog(null)} onDone={(p) => { setPack(p); setDialog(null) }} />}
       {dialog === 'size' && tex.path && tex.doc && <SizeDialog pack={id} path={tex.path} w={tex.doc.w} h={tex.doc.h} onClose={() => setDialog(null)} onPick={(w, h) => { tex.commit(resizeDoc(tex.base()!, w, h)); setDialog(null) }} />}

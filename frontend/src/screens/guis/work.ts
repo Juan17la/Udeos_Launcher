@@ -3,9 +3,11 @@ import { api, gameTextureURL } from '../../api/bridge'
 import { barPart, cellsOf, render, type Gui, type Piece } from '../../utils/gui'
 import { canvasOf, loadImg, readPicture, toPNG } from '../../utils/picture'
 import { compose, type Doc, type Image, type Layer } from '../../utils/pixels'
-import type { GuiWork, MadeGui } from '../../api/types'
+import type { GameItem, GuiWork, MadeGui } from '../../api/types'
 import { letters, widthOf, write, type Letters } from '../development/gameArt'
 import type { TextureHome } from '../development/useTexture'
+import { pictureOf } from '../models/work'
+import type { ModArt } from '../mods/parts'
 
 /** The pictures of image pieces, read once each. */
 const read = new Map<string, Promise<Image | null>>()
@@ -52,7 +54,7 @@ export function useSurroundings(g: Gui | undefined, images: Map<string, Image>) 
 export type Pictures = NonNullable<ReturnType<typeof usePictures>>
 
 /** What the game adds by itself: its font, buttons, and items to fill the slots with. Each may be missing. */
-export type GameLook = { font: (color: string) => Letters | null; sprites: Record<'button' | 'button_highlighted' | 'text_field', HTMLImageElement | null>; items: HTMLImageElement[] }
+export type GameLook = { font: (color: string) => Letters | null; sprites: Record<'button' | 'button_highlighted' | 'text_field', HTMLImageElement | null>; items: HTMLImageElement[]; coal: HTMLImageElement | null }
 let look: Promise<GameLook> | null = null
 const SAMPLES = ['diamond', 'iron_ingot', 'apple', 'coal', 'redstone', 'emerald', 'bread', 'gold_ingot', 'stick']
 async function loadLook(): Promise<GameLook> {
@@ -62,12 +64,32 @@ async function loadLook(): Promise<GameLook> {
   const fonts = new Map<string, Letters>()
   return {
     font: (color) => { if (!ascii) return null; if (!fonts.has(color)) fonts.set(color, letters(ascii, [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number])); return fonts.get(color)! },
-    sprites: { button, button_highlighted, text_field }, items: items.filter((i): i is HTMLImageElement => !!i),
+    sprites: { button, button_highlighted, text_field }, items: items.filter((i): i is HTMLImageElement => !!i), coal: items[SAMPLES.indexOf('coal')],
   }
 }
 export function useGameLook(): GameLook | null {
   const [got, setGot] = useState<GameLook | null>(null)
   useEffect(() => { let off = false; (look ??= loadLook()).then((l) => { if (!off) setGot(l) }); return () => { off = true } }, [])
+  return got
+}
+
+type Picture = HTMLImageElement | HTMLCanvasElement
+/** Pictures of the only items some slots take, the game's and those of the mods it is in. One without a picture is missing. */
+export function useAccepted(g: Gui | undefined, items: GameItem[] | null, mods: ModArt[]): Map<string, Picture> {
+  const [got, setGot] = useState<Map<string, Picture>>(new Map()), ids = [...new Set(g?.pieces.flatMap((p) => p.accepts ?? []))].join('\n')
+  useEffect(() => {
+    let off = false
+    const one = async (id: string): Promise<Picture> => {
+      const art = mods.find((x) => id.startsWith(`${x.art.modId}:`))?.art, e = art?.elements.find((x) => id === `${art.modId}:${x.id}`), model = e?.model && art!.models.get(e.model)
+      if (model) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d')!.putImageData(await pictureOf(model, 64, 64), 0, 0); return c }
+      const path = e ? e.picture : items?.find((x) => x.id === id)?.texture
+      const src = e?.picture === 'own' ? art!.pictures.get(e.id) : path && gameTextureURL(path)
+      if (!src) throw new Error('no picture')
+      return loadImg(src)
+    }
+    Promise.all(ids.split('\n').filter(Boolean).map((id) => one(id).then((p): [string, Picture][] => [[id, p]], () => []))).then((l) => { if (!off) setGot(new Map(l.flat())) })
+    return () => { off = true }
+  }, [ids, items, mods])
   return got
 }
 
@@ -77,7 +99,7 @@ function framed(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y
   for (const [sx, dx, sw, dw] of cut(w, img.width)) for (const [sy, dy, sh, dh] of cut(h, img.height)) if (dw > 0 && dh > 0) g.drawImage(img, sx, sy, sw, sh, x + dx * k, y + dy * k, dw * k, dh * k)
 }
 
-export type State = { /** Stored numbers, by name. */ values: Record<string, number>; hover?: string | null; /** Items in the slots. */ items: boolean }
+export type State = { /** Stored numbers, by name. */ values: Record<string, number>; hover?: string | null; /** Items in the slots. */ items: boolean; /** Pictures of the ones some slots take (useAccepted). */ accepted?: Map<string, Picture> }
 const words = (g: CanvasRenderingContext2D, art: GameLook | null, text: string, color: string, x: number, y: number, k: number, align: Piece['align'] = 'left') => {
   const font = art?.font(color)
   if (font) { write(g, font, text, x - (align === 'center' ? widthOf(font, text) / 2 : align === 'right' ? widthOf(font, text) : 0) * k, y, k); return }
@@ -104,7 +126,13 @@ export function drawGui(c: CanvasRenderingContext2D, g: Gui, pictures: Pictures,
       if (art?.sprites.text_field) framed(c, art.sprites.text_field, px, py, p.w, p.h, k, 1)
       else { c.fillStyle = '#a0a0a0'; c.fillRect(px, py, p.w * k, p.h * k); c.fillStyle = '#000'; c.fillRect(px + k, py + k, (p.w - 2) * k, (p.h - 2) * k) }
     } else if (state.items && art?.items.length && (p.kind === 'slots' || p.kind === 'inventory')) {
-      cellsOf(p).forEach(([sx, sy], i) => { if (p.kind === 'inventory' ? [1, 4, 6, 12, 27, 30].includes(i) : i % 4 === 0) { const img = art.items[item++ % art.items.length]; c.drawImage(img, x + (sx + 1) * k, y + (sy + 1) * k, 16 * k, 16 * k) } })
+      // Only what the slot would take. One whose picture is not here stays empty.
+      const only = p.role === 'fuel' ? [art.coal] : p.role !== 'output' && p.accepts?.length ? p.accepts.map((a) => state.accepted?.get(a)) : null
+      cellsOf(p).forEach(([sx, sy], i) => {
+        if (p.kind === 'inventory' ? ![1, 4, 6, 12, 27, 30].includes(i) : i % 4) return
+        const img = only ? only[(i / 4) % only.length] : art.items[item++ % art.items.length]
+        if (img) c.drawImage(img, 0, 0, img.width, Math.min(img.width, img.height), x + (sx + 1) * k, y + (sy + 1) * k, 16 * k, 16 * k)
+      })
     }
   }
 }

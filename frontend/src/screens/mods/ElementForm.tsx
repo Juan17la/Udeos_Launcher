@@ -6,7 +6,9 @@ import Dialog from '../../components/molecules/Dialog'
 import SegmentedControl from '../../components/molecules/SegmentedControl'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
+import type { Dict } from '../../i18n/en'
 import { usersOfGui } from '../../utils/events'
+import { putInGround } from '../../utils/ore'
 import type { MadeGui, MadeModel, ModElement, ModOre, ModProblem, ModSpot } from '../../api/types'
 import Fold from '../development/Fold'
 import GameTextureDialog from '../models/GameTextureDialog'
@@ -18,7 +20,7 @@ import Events, { Links, type EventTools } from './Events'
 import { Amount, Choice, FIELDS, Group, Slot } from './fields'
 import GearFields from './GearFields'
 import MobFields from './MobFields'
-import { ElementIcon, Field, ItemDialog, nameOf, type Art } from './parts'
+import { ElementIcon, Field, ItemDialog, nameIn, type Art } from './parts'
 
 /** Languages a name can be given in besides English, which the game falls back to. */
 const LANGUAGES = [['es_es', 'Español (España)'], ['es_mx', 'Español (México)'], ['pt_br', 'Português (Brasil)'], ['fr_fr', 'Français'], ['de_de', 'Deutsch'], ['it_it', 'Italiano']]
@@ -66,7 +68,7 @@ function GuiFields({ element: e, art, guiLibrary, events, onChange, onNewGui, on
     </section>
     {gui && <><Events element={e} art={art} tools={events} onChange={(list) => onChange({ ...e, events: list })} /><Links element={e} art={art} numbers={events.numbers} onChange={(links) => onChange({ ...e, links })} /></>}
     {choosing && <Dialog title={m.chooseGui} width={640} onClose={() => setChoosing(false)} actions={<><Button variant="idle" onClick={() => setChoosing(false)}>{t.common.cancel}</Button><Button variant="secondary" onClick={() => { setChoosing(false); onNewGui() }}><Plus />{t.guis.new}</Button></>}>
-      {guiLibrary.length ? <ul className="m-0 p-1 max-h-80 overflow-y-auto list-none grid gap-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">{guiLibrary.map((g) => <li key={g.id}><button type="button" aria-pressed={g.id === e.gui} onClick={() => { setChoosing(false); onChange({ ...e, gui: g.id }) }} className={`flex flex-col gap-2 w-full p-2 edged cursor-pointer text-left ${g.id === e.gui ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}><GuiPreview gui={g} /><span className="truncate text-[13px] font-semibold">{g.name}</span></button></li>)}</ul> : <p className="m-0 text-muted">{m.noGuis}</p>}
+      {guiLibrary.length ? <ul className="m-0 p-1.5 max-h-80 overflow-y-auto list-none grid gap-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">{guiLibrary.map((g) => <li key={g.id}><button type="button" aria-pressed={g.id === e.gui} onClick={() => { setChoosing(false); onChange({ ...e, gui: g.id }) }} className={`flex flex-col gap-2 w-full p-2 edged cursor-pointer text-left ${g.id === e.gui ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}><GuiPreview gui={g} /><span className="truncate text-[13px] font-semibold">{g.name}</span></button></li>)}</ul> : <p className="m-0 text-muted">{m.noGuis}</p>}
     </Dialog>}
   </>
 }
@@ -114,7 +116,7 @@ function ModelPicker({ models, chosen, onPick }: { models: MadeModel[]; chosen: 
   return (
     <div className="flex flex-col gap-3">
       <Input autoFocus aria-label={t.models.search} placeholder={t.models.search} value={text} onChange={(e) => setText(e.target.value)} />
-      <ul className="m-0 p-1 h-80 overflow-y-auto list-none grid gap-3 content-start grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
+      <ul className="m-0 p-1.5 h-80 overflow-y-auto list-none grid gap-3 content-start grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
         {shown.map((x) => <li key={x.id}><button type="button" aria-pressed={x.id === chosen} onClick={() => onPick(x.id)} className={`flex flex-col gap-2 w-full p-2 edged cursor-pointer text-left ${x.id === chosen ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}><ModelPreview model={x} size={240} /><span className="truncate text-[13px] font-semibold">{x.name}</span></button></li>)}
         {!shown.length && <li className="text-muted">{t.models.none}</li>}
       </ul>
@@ -124,8 +126,6 @@ function ModelPicker({ models, chosen, onPick }: { models: MadeModel[]; chosen: 
 
 /** Ways to point that a block larger than one space cannot have. */
 const UPRIGHT = ['side', 'pillar', 'playerAll', 'awayAll']
-/** What an ore starts with in each place: about as common as iron, quartz, and that again in the End. */
-const ORES: Record<string, Omit<ModOre, 'where'>> = { overworld: { veins: 10, size: 9, low: -24, high: 56 }, nether: { veins: 16, size: 14, low: 10, high: 117 }, end: { veins: 10, size: 9, low: 5, high: 60 } }
 
 function BlockFields({ element: e, art, onChange }: Props) {
   const { t } = useApp()
@@ -156,7 +156,7 @@ function BlockFields({ element: e, art, onChange }: Props) {
     </div>
     <Fold name="modOre" closed title={m.ore.title} note={placed}>
       <div className={FIELDS}>
-        <Choice label={m.ore.where} hint={m.ore.whereHint} words={m.ore.places} value={ore.where} onChange={(where) => dig({ where, ...ORES[where] })} />
+        <Choice label={m.ore.where} hint={m.ore.whereHint} words={m.ore.places} value={ore.where} onChange={(where) => set(putInGround(e, where))} />
         {ore.where && <>
           <Amount label={m.ore.veins} hint={m.ore.veinsHint} value={ore.veins} min={1} max={100} whole onChange={(veins) => dig({ veins })} />
           <Amount label={m.ore.size} hint={m.ore.sizeHint} value={ore.size} min={3} max={64} whole onChange={(size) => dig({ size })} />
@@ -168,7 +168,12 @@ function BlockFields({ element: e, art, onChange }: Props) {
       <div className={FIELDS}>
         <Amount label={f.light} hint={f.lightHint} value={e.light} min={0} max={15} whole onChange={(light) => set({ light })} />
         <Amount label={f.blast} hint={f.blastHint} value={e.blast} min={0} max={3600000} onChange={(blast) => set({ blast })} />
-        <div className="flex items-center"><Checkbox label={f.unbreakable} checked={e.hardness < 0} onChange={(x) => set({ hardness: x.target.checked ? -1 : 1.5 })} /></div>
+        <div className="flex flex-col items-start gap-3">
+          <Checkbox label={f.unbreakable} checked={e.hardness < 0} onChange={(x) => set({ hardness: x.target.checked ? -1 : 1.5 })} />
+          <Checkbox label={f.slippery} checked={!!e.slippery} onChange={(x) => set({ slippery: x.target.checked })} />
+          {(!large || e.falls) && <Checkbox label={f.falls} checked={!!e.falls} onChange={(x) => set({ falls: x.target.checked })} />}
+        </div>
+        {(!large || e.water) && <div><Checkbox label={f.water} checked={!!e.water} onChange={(x) => set({ water: x.target.checked })} /><p className="m-0 mt-1 pl-9 text-xs text-muted">{f.waterHint}</p></div>}
       </div>
     </Fold>
     {picking && <ItemDialog art={art} empty={false} onClose={() => setPicking(false)} onPick={(item) => { setPicking(false); set({ drop: { ...e.drop, item } }) }} />}
@@ -222,4 +227,4 @@ function RecipeForm({ element: e, art, onChange }: Props) {
 }
 
 /** Everything that would be left without this element: recipes, drops and events. */
-export const usersOf = (id: string, modId: string, all: ModElement[]) => [...new Set([...usersOfGui(id, all), ...all.filter((o) => o.id !== id && [...(o.kind === 'recipe' ? [...o.recipe.grid, o.recipe.result] : o.kind === 'mob' ? [o.mob.follow, ...(o.mob.drops ?? []).map((d) => d.item)] : [o.drop.what === 'item' ? o.drop.item : '', o.gear.repair]), ...(o.events ?? []).flatMap((v) => [...v.if, ...v.do].flatMap((s) => [s.item, s.block]))].includes(`${modId}:${id}`))])].map(nameOf)
+export const usersOf = (id: string, modId: string, all: ModElement[], t: Dict) => [...new Set([...usersOfGui(id, all), ...all.filter((o) => o.id !== id && [...(o.kind === 'recipe' ? [...o.recipe.grid, o.recipe.result] : o.kind === 'mob' ? [o.mob.follow, ...(o.mob.drops ?? []).map((d) => d.item)] : [o.drop.what === 'item' ? o.drop.item : '', o.gear.repair]), ...(o.events ?? []).flatMap((v) => [...v.if, ...v.do].flatMap((s) => [s.item, s.block]))].includes(`${modId}:${id}`))])].map((e) => nameIn(e, t))

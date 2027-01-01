@@ -21,6 +21,10 @@ The buttons under the list add them.
 | GUI | Choose one of your [GUIs](guis.md), or make a new one. Then say what its buttons do |
 | Recipe | Click a place in the grid and choose an item. Right-click empties it |
 
+**Paint**, in an item, starts from the picture it has. One of Minecraft's stays as it is until you
+paint on it. If you had painted one of your own before, it is still there, hidden, in Layers:
+press its eye to see it again.
+
 **At least**, in a block with a best tool, says how good that tool must be. Choosing one also ticks
 **Drops nothing without that tool**: without the tick, anything breaks it and gets the item.
 
@@ -42,11 +46,15 @@ point up or down.
 
 **In the ground**, in a block, makes it appear in the world like an ore. Choose the Overworld,
 the Nether or the End, how many groups there are, how big they are and between which heights.
+A block in the ground cannot have the event *Every so often*: there are thousands of them.
 It only appears in parts of a world nobody has been to yet, and not in the test world, which is
 flat: to look for it, add the mod to one of your own instances and make a new world.
 
 An ore usually leaves something else **When broken**: choose *Another item*. It can give more
 with Fortune, the block itself with Silk Touch, and experience, like Minecraft's ores.
+
+**More options** has the light, how well it stands explosions, and whether it falls like sand, is
+slippery like ice or can have water in it. A block that falls cannot store items or numbers.
 
 A red mark in the list means something is still missing. Open it to read what.
 
@@ -113,6 +121,10 @@ use *Set a number* or *Add to a number*. A label with `{coins}` in it shows it.
    a slot*, then *Set a number*, `progress`, 0.
 
 It works on its own while the GUI is closed. Hoppers cannot put things in it yet.
+
+**To look different while it works**, make a second block with the same GUI and use *Place a
+block*, here. The new block keeps the items, the numbers and the bars of the old one, and points
+the same way. *Take items from a slot* leaves the empty bucket of a lava bucket, like a furnace.
 
 ## Try it
 

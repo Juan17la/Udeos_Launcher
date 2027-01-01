@@ -30,6 +30,24 @@ test('strokes: mirror, selection, dither, single pass', () => {
   assert.equal(half[3], 128)
 })
 
+test('in a picture with parts, painting is mirrored inside the part it is in', () => {
+  const px = p.blank(6, 3), at = ([x, y]: p.Point): p.Rect | null => (y > 1 ? null : x < 4 ? [0, 0, 4, 2] : [4, 0, 2, 2])
+  new p.Stroke(px, 6, 3, brush({ mirror: { x: true, y: false }, partAt: at })).draw([[0, 0], [4, 1], [1, 2]])
+  assert.deepEqual(show(px, 6), ['r..r..', '....rr', '.r....'])
+  // What a wide tip puts outside the part is not mirrored to its other side.
+  const wide = p.blank(6, 3); new p.Stroke(wide, 6, 3, brush({ size: 3, mirror: { x: true, y: true }, partAt: at })).draw([[3, 0]])
+  assert.deepEqual(show(wide, 6), ['rrrrr.', 'rrrrr.', '......'])
+})
+
+test('another picture goes over what was painted, which stays hidden and sharp', () => {
+  const was = p.addLayer(p.docOf(img('rb', 'br'), 'Mine'), 'Top'), same = p.replaceDoc(was, img('bb', 'bb'), 'Diamond')
+  assert.deepEqual(show(p.compose(same), 2), ['bb', 'bb']); assert.deepEqual(same.layers.map((l) => [l.name, l.visible]), [['Mine', false], ['Top', false], ['Diamond', true]]); assert.equal(p.activeLayer(same).name, 'Diamond')
+  assert.deepEqual(same.layers.slice(0, 2).map((l) => l.px), was.layers.map((l) => l.px))
+  // Of another size: it can still be made as large as it was.
+  const less = p.replaceDoc(was, img('b'), 'Dot'), shown = p.withLayer(p.withLayer(less, 1, { visible: true }), 3, { visible: false })
+  assert.deepEqual([less.w, less.h], [1, 1]); assert.deepEqual(show(p.compose(p.resizeDoc(shown, 2, 2)), 2), ['rb', 'br'])
+})
+
 test('brush tips and shapes', () => {
   assert.equal(p.tipOf(3, 'square').length, 9)
   assert.equal(p.tipOf(4, 'round').length, 12)

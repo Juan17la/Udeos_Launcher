@@ -81,7 +81,8 @@
   --color-outline: #070B14;          /* the darker line around buttons */
   --color-well: #0B111E;             /* fields and anything cut into a panel */
   --color-primary: #336CEB;          /* blue: Play, selected, progress (white on it passes AA) */
-  --color-primary-hover: #4E86F8;    /* also the readable blue for small text on dark */
+  --color-primary-hover: #4E86F8;    /* the accent for links, icons, lines and the focus ring: reads on every surface */
+  --color-primary-lit: #4E86F8;      /* a primary button, pointed at */
   --color-on-primary: #FFFFFF;
   --color-feature: #2B4F9E;          /* the accent, muted: the last played card */
   --color-on-feature: #FFFFFF;
@@ -118,6 +119,7 @@
   --color-well: #EEF3FC;
   --color-primary: #2563EB;
   --color-primary-hover: #1D4ED8;
+  --color-primary-lit: #1D4ED8;
   --color-on-primary: #FFFFFF;
   --color-feature: #2A55B8;
   --color-on-feature: #FFFFFF;

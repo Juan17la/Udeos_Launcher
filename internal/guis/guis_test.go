@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"image"
 	"image/png"
+	"maps"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -53,5 +54,63 @@ func TestStore(t *testing.T) {
 	}
 	if got := Numbers("Made {made} of {total}, {Not this} {}"); !slices.Equal(got, []string{"made", "total"}) {
 		t.Errorf("numbers: %v", got)
+	}
+}
+
+// A piece keeps its ID whatever it is called, however the editor saves it.
+func TestRenamed(t *testing.T) {
+	s := Open(filepath.Join(t.TempDir(), "guis"))
+	piece := func(name string) Piece { return Piece{Name: name, Kind: "button", X: 5, Y: 5, W: 60, H: 20} }
+	g, err := s.Create("Ana", "Press", work(piece("a"), piece("b")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _ := s.Get(g.ID)
+	// edit is the editor: it has the pieces as it read them, and what the user did to them since.
+	edit := first.Pieces
+	save := func(fn func()) {
+		t.Helper()
+		edit = slices.Clone(edit)
+		fn()
+		if err := s.Save(g.ID, work(edit...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(what string, want map[string]string) {
+		t.Helper()
+		now, _ := s.Get(g.ID)
+		got := map[string]string{}
+		for old, p := range Renamed(first.Pieces, now.Pieces) {
+			got[old] = p.Name
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("%s: %v, not %v", what, got, want)
+		}
+	}
+	save(func() { edit[0].Name, edit[0].X = "ore", 50; edit = append(edit, piece("a")) })
+	check("renamed and moved, and a new one with its old name", map[string]string{"a": "ore"})
+	save(func() { edit[0].Name, edit[2].Name = "b2", "x" })
+	save(func() { edit[0].Name, edit[1].Name = "b", "a" })
+	check("two that took each other's names", map[string]string{"a": "b", "b": "a"})
+	before := edit
+	save(func() { edit = first.Pieces })
+	check("undone", map[string]string{})
+	edit = before
+	save(func() {})
+	check("and done again", map[string]string{"a": "b", "b": "a"})
+
+	edit = first.Pieces
+	save(func() { c := edit[0]; c.Name = "a_2"; edit = append(edit, c) }) // a copy comes with everything of the piece
+	check("copied", map[string]string{})
+	save(func() { edit = edit[1:] })
+	check("and the first one deleted", map[string]string{})
+
+	// GUIs saved before pieces had an ID.
+	old := []Piece{piece("a"), piece("b")}
+	if r := Renamed(old, []Piece{old[1], old[0]}); len(r) != 0 {
+		t.Errorf("only brought forward: %v", r)
+	}
+	if got := identify([]Piece{{Name: "ore", ID: "a"}, old[1]}, known(old)); got[0].ID != "a" || got[1].ID != "b" {
+		t.Errorf("an old one: %v", got)
 	}
 }

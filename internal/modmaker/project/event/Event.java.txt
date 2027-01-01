@@ -12,6 +12,7 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -25,11 +26,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.Vec3;
 
@@ -126,9 +130,16 @@ public final class Event {
 		int found = 0;
 		for (int i : gui.slotsOf(slots)) {
 			ItemStack stack = items(gui).getItem(i);
-			if (item.isEmpty() ? !stack.isEmpty() : stack.is(item(item))) found += stack.getCount();
+			if (counts(gui, slots, stack, item)) found += stack.getCount();
 		}
 		return found >= count;
+	}
+
+	/** Whether what is in these slots counts as this item, or with "" as anything. In slots for fuel that is what burns, so the
+	 *  empty bucket lava leaves there is not used as fuel next. */
+	private static boolean counts(Gui gui, String slots, ItemStack stack, String item) {
+		if (!item.isEmpty()) return stack.is(item(item));
+		return !stack.isEmpty() && (stack.has(DataComponents.COOKING_FUEL) || gui.slots.stream().noneMatch(s -> s.name().equals(slots) && s.role() == Gui.Role.FUEL));
 	}
 
 	// ── The player, or whoever it was done to ──
@@ -203,7 +214,7 @@ public final class Event {
 		};
 	}
 
-	/** The new block points where the old one did, when it can. A large one is placed whole, or not at all when there is no room. */
+	/** The new block points where the old one did, when it can. A large one, a door or a bed is placed whole, or not at all when there is no room. */
 	public void setBlock(String where, String block) {
 		BlockPos at = place(where);
 		BlockState old = level.getBlockState(at), state = block(block).defaultBlockState();
@@ -211,8 +222,23 @@ public final class Event {
 			Property<?> had = old.getBlock().getStateDefinition().getProperty(way), has = state.getBlock().getStateDefinition().getProperty(way);
 			if (had != null && has != null) state = with(state, has, old.getValue(had).toString());
 		}
+		BlockPos half = otherHalf(at, state);
+		if (half != null) {
+			BlockState there = level.getBlockState(half);
+			boolean olds = there.is(old.getBlock()) && half.equals(otherHalf(at, old)); // goes with it
+			if (!level.isInsideBuildHeight(half) || !there.canBeReplaced() && !olds) return;
+		}
 		if (state.getBlock() instanceof EventBlock own) own.placeAt(level, at, state);
 		else level.setBlockAndUpdate(at, state);
+		if (half != null) state.getBlock().setPlacedBy(level, at, state, null, ItemStack.EMPTY); // the game's own way to place it
+	}
+
+	/** Where the rest of a door, a tall plant or a bed is, or null for any other block. */
+	private static BlockPos otherHalf(BlockPos at, BlockState state) {
+		if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? at.above() : at.below();
+		if (!state.hasProperty(BlockStateProperties.BED_PART)) return null;
+		Direction way = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+		return at.relative(state.getValue(BlockStateProperties.BED_PART) == BedPart.FOOT ? way : way.getOpposite());
 	}
 
 	/** By name, because a block that also points up has another property than one that does not. */
@@ -290,15 +316,22 @@ public final class Event {
 		}
 	}
 
-	/** Takes so many of an item, or of anything with "", out of slots of a GUI. */
+	/** Takes so many of an item, or of anything with "", out of slots of a GUI. What the game leaves of one, such as the bucket of
+	 *  lava, goes where a furnace puts it: in the slot when that is empty, else on the floor. */
 	public void takeFromSlot(Gui gui, String slots, String item, int count) {
 		Container items = items(gui);
 		for (int i : gui.slotsOf(slots)) {
 			ItemStack stack = items.getItem(i);
-			if (count <= 0 || stack.isEmpty() || !item.isEmpty() && !stack.is(item(item))) continue;
+			if (count <= 0 || !counts(gui, slots, stack, item)) continue;
 			int taken = Math.min(count, stack.getCount());
+			ItemStackTemplate remainder = stack.getItem().getCraftingRemainder();
 			items.removeItem(i, taken);
 			count -= taken;
+			if (remainder == null) continue;
+			ItemStack left = remainder.create();
+			left.setCount(left.getCount() * taken);
+			if (items.getItem(i).isEmpty()) items.setItem(i, left.split(left.getMaxStackSize()));
+			if (!left.isEmpty()) Block.popResource(level, pos, left);
 		}
 	}
 

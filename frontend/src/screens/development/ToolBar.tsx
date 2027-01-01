@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Bucket, ChevronLeft, ChevronRight, Cube, Eraser, ImageIcon, Move, Pencil, Pipette, SelectIcon, Square, Sun, Tiles } from '../../components/atoms/icons'
 import { useRemembered } from '../../hooks/useRemembered'
 import { useApp } from '../../state'
@@ -16,10 +16,13 @@ export const FAMILIES: { name: Family; icon: ReactNode; tools: Tool[] }[] = [
 export const KEYS: Record<Tool, string> = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', lighten: 'J', darken: 'K', line: 'L', gradient: 'D', rect: 'R', ellipse: 'O', select: 'M', lasso: 'Q', wand: 'W', move: 'V' }
 
 /** What to work with: whole things first (an area, an image, the slots), then paint. What each one can do is in the options. The names fold away. */
-export default function ToolBar({ painter, parts, cubes, onPick, onImage, onParts }: { painter: Painter; /** Picking a model's cubes, instead of the tools while it is on. */ cubes?: { label: string; hint: string; on: boolean; run: () => void }; /** One more thing to do beside the tools, instead of them while it is on: the parts of a game screen, or a texture for a model's sides. */ parts: { label: string; hint: string; on: boolean } | null; onPick: () => void; onImage: () => void; onParts: () => void }) {
+export default function ToolBar({ painter, parts, cubes, of, onPick, onImage, onParts }: { painter: Painter; /** What is being painted. */ of?: string; /** Picking a model's cubes, instead of the tools while it is on. */ cubes?: { label: string; hint: string; on: boolean; run: () => void }; /** One more thing to do beside the tools, instead of them while it is on: the parts of a game screen, or a texture for a model's sides. */ parts: { label: string; hint: string; on: boolean } | null; onPick: () => void; onImage: () => void; onParts: () => void }) {
   const { t } = useApp()
   const e = t.dev.editor
   const [names, setNames] = useRemembered('udeos.editor.names', true)
+  const nav = useRef<HTMLElement>(null)
+  // What had the keyboard may be gone: the button or the picture in a list that opened this.
+  useEffect(() => { const el = document.activeElement; if (!el || el === document.body || !el.getClientRects().length) nav.current!.querySelector<HTMLElement>('[aria-pressed=true]')?.focus() }, [of])
   const tile = (key: string, icon: ReactNode, label: string, title: string, run: () => void, on?: boolean) => (
     <button key={key} type="button" aria-pressed={on} aria-label={label} title={title} onClick={run}
       className={`flex-none flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${names ? 'w-19 h-12 [@media(max-height:680px)]:h-10 [@media(max-height:680px)]:gap-0.5' : 'w-10 h-10'} ${on ? 'selected' : 'bg-transparent hover:bg-idle'}`}>
@@ -32,7 +35,7 @@ export default function ToolBar({ painter, parts, cubes, onPick, onImage, onPart
   })
   const title = (s: string) => names && <span className="[@media(max-height:680px)]:hidden pt-1 text-center text-[11px] text-muted">{s}</span>
   return (
-    <nav className="panel p-1.5 flex flex-col overflow-y-auto [scrollbar-width:none]" aria-label={t.skins.editor.toolbar}>
+    <nav ref={nav} className="panel p-1.5 flex flex-col overflow-y-auto [scrollbar-width:none]" aria-label={t.skins.editor.toolbar}>
       <div role="group" aria-label={e.arrange} className="flex flex-col gap-0.5">
         {title(e.arrange)}
         {tile('image', <ImageIcon size={17} />, e.image, `${e.import}. ${e.importHint}`, onImage)}

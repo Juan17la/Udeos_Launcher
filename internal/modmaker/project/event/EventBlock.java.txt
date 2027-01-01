@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 
+import PACKAGE.gui.Gui;
+
 /** A block that events know more about: one with a memory, and what happens to it as time passes, or one of several parts. */
 public interface EventBlock {
 	/** Twenty times a second. */
@@ -11,6 +13,11 @@ public interface EventBlock {
 
 	/** One of its bars has filled. */
 	default void barFull(Event event, String bar) {}
+
+	/** The GUIs it opens. When it takes the place of another block, it keeps the items in these. */
+	default Gui[] guis() {
+		return new Gui[0];
+	}
 
 	/** An event places this block. A large one does it in its own way. */
 	default void placeAt(ServerLevel level, BlockPos pos, BlockState state) {

@@ -110,13 +110,17 @@ export default function PixelCanvas({ tex, painter, template, unit, guides, game
     return () => el.removeEventListener('wheel', on)
   }, [])
   useEffect(() => {
+    // A button gets Space only when Tab led to it: after a click on it, or where the painter put the keyboard, Space moves the view.
+    let tabbed = false
     const on = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || (e.target instanceof HTMLElement && e.target.closest('input, textarea, button, summary, select, dialog'))) return
+      if (e.code === 'Tab') tabbed = true
+      if (e.code !== 'Space' || (e.target instanceof HTMLElement && e.target.closest(`textarea, select, dialog, input:not([type=range], [type=checkbox])${tabbed ? ', button, summary, input' : ''}`))) return
       e.preventDefault(); setSpace(e.type === 'keydown')
     }
-    window.addEventListener('keydown', on); window.addEventListener('keyup', on)
-    return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', on) }
-  }, [])
+    const press = () => { tabbed = false }
+    window.addEventListener('keydown', on); window.addEventListener('keyup', on); window.addEventListener('pointerdown', press, true)
+    return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', on); window.removeEventListener('pointerdown', press, true) }
+  }, [tex.path])
 
   const selPath = useMemo(() => (sel ? outline(sel, w, h) : null), [sel, w, h])
   const tip = useMemo(() => {
@@ -126,7 +130,9 @@ export default function PixelCanvas({ tex, painter, template, unit, guides, game
   }, [tool, options.size, options.tip, options.filled])
 
   const draw = () => {
-    const c = ref.current!, g = c.getContext('2d')!, dpr = window.devicePixelRatio || 1, doc = tex.shown.get(), v = view.current, at = hover.get()
+    const c = ref.current
+    if (!c) return // a frame asked for just before it left the page
+    const g = c.getContext('2d')!, dpr = window.devicePixelRatio || 1, doc = tex.shown.get(), v = view.current, at = hover.get()
     if (!v || !size.w || !doc) return
     if (c.width !== Math.round(size.w * dpr) || c.height !== Math.round(size.h * dpr)) { c.width = Math.round(size.w * dpr); c.height = Math.round(size.h * dpr) }
     const dark = scheme === 'dark', { k, x, y } = v

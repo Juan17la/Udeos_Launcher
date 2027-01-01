@@ -31,6 +31,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Make ores. A block of your mod can appear in the ground of the Overworld, the Nether or the
   End: choose how many, how big and how deep. It can give more with Fortune, itself with
   Silk Touch, and experience.
+- Blocks of your mod can fall like sand, be slippery like ice, or have water in them like a fence.
 - Make your own 3D models. Models, in Develop, builds blocks and items from cubes:
   start from a chair, a lamp or one of Minecraft's own, drag the cubes into shape and
   paint right on them. A block can be as large as you like, up to 8 blocks on each
@@ -59,6 +60,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - A ticked checkbox is filled to the top, without a dark line.
+- Closing a dialog with the keyboard takes you back to the button that opened it, and Escape in
+  a question over another dialog closes only the question.
+- In a custom theme, links, icons and the line around what the keyboard is on are easy to see
+  with any color.
 
 ## [3.5.0-beta] - 2026-12-10
 

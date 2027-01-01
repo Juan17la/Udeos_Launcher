@@ -4,7 +4,7 @@ import { Checkbox, Select } from '../../components/atoms/Field'
 import { Plus, X } from '../../components/atoms/icons'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
-import { DOES, KNOWN } from '../../utils/mob'
+import { animationWord, DOES, KNOWN } from '../../utils/mob'
 import type { ModElement, ModMob } from '../../api/types'
 import Fold from '../development/Fold'
 import { Amount, Choice, FIELDS, Group, Slot } from './fields'
@@ -34,7 +34,7 @@ export default function MobFields({ element: e, art, onChange }: { element: ModE
     {animations.length > 0 && <section className="flex flex-col gap-3" aria-label={w.plays}>
       <div><h4 className="m-0 text-[15px]!">{w.plays}</h4><p className="m-0 mt-1 text-xs text-muted">{w.playsHint}</p></div>
       <div className={FIELDS}>{KNOWN.map((s) => <Field key={s} label={w.states[s]}><Select value={plays[s] ?? ''} onChange={(x) => { const { [s]: _, ...rest } = plays; set({ plays: x.target.value ? { ...rest, [s]: x.target.value } : rest }) }}>
-        <option value="">{animations.includes(s) ? s : w.nothing}</option>{animations.filter((a) => a !== s).map((a) => <option key={a} value={a}>{a}</option>)}{animations.includes(s) && <option value="-">{w.nothing}</option>}
+        <option value="">{animations.includes(s) ? w.states[s] : w.nothing}</option>{animations.filter((a) => a !== s).map((a) => <option key={a} value={a}>{animationWord(w.states, a)}</option>)}{animations.includes(s) && <option value="-">{w.nothing}</option>}
         {plays[s] && plays[s] !== '-' && !animations.includes(plays[s]) && <option value={plays[s]}>{plays[s]}</option>}
       </Select></Field>)}</div>
     </section>}

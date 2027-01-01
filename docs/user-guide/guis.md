@@ -34,6 +34,7 @@ Press a piece on the left to add it. Click a piece to change it and drag it to m
 | Resize | Drag the white square at its corner, or type the size |
 | Copy | Ctrl+D |
 | Delete | Delete |
+| Let go of a piece without moving it | Escape, while you drag |
 | Undo, redo | Ctrl+Z, Ctrl+Y |
 
 Every piece has a **name**. The player does not see it; your mod finds the piece by it.
@@ -49,7 +50,7 @@ its slots look.
 ## Paint: the background
 
 The same tools as the [texture packs](texture-packs.md). What you paint is behind the
-pieces. You can also drop an image on it.
+pieces. You can also drop an image on it. Fit, or 0, shows all of it again after zooming.
 
 ## Preview
 

@@ -5,7 +5,7 @@ import { Cube as CubeIcon, Eye, EyeOff, Folder, Lock, Unlock } from '../../compo
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
 import { pretty } from '../../utils/format'
-import { isLocked, MAX_SPACES, membersOf, move, setGroupPivot, setTurn, SIDES, stretch, withCube, withGroup, withPivot, type Cube, type Face, type Group, type Model, type Picked, type Side, type Vec } from '../../utils/model'
+import { isLocked, MAX_SPACES, membersOf, move, pickMore, setGroupPivot, setTurn, SIDES, stretch, withCube, withGroup, withPivot, type Cube, type Face, type Group, type Model, type Picked, type Side, type Vec } from '../../utils/model'
 import Fold from '../development/Fold'
 
 /** Everything about the model that is not done by dragging: the list of cubes, the picked one's numbers and sides, and the model's own size. */
@@ -55,7 +55,7 @@ export function Tree({ model, picked, onPick, onChange }: { model: Model; picked
     <li key={x.id} className={`flex items-center gap-0.5 h-8 pr-0.5 ${inside ? 'pl-5' : 'pl-1'} ${on ? 'selected' : 'hover:bg-idle'}`}>
       <span className="flex-none w-5 flex justify-center text-muted">{icon}</span>
       {renaming === x.id
-        ? <input autoFocus defaultValue={x.name} maxLength={32} aria-label={e.renameHint} className="flex-1 min-w-0 h-6 px-1.5 bg-well text-[13px] text-text"
+        ? <input autoFocus defaultValue={x.name} maxLength={32} aria-label={e.renameHint} className="flex-1 min-w-0 h-6 px-1.5 bg-well text-[13px] text-text" onFocus={(ev) => ev.target.select()}
             onBlur={(ev) => { setRenaming(null); const n = ev.target.value.trim(); if (n && n !== x.name) patch({ name: n }) }} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); if (ev.key === 'Escape') setRenaming(null) }} />
         : <button type="button" title={e.renameHint} aria-pressed={on} onClick={(ev) => pick(ev.ctrlKey || ev.metaKey || ev.shiftKey)} onDoubleClick={() => setRenaming(x.id)} className={`flex-1 min-w-0 h-full px-1 truncate text-left text-[13px] bg-transparent cursor-pointer ${x.hidden ? 'text-muted' : ''}`}>{x.name}</button>}
       <Toggle on={!!x.locked} label={x.locked ? e.unlock : e.lock} onClick={() => patch({ locked: !x.locked })}>{x.locked ? <Lock size={13} /> : <Unlock size={13} />}</Toggle>
@@ -64,11 +64,11 @@ export function Tree({ model, picked, onPick, onChange }: { model: Model; picked
   )
   const cube = (c: Cube, inside = false) => {
     const on = picked.group === undefined && picked.cubes.includes(c.id)
-    return row(c, <CubeIcon size={13} />, on, (more) => onPick({ cubes: more && picked.group === undefined ? (on ? picked.cubes.filter((i) => i !== c.id) : [...picked.cubes, c.id]) : [c.id] }), (p) => onChange(withCube(model, c.id, (x) => ({ ...x, ...p }))), inside)
+    return row(c, <CubeIcon size={13} />, on, (more) => onPick(more ? pickMore(model, picked, [c.id]) : { cubes: [c.id] }), (p) => onChange(withCube(model, c.id, (x) => ({ ...x, ...p }))), inside)
   }
   return (
     <ul className="m-0 p-1 max-h-56 min-h-16 overflow-y-auto list-none well flex-none" aria-label={e.cubes}>
-      {model.groups.map((g) => [row(g, <Folder size={13} />, picked.group === g.id, () => onPick({ cubes: [], group: g.id }), (p) => onChange(withGroup(model, g.id, p))), ...model.cubes.filter((c) => c.group === g.id).map((c) => cube(c, true))])}
+      {model.groups.map((g) => [row(g, <Folder size={13} />, picked.group === g.id, (more) => onPick(more ? pickMore(model, picked, membersOf(model, { cubes: [], group: g.id }).map((c) => c.id)) : { cubes: [], group: g.id }), (p) => onChange(withGroup(model, g.id, p))), ...model.cubes.filter((c) => c.group === g.id).map((c) => cube(c, true))])}
       {model.cubes.filter((c) => c.group === undefined).map((c) => cube(c))}
     </ul>
   )

@@ -62,7 +62,10 @@ gaps (`cubeClass`). Any other shape is an ordinary block with `noOcclusion`.
 **Ores** (`ore.go`) are two data files, `worldgen/feature` and `worldgen/placed_feature`, and a
 line in `ModBlocks.register()` that adds them to every biome of a dimension. One block takes
 the place of stone, tuff and deepslate alike. Fortune and Silk Touch are in its loot table, and
-experience in `spawnAfterBreak`, as in the game's `DropExperienceBlock`.
+experience in `spawnAfterBreak`, as in the game's `DropExperienceBlock`. The game puts ores in the ground without
+their block entity, so they have no memory until something happens to them. An ore with *Every so often* is refused
+(`oreTimer`): with the usual amount there are about 27,000 in the parts of the world that run around one player, and each
+would be run twenty times a second and saved.
 
 Things of 26.3 worth knowing: burning times are data files (`context_int_provider`), and
 a block's model can only use textures of the `block/` folder, an item's only one folder at

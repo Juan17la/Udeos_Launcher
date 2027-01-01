@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"udeos/launcher/internal/library"
+	"udeos/launcher/internal/texpack"
 )
 
 // GUI is one being made, in <id>/gui.json.
@@ -40,6 +41,8 @@ type Work struct {
 // Piece is one thing on a GUI. Only the fields of its kind mean something.
 type Piece struct {
 	Name string `json:"name"` // what a mod finds it by
+	// ID stays when the name changes, so mods can follow it. Save gives it, and the editor hands it back.
+	ID   string `json:"id,omitempty"`
 	Kind string `json:"kind"` // see kinds
 	X    int    `json:"x"`
 	Y    int    `json:"y"`
@@ -168,8 +171,71 @@ func Open(dir string) *Store {
 
 // Create adds a GUI.
 func (s *Store) Create(owner, name string, w Work) (GUI, error) {
+	w.Pieces = known(w.Pieces)
 	return s.Store.Create(owner, name, GUI{Work: w})
 }
 
+// Get returns a GUI with everything in it.
+func (s *Store) Get(id string) (GUI, error) {
+	g, err := s.Store.Get(id)
+	g.Pieces = known(g.Pieces)
+	return g, err
+}
+
 // Save replaces what the editor saved.
-func (s *Store) Save(id string, w Work) error { return s.Update(id, func(g *GUI) { g.Work = w }) }
+func (s *Store) Save(id string, w Work) error {
+	return s.Update(id, func(g *GUI) {
+		w.Pieces = identify(w.Pieces, known(g.Pieces))
+		g.Work = w
+	})
+}
+
+// known gives pieces saved before they had an ID their name as one.
+func known(pieces []Piece) []Piece {
+	out := slices.Clone(pieces)
+	for i, p := range out {
+		if p.ID == "" {
+			out[i].ID = p.Name
+		}
+	}
+	return out
+}
+
+// identify gives an ID to new pieces, and to the copy of a piece, which comes with the ID of the one it was made from.
+// was are the pieces as they were saved last.
+func identify(pieces, was []Piece) []Piece {
+	out, had, sent, used := slices.Clone(pieces), map[string]string{}, map[string]int{}, map[string]bool{}
+	for _, p := range was {
+		had[p.Name] = p.ID
+	}
+	for _, p := range out {
+		sent[p.ID]++
+	}
+	done := make([]bool, len(out))
+	for i, p := range out { // the same name is the same piece, unless another one says it was
+		if id := had[p.Name]; id != "" && (id == p.ID || sent[id] == 0) {
+			out[i].ID, used[id], done[i] = id, true, true
+		}
+	}
+	for i, p := range out {
+		if !done[i] && (p.ID == "" || used[p.ID]) {
+			out[i].ID = texpack.NewID(p.Name)
+		}
+		used[out[i].ID] = true
+	}
+	return out
+}
+
+// Renamed tells which pieces are called something else now: the old name of each, and the piece as it is.
+func Renamed(was, now []Piece) map[string]Piece {
+	byID, out := map[string]Piece{}, map[string]Piece{}
+	for _, p := range known(now) {
+		byID[p.ID] = p
+	}
+	for _, p := range known(was) {
+		if n, ok := byID[p.ID]; ok && n.Name != p.Name {
+			out[p.Name] = n
+		}
+	}
+	return out
+}

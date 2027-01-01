@@ -27,15 +27,18 @@ export function readableOn(...fills: string[]) {
   const worst = (ink: string) => Math.min(...fills.map((f) => contrast(ink, f)))
   return worst(DARK_INK) >= worst(LIGHT_INK) ? DARK_INK : LIGHT_INK
 }
+/** A colour moved towards `ink` only as far as it takes to read as text on all the given fills. */
+function readable(c: string, ink: string, fills: string[]) {
+  for (let w = 0; w < 1; w += 0.05) { const m = mix(c, ink, w); if (Math.min(...fills.map((f) => contrast(m, f))) >= 4.5) return m }
+  return ink
+}
 /** Dark canvas? Decides the decor set and the skin preview lighting. */
 export const isDark = (h: string) => luminance(h) < 0.25
 
 /** Every CSS variable a personalised theme sets; the theme blocks in tokens.css set the same names for light and dark. */
 export function customVars(c: CustomColors): Record<string, string> {
   const text = readableOn(c.background, c.panel)
-  // Muted text: as faint as it can be while still readable on both surfaces.
-  let muted = text, w = 0.45
-  for (; w > 0; w -= 0.05) { muted = mix(text, c.background, w); if (Math.min(contrast(muted, c.background), contrast(muted, c.panel)) >= 4.5) break }
+  const panel2 = mix(c.panel, text, 0.08), surfaces = [c.background, c.panel, panel2]
   const hover = (f: string) => mix(f, luminance(f) > 0.5 ? '#000000' : '#FFFFFF', 0.12)
   const dark = isDark(c.background)
   const tag = (f: string) => (dark ? mix(f, c.background, 0.45) : mix(f, '#FFFFFF', 0.72))
@@ -43,8 +46,8 @@ export function customVars(c: CustomColors): Record<string, string> {
   return {
     '--color-bg': c.background,
     '--color-panel': c.panel,
-    '--color-panel-2': mix(c.panel, text, 0.08),
-    '--color-primary': c.primary, '--color-primary-hover': hover(c.primary), '--color-on-primary': readableOn(c.primary),
+    '--color-panel-2': panel2,
+    '--color-primary': c.primary, '--color-primary-lit': hover(c.primary), '--color-primary-hover': readable(hover(c.primary), text, surfaces), '--color-on-primary': readableOn(c.primary),
     '--color-feature': feature, '--color-on-feature': readableOn(feature),
     '--color-secondary': c.secondary, '--color-secondary-hover': hover(c.secondary), '--color-on-secondary': readableOn(c.secondary),
     '--color-idle': c.third, '--color-idle-hover': hover(c.third), '--color-on-idle': readableOn(c.third),
@@ -54,7 +57,7 @@ export function customVars(c: CustomColors): Record<string, string> {
     '--color-ink': readableOn(tag(c.third), tag(c.primary), tag(c.secondary)),
     '--color-gold': mix(c.primary, dark ? '#FFFFFF' : '#000000', 0.35), '--color-gold-deep': c.primary,
     '--color-text': text,
-    '--color-muted': muted,
+    '--color-muted': readable(mix(text, c.background, 0.45), text, surfaces), // as faint as it can be
     '--color-line': mix(c.panel, text, 0.12),
     '--color-edge': mix(c.panel, text, dark ? 0.2 : 0.28),
     '--color-outline': dark ? mix(c.background, '#000000', 0.5) : mix(c.primary, '#000000', 0.6),

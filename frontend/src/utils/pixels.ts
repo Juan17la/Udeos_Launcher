@@ -199,6 +199,12 @@ export function addLayer(d: Doc, name: string, float?: Float): Doc {
   const at = d.layers.findIndex((l) => l.id === d.active) + 1
   return { ...d, active: id, layers: [...d.layers.slice(0, at), { id, name, visible: true, opacity: 1, px: freshPixels(d.w, d.h), float }, ...d.layers.slice(at)] }
 }
+/** Another picture in the place of what is painted, which stays under it on hidden layers, as sharp as it was. */
+export function replaceDoc(d: Doc, img: Image, name: string): Doc {
+  const { w, h, px } = img, same = d.w === w && d.h === h, id = Math.max(...d.layers.map((l) => l.id)) + 1
+  const under = (same ? d : settle(d)).layers.map((l): Layer => ({ ...l, visible: false, ...(same ? {} : { px: freshPixels(w, h), float: fitFloat({ w: d.w, h: d.h, px: l.px }, [0, 0, w, h]) }) }))
+  return { w, h, active: id, layers: [...under, { id, name, visible: true, opacity: 1, px }] }
+}
 export function duplicateLayer(d: Doc, name: string): Doc {
   const l = activeLayer(d), next = addLayer(d, name)
   return withLayer(next, next.active, { px: l.px, float: l.float, opacity: l.opacity })
@@ -364,7 +370,7 @@ export type Tip = 'square' | 'round'
 export type Mirror = { x: boolean; y: boolean }
 export type Ink = 'color' | 'erase' | 'lighten' | 'darken'
 /** How a stroke marks pixels. left: the opacity (0-255) the eraser leaves at most. */
-export type Brush = { ink: Ink; color: RGBA; left?: number; size: number; tip: Tip; mirror: Mirror; /** Every other pixel, like a chessboard. */ dither: boolean; mask: Mask }
+export type Brush = { ink: Ink; color: RGBA; left?: number; size: number; tip: Tip; mirror: Mirror; /** The part of the picture a pixel is in, when it has parts: what is painted is mirrored inside its own. */ partAt?: (p: Point) => Rect | null; /** Every other pixel, like a chessboard. */ dither: boolean; mask: Mask }
 
 /** The pixels a brush tip covers, relative to the pixel under the pointer. */
 export function tipOf(size: number, tip: Tip): Point[] {
@@ -373,12 +379,14 @@ export function tipOf(size: number, tip: Tip): Point[] {
   return out
 }
 
+const holds = ([x, y, w, h]: Rect, [px, py]: Point) => px >= x && py >= y && px < x + w && py < y + h
 /** One press-to-release: `done` keeps every pixel to a single mark, so a see-through colour or the shading brush does not pile up. */
 export class Stroke {
   readonly done: Uint8Array
   private tip: Point[]
   private rim: Point[]
   private at: Point | null = null
+  private part: Rect | null = null
   private box: [x0: number, y0: number, x1: number, y1: number] | null = null
   private px: Pixels
   private w: number
@@ -392,20 +400,31 @@ export class Stroke {
     this.rim = b.size < 4 ? this.tip : this.tip.filter(([x, y]) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => !has.has((y + j) * 8192 + x + i))))
   }
   draw(points: Iterable<Point>) {
-    const { w, h, b } = this
+    const { b } = this
     for (const p of points) {
       const [cx, cy] = p
       // One pixel on from the last mark, only the rim of the tip can reach anything new.
       const near = this.at && Math.abs(cx - this.at[0]) < 2 && Math.abs(cy - this.at[1]) < 2
       this.at = p
+      const part = this.partOf(p)
       for (const [dx, dy] of near ? this.rim : this.tip) {
         const x = cx + dx, y = cy + dy
         this.mark(x, y)
-        if (b.mirror.x) this.mark(w - 1 - x, y)
-        if (b.mirror.y) this.mark(x, h - 1 - y)
-        if (b.mirror.x && b.mirror.y) this.mark(w - 1 - x, h - 1 - y)
+        if (!part || !holds(part, [x, y])) continue
+        const mx = part[0] * 2 + part[2] - 1 - x, my = part[1] * 2 + part[3] - 1 - y
+        if (b.mirror.x) this.mark(mx, y)
+        if (b.mirror.y) this.mark(x, my)
+        if (b.mirror.x && b.mirror.y) this.mark(mx, my)
       }
     }
+  }
+  /** What is mirrored around a point: the whole picture, or the part it is in. */
+  private partOf(p: Point): Rect | null {
+    const { mirror, partAt } = this.b
+    if (!mirror.x && !mirror.y) return null
+    if (!partAt) return [0, 0, this.w, this.h]
+    if (!this.part || !holds(this.part, p)) this.part = partAt(p)
+    return this.part
   }
   /** The box marked since the last call, or null. */
   take(): Rect | null {

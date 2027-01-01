@@ -154,7 +154,11 @@ func (s *Store) problems(m Mod, all []Element, code Code) []Problem {
 	for _, at := range code.Changed {
 		out = append(out, Problem{at.Element, "changed", strings.TrimPrefix(at.File, generated)})
 	}
-	add := func(e Element, code, detail string) { out = append(out, Problem{e.ID, code, detail}) }
+	add := func(e Element, code, detail string) {
+		if p := (Problem{e.ID, code, detail}); !slices.Contains(out, p) { // once, however often it uses what is missing
+			out = append(out, p)
+		}
+	}
 	own := map[string]bool{}
 	for _, e := range all {
 		own[m.ModID+":"+e.ID] = e.Kind == "block" || e.Kind == "item"
@@ -182,6 +186,13 @@ func (s *Store) problems(m Mod, all []Element, code Code) []Problem {
 				add(e, "model", "")
 			} else {
 				s.checkModel(m.ID, e, add)
+			}
+			if e.Falls && (&generator{s: s, m: m, all: all, code: code}).remembers(e) { // the game would spill it on the way
+				add(e, "fallsMemory", "")
+			}
+			// The game puts ores in the ground without telling them, and waking up thousands of them in every part of the world would slow it down.
+			if e.Ore.Where != "" && (has(e.live(), "timer") || slices.ContainsFunc(code.Events, func(at Spot) bool { return at.Element == e.ID && at.On == "timer" })) {
+				add(e, "oreTimer", "")
 			}
 			if e.Drop.What == "item" {
 				if e.Drop.Item == "" {
@@ -229,12 +240,8 @@ func (s *Store) problems(m Mod, all []Element, code Code) []Problem {
 			if e.Recipe.Result == "" {
 				add(e, "result", "")
 			}
-			seen := map[string]bool{}
 			for _, g := range append(slices.Clone(grid), e.Recipe.Result) {
-				if !seen[g] {
-					gone(e, g)
-				}
-				seen[g] = true
+				gone(e, g)
 			}
 		}
 	}
@@ -261,6 +268,9 @@ func (s *Store) checkModel(id string, e Element, add func(Element, string, strin
 		}
 		if e.Ore.Where != "" {
 			add(e, "largeOre", "")
+		}
+		if e.Falls || e.Water {
+			add(e, "largeMore", "")
 		}
 	}
 }

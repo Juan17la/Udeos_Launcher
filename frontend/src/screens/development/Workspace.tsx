@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { api, onFileDrop } from '../../api/bridge'
 import Button from '../../components/atoms/Button'
 import { Checkbox } from '../../components/atoms/Field'
-import { Redo, Sliders, Tiles, Undo, X, ZoomIn, ZoomOut } from '../../components/atoms/icons'
+import { Redo, Sliders, Tiles, Undo, X } from '../../components/atoms/icons'
 import SegmentedControl from '../../components/molecules/SegmentedControl'
 import Tabs from '../../components/molecules/Tabs'
 import { useRemembered } from '../../hooks/useRemembered'
@@ -12,7 +12,7 @@ import { messageOf } from '../../utils/errors'
 import { guiTemplate, isSlot, maskAt } from '../../utils/guiTemplates'
 import { readPicture } from '../../utils/picture'
 import { pretty } from '../../utils/format'
-import { activeLayer, addLayer, bounds, fitFloat, invert, withLayer, type Point, type Rect } from '../../utils/pixels'
+import { addLayer, bounds, fitFloat, type Point, type Rect } from '../../utils/pixels'
 import { dressSlots, LOOKS, raiseSlots, restyle, styled, type SlotLook } from '../../utils/slots'
 import { DropArea } from '../instance/TabParts'
 import type { PackModel, PackTexture, TexturePack } from '../../api/types'
@@ -25,11 +25,13 @@ import SelectionPanel from './SelectionPanel'
 import SlotsPanel, { Sample } from './SlotsPanel'
 import { groupOf } from './TextureBrowser'
 import TexturePanel from './TexturePanel'
-import ToolBar, { KEYS } from './ToolBar'
+import { paintKey } from './paintKey'
+import ToolBar from './ToolBar'
 import ToolPanel from './ToolPanel'
-import type { Painter, Tool } from './usePainter'
+import type { Painter } from './usePainter'
 import { useSlotStyle } from './useSlotStyle'
 import type { OpenTexture } from './useTexture'
+import ZoomButtons from './ZoomButtons'
 
 type Tab = 'tool' | 'layers' | 'texture'
 
@@ -94,33 +96,9 @@ export default function Workspace({ pack, textures, tex, painter, stamps, browse
   act.current = (ev) => {
     if (ev.target instanceof HTMLElement && ev.target.closest('dialog, textarea, select, input:not([type=range], [type=checkbox])')) return
     const k = ev.key.toLowerCase(), mod = ev.ctrlKey || ev.metaKey
-    const run = (fn: () => void) => { ev.preventDefault(); fn() }
-    if (mod) {
-      if (k === 'z' && !ev.shiftKey) run(tex.undo)
-      else if (k === 'y' || k === 'z') run(tex.redo)
-      else if (k === 'c') run(painter.copy)
-      else if (k === 'x') run(painter.cut)
-      else if (k === 'v') { pasted.current = false; setTimeout(() => { if (!pasted.current) painter.paste() }, 60) }
-      else if (k === 'a') run(() => painter.setSel(new Uint8Array(doc.w * doc.h).fill(1)))
-      else if (k === 'd') run(() => painter.setSel(null))
-      else if (k === 'i') run(() => painter.setSel(invert(painter.sel, doc.w * doc.h)))
-      return
-    }
-    if (ev.altKey) return
-    const f = painter.tool === 'move' ? activeLayer(doc).float : undefined
-    const step = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k]
-    const tool = (Object.keys(KEYS) as Tool[]).find((x) => KEYS[x].toLowerCase() === k)
-    if (step && f) { if (!(ev.target instanceof HTMLInputElement)) run(() => tex.commit(withLayer(tex.base()!, doc.active, { float: { ...f, x: f.x + step[0] * (ev.shiftKey ? 8 : 1), y: f.y + step[1] * (ev.shiftKey ? 8 : 1) } }))) }
-    else if (k === 'delete' || k === 'backspace') run(painter.clear)
-    else if (k === 'escape') painter.setSel(null)
-    else if (tool) { painter.setTool(tool); showTool() }
-    else if (k === 'f') setPanel(!panel)
-    else if (k === 'x') painter.swap()
-    else if (k === '[') painter.set({ size: Math.max(1, painter.options.size - 1) })
-    else if (k === ']') painter.set({ size: Math.min(64, painter.options.size + 1) })
-    else if (k === '+' || k === '=') canvas.current?.zoom(1.25)
-    else if (k === '-') canvas.current?.zoom(0.8)
-    else if (k === '0') canvas.current?.fit()
+    if (mod && k === 'v') { pasted.current = false; setTimeout(() => { if (!pasted.current) painter.paste() }, 60) }
+    else if (k === 'f' && !mod && !ev.altKey) setPanel(!panel)
+    else paintKey(ev, tex, painter, canvas.current, showTool)
   }
   useEffect(() => {
     const key = (ev: KeyboardEvent) => act.current(ev)
@@ -142,7 +120,7 @@ export default function Workspace({ pack, textures, tex, painter, stamps, browse
   return (
     <div className="relative flex-1 min-h-0 flex gap-3 p-1">
       {browser && <div className="grid min-h-0 w-54 flex-none max-[1559px]:absolute max-[1559px]:z-20 max-[1559px]:left-26 max-[1559px]:top-12 max-[1559px]:bottom-1 max-[1559px]:w-80">{browser}</div>}
-      <ToolBar painter={painter} parts={template && { label: hasSlots ? e.slots.tab : e.tabs.parts, hint: hasSlots ? `${e.slots.edit}. ${e.slots.hint}` : e.partsHint, on: parts }} onParts={editParts} onPick={showTool} onImage={() => place(api.PickImage)} />
+      <ToolBar painter={painter} parts={template && { label: hasSlots ? e.slots.tab : e.tabs.parts, hint: hasSlots ? `${e.slots.edit}. ${e.slots.hint}` : e.partsHint, on: parts }} onParts={editParts} onPick={showTool} onImage={() => place(api.PickImage)} of={path} />
 
       <section className="@container flex-1 min-w-0 min-h-0 flex flex-col gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -184,11 +162,7 @@ export default function Workspace({ pack, textures, tex, painter, stamps, browse
             {group === 'block' && check(e.repeat, repeat, setRepeat, e.repeatHint)}
           </span>
           <span className="flex-1" />
-          {shown !== 'model' && <span className="flex gap-2.5">
-            <Button size="sm" square variant="idle" title={t.skins.editor.zoomOut} aria-label={t.skins.editor.zoomOut} onClick={() => canvas.current?.zoom(0.8)}><ZoomOut size={14} /></Button>
-            <Button size="sm" variant="idle" className="px-2!" title={e.fitView} onClick={() => canvas.current?.fit()}>{e.fitShort}</Button>
-            <Button size="sm" square variant="idle" title={t.skins.editor.zoomIn} aria-label={t.skins.editor.zoomIn} onClick={() => canvas.current?.zoom(1.25)}><ZoomIn size={14} /></Button>
-          </span>}
+          {shown !== 'model' && <ZoomButtons canvas={canvas} />}
         </div>}
         {note && <p className="m-0 truncate text-xs text-muted" title={note}>{note}</p>}
       </section>

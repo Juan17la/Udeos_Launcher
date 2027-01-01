@@ -14,6 +14,8 @@ export type Channel = 'move' | 'turn' | 'size'
 export const CHANNELS: Channel[] = ['move', 'turn', 'size']
 /** The names a mod uses by itself when it finds them. */
 export const KNOWN = ['idle', 'walk', 'attack', 'hurt', 'death'] as const
+/** An animation in the player's words, when it is a known one. words: the dictionary's mods.mob.states. */
+export const animationWord = (words: Record<string, string>, name: string) => words[name] ?? name
 /** What a mob in a mod can do. internal/modmaker/mob.go has the same list and gives each its goal. */
 export const DOES = ['wander', 'look', 'follow', 'attack', 'defend', 'leap', 'flee', 'avoid'] as const
 /** Moments are this far apart: one of the game's ticks. */
@@ -69,10 +71,17 @@ export const setKey = (m: Model, id: number, group: number, channel: Channel, t:
 })
 /** Every moment a group has a value at. */
 export const momentsOf = (a: Animation, group: number) => [...new Set(CHANNELS.flatMap((c) => a.keys[group]?.[c]?.map((k) => k.t) ?? []))].sort((x, y) => x - y)
-/** A group's values at a moment go to another one, or away. */
+/** Where a group's moment ends up when it goes to another: the nearest free one on its way there, so it never takes another's place. */
+export function landing(a: Animation, group: number, from: number, to: number): number {
+  const taken = momentsOf(a, group).filter((t) => t !== from)
+  let at = Math.max(0, Math.min(a.seconds, tick(to)))
+  while (taken.includes(at)) at = tick(at + (from > at ? TICK : -TICK))
+  return at
+}
+/** A group's values at a moment go to another one (landing), or away. */
 export const moveKeys = (m: Model, id: number, group: number, from: number, to: number | null): Model => change(m, id, (a) => {
-  const at = to === null ? null : Math.max(0, Math.min(a.seconds, tick(to)))
-  const k = Object.fromEntries(Object.entries(a.keys[group] ?? {}).map(([c, l]) => { const here = l!.find((x) => x.t === from); return [c, here ? [...l!.filter((x) => x.t !== from && x.t !== at), ...(at === null ? [] : [{ ...here, t: at }])].sort((x, y) => x.t - y.t) : l!] }).filter(([, l]) => l!.length))
+  const at = to === null ? null : landing(a, group, from, to)
+  const k = Object.fromEntries(Object.entries(a.keys[group] ?? {}).map(([c, l]) => { const here = l!.find((x) => x.t === from); return [c, here ? [...l!.filter((x) => x.t !== from), ...(at === null ? [] : [{ ...here, t: at }])].sort((x, y) => x.t - y.t) : l!] }).filter(([, l]) => l!.length))
   return { ...a, keys: { ...a.keys, [group]: k } }
 })
 /** What dragging a group in its pose means for the animation: how far it now is from where it rests. */

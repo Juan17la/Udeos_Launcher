@@ -42,12 +42,13 @@ export default memo(function TextureBrowser({ pack, textures, stamps, filter, on
         <Checkbox label={d.onlyChanged} checked={filter.changed} onChange={(ev) => onFilter({ ...filter, changed: ev.target.checked })} />
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1.5 py-1">
-        {shown.length === 0 && <p className="m-0 py-6 text-center text-sm text-muted">{words ? d.none : d.noneChanged}</p>}
+        {shown.length === 0 && <div className="py-6 flex flex-col items-center gap-4"><p className="m-0 text-center text-sm text-muted">{words ? d.none : d.noneChanged}</p>{filter.changed && <Button size="sm" variant="secondary" onClick={() => onFilter({ ...filter, changed: false })}>{d.showAll}</Button>}</div>}
         <ul ref={list} className={`m-0 p-0 list-none grid gap-2.5 ${column ? 'grid-cols-[repeat(auto-fill,minmax(64px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(96px,1fr))]'}`}>
           {shown.map((x) => (
             <li key={x.path} className="[content-visibility:auto] [contain-intrinsic-size:auto_96px] p-0.5">
               <button type="button" title={x.path.split('/textures/')[1] ?? x.path} aria-current={x.path === open || undefined} onClick={() => onOpen(x.path)}
-                className={`relative flex flex-col items-center gap-1.5 w-full p-2 edged cursor-pointer transition-colors ${x.path === open ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}>
+                // content-visibility cuts off what is outside the cell, so the focus ring lies on the tile's own line.
+                className={`relative flex flex-col items-center gap-1.5 w-full p-2 focus-visible:outline-offset-0! edged cursor-pointer transition-colors ${x.path === open ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}>
                 <img src={textureURL(pack.id, x.path, stamps[x.path] ?? pack.updatedAt)} alt="" loading="lazy" decoding="async"
                   className={`${column ? 'w-10 h-10' : 'w-16 h-16'} [image-rendering:pixelated] ${x.animated ? 'object-cover object-top' : 'object-contain'}`} />
                 <span className={`w-full truncate text-center text-[11px] ${x.path === open ? '' : 'text-muted'}`}>{x.name}</span>
@@ -57,7 +58,6 @@ export default memo(function TextureBrowser({ pack, textures, stamps, filter, on
           ))}
         </ul>
       </div>
-      {!column && !shown.length && filter.changed && <Button variant="idle" className="self-center" onClick={() => onFilter({ ...filter, changed: false })}>{d.textures}</Button>}
     </section>
   )
 })

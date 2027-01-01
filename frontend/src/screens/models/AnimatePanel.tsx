@@ -5,7 +5,7 @@ import { Plus, Trash } from '../../components/atoms/icons'
 import { useSignal, type Signal } from '../../hooks/useSignal'
 import { useApp } from '../../state'
 import { idFrom } from '../../utils/modIds'
-import { addAnimation, CHANNELS, KNOWN, MAX_ANIMATIONS, poseOf, removeAnimation, setKey, withAnimation, type Channel } from '../../utils/mob'
+import { addAnimation, animationWord, CHANNELS, KNOWN, MAX_ANIMATIONS, poseOf, removeAnimation, setKey, withAnimation, type Channel } from '../../utils/mob'
 import type { Animation, Model, Picked, Vec } from '../../utils/model'
 import { Num, Numbers } from './BuildPanel'
 
@@ -18,7 +18,7 @@ export default function AnimatePanel({ model, animation: a, picked, time, onOpen
   return (
     <div className="flex flex-col gap-3">
       <div><Label htmlFor="animation">{m.title}</Label>
-        {all.length > 0 && <Select id="animation" value={a?.id ?? ''} onChange={(e) => onOpen(Number(e.target.value))}>{all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}
+        {all.length > 0 && <Select id="animation" value={a?.id ?? ''} onChange={(e) => onOpen(Number(e.target.value))}>{all.map((x) => <option key={x.id} value={x.id}>{animationWord(t.mods.mob.states, x.name)}</option>)}</Select>}
         {all.length < MAX_ANIMATIONS && <div className="mt-2.5 flex flex-wrap gap-2">{free.map((k) => <Button key={k} size="sm" variant="idle" title={m.known[k]} onClick={() => add(k)}><Plus />{t.mods.mob.states[k]}</Button>)}<Button size="sm" variant="idle" title={m.otherHint} onClick={() => add('other')}><Plus />{m.other}</Button></div>}
       </div>
       {a ? <>

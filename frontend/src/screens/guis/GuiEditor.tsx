@@ -15,17 +15,19 @@ import { addLayer, fitFloat, type Point } from '../../utils/pixels'
 import type { GameItem, MadeGui } from '../../api/types'
 import { DropArea } from '../instance/TabParts'
 import LayersPanel from '../development/LayersPanel'
-import PixelCanvas from '../development/PixelCanvas'
+import { paintKey } from '../development/paintKey'
+import PixelCanvas, { type CanvasControls } from '../development/PixelCanvas'
 import SelectionPanel from '../development/SelectionPanel'
-import ToolBar, { KEYS } from '../development/ToolBar'
+import ToolBar from '../development/ToolBar'
 import ToolPanel from '../development/ToolPanel'
-import { usePainter, type Tool } from '../development/usePainter'
+import { usePainter } from '../development/usePainter'
 import { useTexture } from '../development/useTexture'
+import ZoomButtons from '../development/ZoomButtons'
 import { artOf, gameItems, type ModArt } from '../mods/parts'
 import GuiForm from './GuiForm'
 import GuiStage from './GuiStage'
 import PiecePanel from './PiecePanel'
-import { GUI, useGameLook, useImages, usePictures, useSurroundings } from './work'
+import { GUI, useAccepted, useGameLook, useImages, usePictures, useSurroundings } from './work'
 
 /** Pieces that say something: a new one says what it is, in the player's language. */
 const TEXTS: PieceKind[] = ['label', 'button', 'tooltip']
@@ -55,6 +57,7 @@ export default function GuiEditor({ id }: { id: string }) {
   useEffect(() => { setSel(null); hover.set(null) }, [step, tex.doc?.w, tex.doc?.h, setSel, hover])
   useEffect(() => { if (gui?.pieces.some((p) => p.accepts?.length)) gameItems().then(setItems).catch(() => {}) }, [!!gui]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const accepted = useAccepted(step === 'preview' ? gui : undefined, items, mods)
   // Its slots can be for the things of the mods it is in.
   useEffect(() => { let off = false; api.ListModProjects().then((l) => Promise.all(l.filter((x) => x.guis.includes(id)).map((x) => api.OpenMod(x.id).then(artOf)))).then((l) => { if (!off) setMods(l) }).catch(() => {}); return () => { off = true } }, [id])
 
@@ -66,32 +69,24 @@ export default function GuiEditor({ id }: { id: string }) {
   const dropped = useRef(place); dropped.current = place
   useEffect(() => onFileDrop((paths) => { dropped.current(() => api.ReadImage(paths[0])) }), [])
 
+  const canvas = useRef<CanvasControls | null>(null), letGo = useRef(() => false)
   const keys = useRef<(ev: KeyboardEvent) => void>(() => {})
   keys.current = (ev) => {
     const g = tex.base()?.gui
     if (!g || document.querySelector('dialog[open]') || (ev.target instanceof HTMLElement && ev.target.closest('textarea, select, input:not([type=range], [type=checkbox])'))) return
-    const k = ev.key.toLowerCase(), run = (fn: () => void) => { ev.preventDefault(); fn() }, p = g.pieces.find((x) => x.name === picked), paint = step === 'paint'
+    if (step === 'paint') { paintKey(ev, tex, painter, canvas.current, () => setTab('tool')); return }
+    const k = ev.key.toLowerCase(), run = (fn: () => void) => { ev.preventDefault(); fn() }, p = g.pieces.find((x) => x.name === picked)
     if (ev.ctrlKey || ev.metaKey) {
       if (k === 'z' && !ev.shiftKey) run(tex.undo)
       else if (k === 'y' || k === 'z') run(tex.redo)
-      else if (k === 'd' && p && !paint && p.kind !== 'inventory') run(() => { const r = addPiece(g, p.kind, { ...p, x: Math.min(p.x + 8, g.w - p.w), y: Math.min(p.y + 8, g.h - p.h) }); change(r.gui); setPicked(r.name) })
-      else if (paint && k === 'c') run(painter.copy)
-      else if (paint && k === 'x') run(painter.cut)
-      else if (paint && k === 'v') run(painter.paste)
-      return
-    }
-    if (paint) {
-      const tool = (Object.keys(KEYS) as Tool[]).find((x) => KEYS[x].toLowerCase() === k)
-      if (k === 'delete' || k === 'backspace') run(painter.clear)
-      else if (k === 'escape') setSel(null)
-      else if (tool) { painter.setTool(tool); setTab('tool') }
+      else if (k === 'd' && p && p.kind !== 'inventory') run(() => { const r = addPiece(g, p.kind, { ...p, x: Math.min(p.x + 8, g.w - p.w), y: Math.min(p.y + 8, g.h - p.h) }); change(r.gui); setPicked(r.name) })
       return
     }
     const way = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k]
     if (step !== 'edit' || !p) return
     if (way) run(() => change(changePiece(g, p.name, { x: p.x + way[0] * (ev.shiftKey ? 18 : 1), y: p.y + way[1] * (ev.shiftKey ? 18 : 1) })))
     else if (k === 'delete' || k === 'backspace') run(() => { change(removePiece(g, p.name)); setPicked(null) })
-    else if (k === 'escape') setPicked(null)
+    else if (k === 'escape') { if (letGo.current()) tex.cancel(); else setPicked(null) }
   }
   useEffect(() => { const on = (ev: KeyboardEvent) => keys.current(ev); window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on) }, [])
 
@@ -117,11 +112,12 @@ export default function GuiEditor({ id }: { id: string }) {
         </nav>}
         <section className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5">
           <DropArea className="flex-1 min-h-0 grid"><div className="relative well overflow-hidden min-w-0 min-h-0">
-            {step === 'paint' ? <PixelCanvas tex={tex} painter={painter} template={null} unit={1} guides={false} game={false} art={null} grid repeat={false} controls={{ current: null }} hover={hover} partAt={() => null} label={info.name} under={around?.under} over={around?.over} />
-              : <GuiStage gui={gui} pictures={pictures} art={art} picked={picked} onPick={setPicked} onLive={(g) => tex.live({ ...tex.base()!, gui: g })} onDone={change} scale={step === 'preview' ? Number(scale) : 0} />}
+            {step === 'paint' ? <PixelCanvas tex={tex} painter={painter} template={null} unit={1} guides={false} game={false} art={null} grid repeat={false} controls={canvas} hover={hover} partAt={() => null} label={info.name} under={around?.under} over={around?.over} />
+              : <GuiStage gui={gui} pictures={pictures} art={art} accepted={accepted} picked={picked} onPick={setPicked} onLive={(g) => tex.live({ ...tex.base()!, gui: g })} onDone={change} letGo={letGo} scale={step === 'preview' ? Number(scale) : 0} />}
           </div></DropArea>
           <div className="flex items-center gap-4 min-h-8 text-xs text-muted">
             <span className="flex-1 min-w-0">{e.hints[step]}</span>
+            {step === 'paint' && <ZoomButtons canvas={canvas} />}
             {step === 'preview' && <><span>{e.scale}</span><SegmentedControl aria-label={e.scale} value={scale} onChange={setScale} options={['1', '2', '3', '4'].map((v) => ({ value: v, label: v }))} /></>}
           </div>
         </section>

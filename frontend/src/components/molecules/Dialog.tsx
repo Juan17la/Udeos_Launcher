@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react'
+import { ReactNode, useLayoutEffect, useRef } from 'react'
 import Button from '../atoms/Button'
 import { useApp } from '../../state'
 
@@ -8,9 +8,13 @@ type Props = { title: string; children: ReactNode; actions: ReactNode; onClose: 
  *  backdrop, as a raised sheet; clicking the backdrop closes it. */
 export default function Dialog({ title, children, actions, onClose, width = 440 }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
+  // Closed before it leaves the page (a layout effect ends then): that is when the browser gives the keyboard back to what opened it.
+  useLayoutEffect(() => { const d = ref.current!; d.showModal(); return () => d.close() }, [])
   return (
-    <dialog ref={ref} onCancel={onClose} onClick={(e) => { if (e.target === ref.current) onClose() }}
+    // React also tells this one about the Escape and the clicks of a dialog opened from it.
+    <dialog ref={ref} onCancel={(e) => { if (e.target === ref.current) onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}
+      // An Enter that closes the dialog from a field would go on to press the button that gets the keyboard back.
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type !== 'color' && !e.target.form) e.preventDefault() }}
       className="glass p-0 m-auto max-w-[calc(100%-2rem)] text-text backdrop:bg-black/55"
       style={{ width }}>
       {/* The padding lives on an inner block so a click on it is not a click on the backdrop. */}
