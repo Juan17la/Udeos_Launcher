@@ -35,11 +35,11 @@ const SQUARE: Record<ButtonSize, string> = { sm: "w-8 h-8 after:absolute after:-
    lower face, pressed in when held. No transform and no permanent layer: a page of cards has
    dozens of buttons, and one compositing layer each made long lists scroll badly in WebKitGTK. */
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'keycap text-on-primary [--fill:var(--color-primary)] hover:[--fill:var(--color-primary-hover)]',
+  primary: 'keycap text-on-primary [--fill:var(--color-primary)] hover:[--fill:var(--color-primary-lit)]',
   secondary: 'keycap text-on-secondary [--fill:var(--color-secondary)] hover:[--fill:var(--color-secondary-hover)]',
   idle: 'keycap text-on-idle [--fill:var(--color-idle)] hover:[--fill:var(--color-idle-hover)]',
   danger: 'keycap text-error-soft [--fill:color-mix(in_srgb,var(--color-error)_22%,var(--color-panel))] hover:[--fill:color-mix(in_srgb,var(--color-error)_34%,var(--color-panel))]',
-  ghost: 'bg-transparent text-text hover:bg-idle active:bg-idle-hover',
+  ghost: 'edged [--edge:transparent] bg-transparent text-text hover:bg-idle hover:[--edge:var(--color-idle)] active:bg-idle-hover active:[--edge:var(--color-idle-hover)]',
 }
 const base = 'relative inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer no-underline min-w-fit font-bold leading-none transition-[background-color,box-shadow,color,opacity] disabled:pointer-events-none'
 const idleDisabled = 'disabled:opacity-45 disabled:cursor-not-allowed'

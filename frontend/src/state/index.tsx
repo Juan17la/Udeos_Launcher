@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react'
 import { scroller } from '../utils/scroll'
-import { DICTS, Language } from '../i18n'
+import { DICTS, Language, systemLanguage } from '../i18n'
 import type { Dict } from '../i18n/en'
 import { api, inWails, on } from '../api/bridge'
 import type { AIIntent, CustomColors, Instance, Profile, ProjectType, SearchResult, Server, SkinLibrary } from '../api/types'
 import { useLaunchController, LaunchController } from './useLaunchController'
 import { useContentQueue, ContentQueue } from './useContentQueue'
+import { forgetPlace, keepPlace, readPlace, visit } from '../utils/modes'
 import { applyTheme, DEFAULT_COLORS, isDark, Theme } from '../utils/theme'
+import { saveOnClose } from '../utils/unsaved'
 
 export type { LaunchState } from './useLaunchController'
 export type { ContentJob } from './useContentQueue'
@@ -35,6 +37,19 @@ export type Screen =
   | { name: 'skins' }
   /** id: the library skin to edit; none paints a new one. */
   | { name: 'skinEditor'; id?: string }
+  /** Texture packs, in Develop. create: opens on the New pack form (a new number each time it is asked for). */
+  | { name: 'development'; create?: number }
+  /** texture: the one being painted; none shows the list to choose from. */
+  | { name: 'packEditor'; id: string; texture?: string }
+  /** 3D models, in Develop. create: opens on the New model form. */
+  | { name: 'models'; create?: number }
+  | { name: 'modelEditor'; id: string }
+  /** Mods being made, in Develop. create: opens on the New mod form. */
+  | { name: 'mods'; create?: number }
+  | { name: 'modEditor'; id: string }
+  /** GUIs, in Develop. create: opens on the New GUI form. */
+  | { name: 'guis'; create?: number }
+  | { name: 'guiEditor'; id: string }
 
 type Entry = { screen: Screen; scrollY: number }
 
@@ -80,7 +95,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [theme, setThemeState] = useState<Theme>('light')
   const [colors, setColorsState] = useState<CustomColors>(DEFAULT_COLORS)
-  const [language, setLanguageState] = useState<Language>('en')
+  const [language, setLanguageState] = useState<Language>(systemLanguage)
   // The screen on stage plus where the player came from (newest last), so
   // Back lands exactly where they were: an instance's page, or Addons with
   // its instance lock. Login and the dashboard are roots: nothing behind
@@ -97,7 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (next.name === 'login' || next.name === 'dashboard') return { screen: next, history: [], cameBack: false }
       // A finished creation form is never a place to come Back to: skip it, so Back lands where the form was opened from.
       if (cur.screen.name === 'create' && (next.name === 'instance' || next.name === 'server' || next.name === 'servers')) return { screen: next, history: cur.history, cameBack: false }
-      return { screen: next, history: cur.screen.name === 'login' ? cur.history : [...cur.history, { screen: cur.screen, scrollY }].slice(-20), cameBack: false }
+      return { screen: next, history: cur.screen.name === 'login' ? cur.history : [...cur.history, { screen: cur.screen, scrollY }].slice(-100), cameBack: false }
     })
     requestAnimationFrame(() => scroller()?.scrollTo({ top: 0 }))
   }, [])
@@ -107,6 +122,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Two frames: the restored screen commits, then its (cached) content lays out.
     requestAnimationFrame(() => requestAnimationFrame(() => scroller()?.scrollTo({ top: last?.scrollY ?? 0 })))
   }, [history])
+  /** Where the profile left off, with nothing behind it: at start, and after changing profile. */
+  const resume = useCallback((nickname: string) => {
+    const place = readPlace(nickname)
+    setNav({ screen: { name: place[place.mode] }, history: [], cameBack: false })
+  }, [])
   const [instances, setInstances] = useState<Instance[]>([])
   const [servers, setServers] = useState<Server[]>([])
   const [privacyOpen, setPrivacyOpen] = useState(false)
@@ -126,17 +146,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const launch = useLaunchController(refreshInstances)
   const content = useContentQueue(refreshInstances)
 
-  // Boot: load the profile; go straight to the dashboard when one exists.
+  // Boot: load the profile; go straight to where it left off when one exists.
   useEffect(() => {
     api.GetProfile().then(async (st) => {
       setThemeState(st.profile.theme); setColorsState(st.profile.colors ?? DEFAULT_COLORS)
-      setLanguageState(st.profile.language)
       if (st.exists) {
+        setLanguageState(st.profile.language)
         setProfile(st.profile)
         await refreshInstances()
-        go({ name: 'dashboard' })
+        resume(st.profile.nickname)
       }
-      // Dev only (vite in a browser): ?screen=login | create | search | skins | skinEditor[:<id>] | instance:<id> jumps straight to a screen.
+      // Dev only (vite in a browser): ?screen=login | create | search | skins | skinEditor[:<id>] | development | packEditor:<id> | models | modelEditor:<id> | mods | modEditor:<id> | guis | guiEditor:<id> | instance:<id> jumps straight to a screen.
       if (!inWails) {
         const want = new URLSearchParams(location.search).get('screen')
         if (want === 'login') {
@@ -145,7 +165,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setProfile(st.profile); await refreshInstances()
           const [name, id] = want.split(':')
           go(name === 'ai' ? { name: 'ai', instanceId: id } : name === 'instance' ? { name: 'instance', id } : name === 'server' ? { name: 'server', id } : name === 'servers' ? { name: 'servers' } : name === 'create' ? { name: 'create' } : name === 'search' ? { name: 'search' }
-            : name === 'skins' ? { name: 'skins' } : name === 'skinEditor' ? { name: 'skinEditor', id } : { name: 'dashboard' })
+            : name === 'skins' ? { name: 'skins' } : name === 'skinEditor' ? { name: 'skinEditor', id } : name === 'development' ? { name: 'development' } : name === 'packEditor' ? { name: 'packEditor', id } : name === 'models' ? { name: 'models' } : name === 'modelEditor' ? { name: 'modelEditor', id } : name === 'mods' ? { name: 'mods' } : name === 'modEditor' ? { name: 'modEditor', id } : name === 'guis' ? { name: 'guis' } : name === 'guiEditor' ? { name: 'guiEditor', id } : { name: 'dashboard' })
         }
       }
       setReady(true)
@@ -157,6 +177,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = language
   }, [theme, colors, language])
 
+  useEffect(() => {
+    if (profile && screen.name !== 'login') keepPlace(profile.nickname, visit(readPlace(profile.nickname), screen))
+  }, [profile, screen])
+
   const persistPrefs = useCallback(async (patch: Partial<Profile>) => {
     if (!profile) return
     const saved = await api.SaveProfile({ ...profile, ...patch })
@@ -167,8 +191,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setTheme = (t: Theme) => { setThemeState(t); persistPrefs({ theme: t }) }
   const setLanguage = (l: Language) => { setLanguageState(l); persistPrefs({ language: l }) }
   // A colour picker fires on every drag: show each at once, save once it settles.
-  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const setColors = (c: CustomColors) => { setColorsState(c); clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => persistPrefs({ colors: c }), 400) }
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined), saveColors = useRef<(() => unknown) | null>(null)
+  const settle = () => { clearTimeout(saveTimer.current); const save = saveColors.current; saveColors.current = null; return save?.() }
+  const setColors = (c: CustomColors) => { setColorsState(c); saveColors.current = () => persistPrefs({ colors: c }); clearTimeout(saveTimer.current); saveTimer.current = setTimeout(settle, 400) }
+  useEffect(() => saveOnClose(settle), []) // eslint-disable-line react-hooks/exhaustive-deps -- it reads refs only
   const preview = (p: { language?: Language; theme?: Theme; colors?: CustomColors }) => {
     if (p.language) setLanguageState(p.language)
     if (p.theme) setThemeState(p.theme)
@@ -178,7 +204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Each profile has its own instances, skins, language and theme: after a
   // switch (or a removal, whose instances and skins move to the active
   // profile) they are reloaded (skins follow `profile`) and the player lands
-  // on the dashboard, since the page they were on may belong to the other profile.
+  // where that profile left off, since the page they were on may belong to the other one.
   // Everything is read first and set together, so the page changes once: never the new name over
   // the old instances, or the new instances with the old face.
   const switchTo = useCallback(async (patch: Partial<Profile>) => {
@@ -187,13 +213,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [i, s, k] = await Promise.all([api.ListInstances(), api.ListServers(), api.ListSkins()])
     setProfile(saved); setThemeState(saved.theme); setColorsState(saved.colors); setLanguageState(saved.language)
     setInstances(i); setServers(s); setSkins(k)
-    go({ name: 'dashboard' })
-  }, [profile, go])
+    resume(saved.nickname)
+  }, [profile, resume])
   const setNickname = useCallback((name: string, prefs?: { language: Language; theme: Theme; colors: CustomColors }) => switchTo({ nickname: name, nicknames: [name, ...(profile?.nicknames ?? [])], ...prefs }), [switchTo, profile])
-  const removeNickname = useCallback((name: string) => {
+  const removeNickname = useCallback(async (name: string) => {
     const rest = (profile?.nicknames ?? []).filter((n) => n !== name)
-    if (rest.length === 0) return Promise.resolve()
-    return switchTo({ nicknames: rest, nickname: name === profile?.nickname ? rest[0] : profile?.nickname })
+    if (rest.length === 0) return
+    await switchTo({ nicknames: rest, nickname: name === profile?.nickname ? rest[0] : profile?.nickname })
+    forgetPlace(name) // the same name added again is a new profile
   }, [switchTo, profile])
 
   const saveProfile = useCallback(async (p: Profile) => {

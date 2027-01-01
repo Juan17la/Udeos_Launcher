@@ -4,6 +4,7 @@ import { useApp } from '../state'
 import { fmt } from '../i18n/format'
 import { messageOf } from '../utils/errors'
 import type { FileSource } from '../utils/instanceContent'
+import { saveOnClose } from '../utils/unsaved'
 
 /** Everything a file-list tab does, once: load the items, add what is
  *  dropped on the window or picked with Browse, remove one, and keep the
@@ -11,7 +12,7 @@ import type { FileSource } from '../utils/instanceContent'
  *  (worlds after the game closes). The backend validates every file (a
  *  Fabric mod cannot land in a Forge instance); its message becomes `error`.
  *  `removeSoon` hides an item at once and deletes it after UNDO_MS unless
- *  `undo` brings it back (leaving the tab deletes it straight away). */
+ *  `undo` brings it back (leaving the tab or closing the launcher deletes it straight away). */
 const UNDO_MS = 5000
 
 export function useFileList<T>(instanceId: string, source: FileSource<T>, addedTemplate: string, reloadOn?: unknown) {
@@ -50,12 +51,12 @@ export function useFileList<T>(instanceId: string, source: FileSource<T>, addedT
 
   const [pending, setPending] = useState<T | null>(null)
   const later = useRef<{ item: T; timer: ReturnType<typeof setTimeout> } | null>(null)
-  const commit = useRef<() => void>(() => {})
+  const commit = useRef<() => unknown>(() => {})
   commit.current = () => {
     const p = later.current
     if (!p) return
     clearTimeout(p.timer); later.current = null; setPending(null)
-    remove(p.item)
+    return remove(p.item)
   }
   const removeSoon = (item: T) => {
     commit.current() // one undo at a time: the previous removal goes through now
@@ -69,7 +70,7 @@ export function useFileList<T>(instanceId: string, source: FileSource<T>, addedT
     clearTimeout(later.current.timer); later.current = null; setPending(null)
     load()
   }
-  useEffect(() => () => commit.current(), [instanceId, source])
+  useEffect(() => { const off = saveOnClose(() => commit.current()); return () => { off(); commit.current() } }, [instanceId, source])
 
   const clearNote = useCallback(() => setNote(null), [])
 

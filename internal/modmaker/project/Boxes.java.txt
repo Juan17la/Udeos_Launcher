@@ -1,0 +1,46 @@
+package PACKAGE.block;
+
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/** Turns lists of boxes into the game's shapes, one for each way a block can face. */
+final class Boxes {
+	private Boxes() {}
+
+	/** Each text is one space: boxes as "x1 y1 z1 x2 y2 z2", with ; between them, in sixteenths. The result is by space, then by facing: see at. */
+	static VoxelShape[][] shapes(String... spaces) {
+		VoxelShape[][] all = new VoxelShape[spaces.length][6];
+		for (int i = 0; i < spaces.length; i++) {
+			for (Direction facing : Direction.values()) all[i][at(facing)] = shape(spaces[i], facing);
+		}
+		return all;
+	}
+
+	/** Where the shape for a direction is. The four sides come first, by the game's own number for them: blocks use that as it is. */
+	static int at(Direction facing) {
+		return facing.getAxis().isHorizontal() ? facing.get2DDataValue() : 4 + facing.get3DDataValue();
+	}
+
+	private static VoxelShape shape(String boxes, Direction facing) {
+		VoxelShape shape = Shapes.empty();
+		if (boxes.isEmpty()) return shape;
+		for (String box : boxes.split(";")) {
+			double[] b = new double[6];
+			String[] n = box.split(" ");
+			for (int i = 0; i < 6; i++) b[i] = Double.parseDouble(n[i]);
+			// Models look north. Each quarter turn clockwise takes x, z to 16 - z, x.
+			if (facing == Direction.UP) b = new double[] {b[0], 16 - b[5], b[1], b[3], 16 - b[2], b[4]};
+			else if (facing == Direction.DOWN) b = new double[] {b[0], b[2], 16 - b[4], b[3], b[5], 16 - b[1]};
+			else for (int turns = turns(facing); turns > 0; turns--) b = new double[] {16 - b[5], b[1], b[0], 16 - b[2], b[4], b[3]};
+			shape = Shapes.or(shape, Block.box(b[0], b[1], b[2], b[3], b[4], b[5]));
+		}
+		return shape.optimize();
+	}
+
+	/** Quarter turns clockwise from north, for the four sides. */
+	static int turns(Direction facing) {
+		return (facing.get2DDataValue() + 2) % 4;
+	}
+}

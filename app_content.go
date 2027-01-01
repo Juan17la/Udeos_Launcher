@@ -225,11 +225,19 @@ func (a *App) OpenInstanceFolder(id, sub string) error {
 
 // mediaHandler serves /media/<instance>/screenshots/<file> (screenshot
 // thumbnails) and /media/<instance>/icon (the icon of an instance made from
-// a modpack) from disk, so the UI shows them without embedding base64.
+// a modpack) from disk, and a texture pack's or the game's textures (packMedia, gameMedia), so the UI shows them without embedding base64.
 func (a *App) mediaHandler(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/media/"), "/")
 	if a.launcher == nil || len(parts) < 2 {
 		http.NotFound(w, r)
+		return
+	}
+	if parts[0] == "texpack" {
+		a.packMedia(w, r, strings.Join(parts[1:], "/"))
+		return
+	}
+	if parts[0] == "gametex" {
+		a.gameMedia(w, r, strings.Join(parts[1:], "/"))
 		return
 	}
 	dir, err := a.gameDir(filepath.Base(parts[0]))

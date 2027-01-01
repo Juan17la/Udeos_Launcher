@@ -1,4 +1,4 @@
-// Udeos design planning: shared behaviour for the four planning pages.
+// Udeos design planning: shared behaviour for the planning pages.
 // 1. The doc navigation bar and the theme toggle.
 // 2. Line icons (<svg data-i="name">) drawn from one small set, like lucide in the app.
 // 3. The app sidebar, built once for every mock window (<aside data-sidebar>).
@@ -35,6 +35,14 @@ const ICONS = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
   shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  layout: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/>',
+  puzzle: '<path d="M4 8h5a2.5 2.5 0 1 1 5 0h6v5a2.5 2.5 0 1 0 0 5v2H4z"/>',
+  code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+  move: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+  resize: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
+  turn: '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 3v5h-5"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   brush: '<path d="M18 3 9 12l3 3 9-9zM9 12c-3 0-5 2-5 5 0 1-1 2-2 2 2 2 7 2 9-2l1-2"/>',
 }
 const svg = (name, cls = 'ic') =>
@@ -46,6 +54,7 @@ const PAGES = [
   ['design-system.html', 'Design system'],
   ['navigation-flow.html', 'Navigation flow'],
   ['vision.html', 'Product vision'],
+  ['developer-mode.html', 'Developer mode'],
 ]
 
 function docNav() {

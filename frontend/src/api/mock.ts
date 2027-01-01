@@ -1,8 +1,10 @@
 // Browser-only stand-in for the Go backend (never loaded inside Wails).
 import type { AIAnswer, AIIntent, AIProvider, AIStatus, ContentEntry, ContentPlan, ContentPlanItem, ContentType, FileEntry, GameEvent, Instance, LaunchSettings, Loader, PlayerList, Profile, ProjectDetail, ProjectType, ProjectVersion, Progress, SearchGameVersion, SearchResult, Server, Side, StartProgress, Skin, SkinModel, SortBy, World } from './types'
-import type { AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
+import type { EditorList, ModCode, GameItem, GuiWork, MadeGui, MadeModel, Mod, ModBuild, ModElement, ModElementKind, ModInfo, ModProblem, ModelWork, PackModel, PackVersion, TextureFile, TexturePack, AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
 import { SkinTexture, boxes, faces } from '../utils/skin'
-import { DEFAULT_SKINS } from '../assets'
+import { DEFAULT_SKINS, ICONS } from '../assets'
+import { loadImg, readPicture, toPNG } from '../utils/picture'
+import { blank } from '../utils/pixels'
 import { DEFAULT_COLORS } from '../utils/theme'
 
 export function createMock() {
@@ -277,6 +279,7 @@ export function createMock() {
       const i = instances.findIndex((x) => x.id === id); if (i >= 0) instances.splice(i, 1)
     },
     async QuitLauncher() {},
+    async PageSaved() {},
     async CheckUpdate() { return null },
     async InstallUpdate() {},
     async CancelDownload(key: string) { canceled.add(key) },
@@ -354,9 +357,14 @@ export function createMock() {
     async PickDatapack(id: string, world: string) { await sleep(300); return backend.AddDatapack(id, world, '/home/player/terralith.zip') },
     async RemoveDatapack(id: string, world: string, name: string) { datapacks[dpKey(id, world)] = (datapacks[dpKey(id, world)] ?? []).filter((d) => d.name !== name) },
     async ListMods(id: string) { return (mods[id] ?? []).map((m) => ({ ...m })) },
+    async AddOwnMod(id: string, path: string) { return backend.AddMod(id, path) },
     async AddMod(id: string, path: string) {
       if (!/\.jar$/i.test(path)) throw new Error('mods must be .jar files')
       const e = fileOf(path); (mods[id] ??= []).unshift(e); return e
+    },
+    async AddFabricAPI(id: string) {
+      await sleep(600)
+      if (!(mods[id] ?? []).some((m) => m.name.startsWith('fabric-api'))) (mods[id] ??= []).unshift(fileOf('fabric-api-0.160.0+26.3.jar'))
     },
     async PickMod(id: string) { await sleep(300); return backend.AddMod(id, '/home/player/sodium-fabric-0.5.8.jar') },
     async RemoveMod(id: string, name: string) { mods[id] = (mods[id] ?? []).filter((m) => m.name !== name); installed[id] = (installed[id] ?? []).filter((e) => e.file !== name) },
@@ -612,7 +620,198 @@ export function createMock() {
       return { skins: all.slice(offset, offset + 4), next: offset + 4 < all.length ? offset + 4 : 0 }
     },
     async DownloadSkin(_hash: string, name: string, model: SkinModel) { await sleep(500); return { name, model, png: await sampleSkin(model, '#3b6fd4') } },
+    async ListTexturePacks() { return packs.map((p) => ({ ...p })) },
+    async CreateTexturePack(name: string, description: string, version: string, scale: number, path: string) {
+      await sleep(300)
+      const now = new Date().toISOString(), p: TexturePack = { id: `pack${Date.now()}`, name, description, version, scale, createdAt: now, updatedAt: now, edited: path ? [texturePath('stone')] : [] }
+      packs.unshift(p)
+      return p
+    },
+    async PickTexturePack() { await sleep(300); return '/home/player/Downloads/Cozy Blocks.zip' },
+    async ReadTexturePack(path: string) {
+      if (!path.toLowerCase().endsWith('.zip')) throw new Error('not a texture pack: it has no pack.mcmeta')
+      return { path, name: path.split('/').pop()!.replace(/\.zip$/i, ''), description: 'Warm wood and stone', format: 34, textures: 48 }
+    },
+    async SetTexturePack(id: string, name: string, description: string, scale: number) { return Object.assign(packOf(id), { name, description, scale }) },
+    async DeleteTexturePack(id: string) { packs.splice(packs.findIndex((p) => p.id === id), 1) },
+    async OpenTexturePack(id: string) {
+      const p = packOf(id)
+      await sleep(400)
+      return Promise.all([...Object.keys(ICONS).map(texturePath), 'pack.png', GUI].map(async (path) => {
+        const { w, h } = await backend.GetTexture(id, path, false).then((f) => readPicture(f.png))
+        return { path, w, h, edited: p.edited.includes(path), animated: h > w }
+      }))
+    },
+    async GetTexture(id: string, path: string, vanilla: boolean) {
+      const own = vanilla ? undefined : painted.get(id + path)
+      return own ?? { png: await gameTexture(path), layers: '', edited: false }
+    },
+    async SaveTexture(id: string, path: string, png: string, layers: string) {
+      await sleep(80)
+      painted.set(id + path, { png, layers, edited: true })
+      const p = packOf(id)
+      p.edited = [...new Set([...p.edited, path])]; p.updatedAt = new Date().toISOString()
+    },
+    async ResetTexture(id: string, path: string) { painted.delete(id + path); const p = packOf(id); p.edited = p.edited.filter((x) => x !== path) },
+    async TextureModels(_id: string, path: string) {
+      const name = path.split('/').pop()!.replace('.png', '')
+      if (path.includes('/item/')) return [{ name: `item/${name}`, elements: [], layers: [path] }]
+      if (!path.includes('/block/')) return []
+      const top = name === 'grass_block_side' ? texturePath('emerald_block') : path
+      const faces = Object.fromEntries(['up', 'down', 'north', 'south', 'east', 'west'].map((f) => [f, { texture: f === 'up' ? top : path }]))
+      return [{ name: `block/${name}`, elements: [{ from: [0, 0, 0], to: [16, 16, 16], faces }], layers: [] }, { name: `block/${name}_slab`, elements: [{ from: [0, 0, 0], to: [16, 8, 16], faces }], layers: [] }]
+    },
+    async ListPackVersions(id: string) { return packVersions.filter((v) => v.pack === id) },
+    async SavePackVersion(id: string, label: string) { saveVersion(id, label, 'manual') },
+    async RestorePackVersion(id: string, version: number) { saveVersion(id, '', 'restore'); packVersions.forEach((v) => { if (v.pack === id) v.current = v.id === version }) },
+    async ExportTexturePack(id: string) { await sleep(400); saveVersion(id, '', 'export'); return `/home/player/Downloads/${packOf(id).name}.zip` },
+    async OpenDownloads() {},
+    async PickImage() { await sleep(200); return backend.ReadImage('/home/player/Pictures/diamond_sword.png') },
+    async ReadImage(path: string) { return { name: path.split('/').pop()!.replace(/\.\w+$/, ''), url: 'data:image/png;base64,' + await gameTexture(texturePath('diamond_sword')) } },
+    async TestTexturePack(id: string) {
+      const p = packOf(id)
+      if (!p.instanceId) p.instanceId = (await backend.CreateInstance(`${p.name} (test)`, p.version, 'Vanilla', '', 'stone')).id
+      return p.instanceId
+    },
+    async UpdateTexturePack(id: string) {
+      await sleep(300); saveVersion(id, '', 'update')
+      return { running: !!instances.find((i) => i.id === packOf(id).instanceId)?.running, auto: true }
+    },
+    async ListModels() { return [...models].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((m) => ({ ...m, layers: '' })) },
+    async GetModel(id: string) { return structuredClone(modelOf(id)) },
+    async CreateModel(name: string, work: ModelWork) { const now = new Date().toISOString(), m = { ...structuredClone(work), id: `model${Date.now()}`, name, createdAt: now, updatedAt: now }; models.push(m); return m },
+    async SaveModel(id: string, work: ModelWork) { await sleep(60); Object.assign(modelOf(id), structuredClone(work), { updatedAt: new Date().toISOString() }) },
+    async RenameModel(id: string, name: string) { modelOf(id).name = name },
+    async DeleteModel(id: string) { models.splice(models.indexOf(modelOf(id)), 1) },
+    async ExportModel(id: string) { await sleep(300); return `/home/player/Downloads/${modelOf(id).name}.zip` },
+    async PickModelFile() { await sleep(200); return '/home/player/Downloads/crate.json' },
+    async ReadModelFile(_path: string) { return { name: 'crate', model: await backend.GameModel('block/crafting_table'), pictures: { [texturePath('oak_planks')]: await gameTexture(texturePath('oak_planks')) } } },
+    async GameModels() { await sleep(500); return ['block/crafting_table', 'block/oak_slab', 'block/stone_stairs'] },
+    async GameModel(name: string): Promise<PackModel> {
+      const all = (from: number[], to: number[], tex: string) => ({ from, to, faces: Object.fromEntries(['up', 'down', 'north', 'south', 'east', 'west'].map((f) => [f, { texture: texturePath(tex) }])) })
+      return { name, layers: [], elements: name.includes('stairs') ? [all([0, 0, 0], [16, 8, 16], 'stone'), all([8, 8, 0], [16, 16, 16], 'stone')] : [all([0, 0, 0], [16, name.includes('slab') ? 8 : 16, 16], 'oak_planks')] }
+    },
+    async GameTextures() { await sleep(200); return Object.keys(ICONS).map((n) => ({ path: texturePath(n), w: 16, h: 16, edited: false })) },
+    async ListModProjects() { return [...mods2].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((m) => ({ ...m, elements: m.elements.length, models: m.elements.flatMap((e) => (e.model ? [e.model] : [])), guis: m.elements.flatMap((e) => (e.gui ? [e.gui] : [])) })) },
+    async CreateMod(name: string, modId: string) {
+      await sleep(200)
+      if (mods2.some((m) => m.modId === modId)) throw new Error(`you already have a mod with the ID ${modId}`)
+      const now = new Date().toISOString(), m = { id: `mod${Date.now()}`, name, modId, loader: 'fabric', minecraft: '26.3', version: '1.0.0', description: '', author: 'Steve', license: 'All rights reserved', createdAt: now, updatedAt: now, trusted: true, elements: [] as ModElement[] }
+      mods2.push(m); return m
+    },
+    async PickModFolder() { await sleep(200); return '/home/player/Downloads/sapphire' },
+    async ImportMod(_path: string) { const m = await backend.CreateMod('Sapphire', 'sapphire'); modOf(m.id).trusted = false; return { ...m, trusted: false } },
+    async TrustMod(id: string) { modOf(id).trusted = true },
+    async SetModInfo(id: string, info: ModInfo) { if (!/^\d+\.\d+/.test(info.version)) throw new Error('the version must look like 1.0.0'); Object.assign(modOf(id), info) },
+    async DeleteMod(id: string) { mods2.splice(mods2.indexOf(modOf(id)), 1) },
+    async OpenModFolder() {},
+    async OpenMod(id: string) { const m = modOf(id); return { ...structuredClone(m), problems: modProblems(m), toolsReady: toolsReady, code: structuredClone(codeOf(id)) } },
+    async ListEditors() { return structuredClone(editors) },
+    async SetEditor(path: string) { editors.chosen = path },
+    async PickEditor() { await sleep(200); editors.chosen = '/usr/bin/gedit'; return editors.chosen },
+    async OpenModCode() { await sleep(100) },
+    async WriteModEvent(mod: string, element: string, on: string) {
+      const c = codeOf(mod), e = modOf(mod).elements.find((x) => x.id === element)!, had = c.events.find((s) => s.element === element && s.on === on)
+      if (had) return had
+      const pascal = (s: string) => s.replace(/(^|_)(.)/g, (_, _u, x) => x.toUpperCase()), file = `src/main/java/com/steve/${modOf(mod).modId}/${e.kind}/${pascal(element)}${pascal(e.kind)}.java`
+      const s = { element, on, file, line: 14 + c.events.length * 9, super: true }
+      c.events.push(s); if (!c.files.some((f) => f.file === file)) c.files.push({ ...s, on: '', line: 1 })
+      return s
+    },
+    async KeepModFile(mod: string, file: string) { const c = codeOf(mod); c.locked.push(...c.changed.filter((f) => f.file === file)); c.changed = c.changed.filter((f) => f.file !== file) },
+    async RestoreModFile(mod: string, file: string) { const c = codeOf(mod); c.changed = c.changed.filter((f) => f.file !== file); c.locked = c.locked.filter((f) => f.file !== file) },
+    async AddModElement(mod: string, kind: ModElementKind, id: string, name: string) {
+      const m = modOf(mod)
+      if (m.elements.some((e) => e.id === id)) throw new Error(`this mod already has ${id}`)
+      const e: ModElement = { id, kind, names: { en_us: name }, tab: 'own', model: '', hardness: 1.5, blast: 6, sound: 'stone', light: 0, tool: '', level: '', needsTool: false, facing: '', shape: '', of: '', falls: false, slippery: false, water: false, drop: { what: 'self', item: '', min: 1, max: 1, fortune: false, silk: false, xpMin: 0, xpMax: 0 }, ore: { where: '', veins: 0, size: 0, low: 0, high: 0 },
+        picture: '', stack: 64, rarity: 'common', durability: 0, food: 0, saturation: 0, alwaysEat: false, fuel: 0, gear: { what: '', level: '', speed: 0, damage: 0, attack: 0, protection: 0, toughness: 0, enchant: 0, repair: '', worn: '', color: '' }, mob: { health: 10, speed: 0.25, damage: 2, armor: 0, moves: 'walk', width: 0, height: 0, does: ['wander', 'look'], follow: '', voice: '', drops: [], biomes: [], often: 10, min: 1, max: 3, light: 'any', plays: {} }, recipe: { type: 'shaped', grid: Array(9).fill(''), result: '', count: 1, seconds: 10, xp: 0 }, gui: '', links: null, interactable: false, events: null }
+      m.elements.push(e); return structuredClone(e)
+    },
+    async SaveModElement(mod: string, e: ModElement) { const m = modOf(mod); m.elements = m.elements.map((x) => (x.id === e.id ? structuredClone(e) : x)); m.updatedAt = new Date().toISOString() },
+    async DeleteModElement(mod: string, id: string) { const m = modOf(mod); m.elements = m.elements.filter((e) => e.id !== id) },
+    async GetModPicture(mod: string, id: string) { return pictures.get(`${mod}/${id}`) ?? { png: '', layers: '', edited: false } },
+    async SaveModPicture(mod: string, id: string, png: string, layers: string) { await sleep(40); pictures.set(`${mod}/${id}`, { png, layers, edited: true }) },
+    async ModModel(_mod: string, id: string) { return structuredClone(modelOf(id)) },
+    async ListGuis() { return [...guis].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((m) => ({ ...m, layers: '' })) },
+    async GetGui(id: string) { return structuredClone(guiOf(id)) },
+    async CreateGui(name: string, work: GuiWork) { const now = new Date().toISOString(), m = { ...structuredClone(work), id: `gui${Date.now()}`, name, createdAt: now, updatedAt: now }; guis.push(m); return m },
+    async SaveGui(id: string, work: GuiWork) { await sleep(60); Object.assign(guiOf(id), structuredClone(work), { updatedAt: new Date().toISOString() }) },
+    async RenameGui(id: string, name: string) { guiOf(id).name = name },
+    async DeleteGui(id: string) { guis.splice(guis.indexOf(guiOf(id)), 1) },
+    async ModGui(_mod: string, id: string) { return structuredClone(guiOf(id)) },
+    async GameNames() { return { mobs: ['Pig', 'Cow', 'Creeper', 'Zombie'].map((name) => ({ id: `minecraft:${name.toLowerCase()}`, name })), effects: ['Speed', 'Jump Boost', 'Glowing'].map((name) => ({ id: `minecraft:${name.toLowerCase().replace(' ', '_')}`, name })) } },
+    async GameItems(locales: string[]): Promise<GameItem[]> { await sleep(200); return Object.keys(ICONS).map((n) => ({ n, en: n.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), es: locales.length ? ES_NAMES[n] : undefined })).map(({ n, en, es }) => ({ id: `minecraft:${n}`, name: es ?? en, also: es && en, texture: texturePath(n), block: texturePath(n).includes('/block/') })) },
+    async TestMod(id: string): Promise<ModBuild> {
+      const b = await mockBuild(id)
+      if (b.jar) { const i = instances.find((x) => x.testMod === id) ?? await backend.CreateInstance(modOf(id).name, '26.3', 'Fabric', '0.20.1', 'diamond_pickaxe'); i.testMod = id; b.instanceId = i.id; Object.assign(modOf(id), { instanceId: i.id }) }
+      return b
+    },
+    async ExportMod(id: string): Promise<ModBuild> { const b = await mockBuild(id); return b.jar ? { ...b, path: `/home/player/Downloads/${modOf(id).modId}-${modOf(id).version}.jar` } : b },
     async PickSkinFile() { await sleep(300); return backend.ReadSkinFile('/home/player/Downloads/Cherry Blossom.png') },
+  }
+
+  const mods2: (Omit<Mod, 'instanceId'> & { elements: ModElement[] })[] = []
+  const modOf = (id: string) => { const m = mods2.find((x) => x.id === id); if (!m) throw new Error('mod not found'); return m }
+  const editors: EditorList = { found: [{ name: 'VS Code', path: '/usr/bin/code' }, { name: 'IntelliJ IDEA', path: '/opt/idea/bin/idea' }], chosen: '' }
+  const codes = new Map<string, ModCode>()
+  /** What was written by hand. A name with "changed" in it stands for a file of the launcher's changed outside, once the mod has something. */
+  const codeOf = (id: string) => {
+    const m = modOf(id), first = m.elements[0]
+    if (!codes.has(id)) { if (!first) return { events: [], files: [], changed: [], locked: [] }; codes.set(id, { events: [], files: [], changed: /changed/i.test(m.name) ? [{ element: first.id, on: '', file: `src/generated/java/com/steve/${m.modId}/${first.kind}/${first.id}Base.java`, line: 1, super: false }] : [], locked: [] }) }
+    return codes.get(id)!
+  }
+  const pictures = new Map<string, TextureFile>()
+  let toolsReady = false
+  const modProblems = (m: { id: string; elements: ModElement[] }) => m.elements.flatMap((e): ModProblem[] => [
+    ...(e.shape && !m.elements.some((o) => o.id === e.of && !o.shape) ? [{ element: e.id, code: 'ofGone' as const, detail: e.of }] : []),
+    ...((e.kind === 'block' || e.kind === 'mob') && !e.model && !e.shape ? [{ element: e.id, code: 'model' as const, detail: '' }] : []),
+    ...(e.kind === 'item' && !e.model && (!e.picture || (e.picture === 'own' && !pictures.has(`${m.id}/${e.id}`))) ? [{ element: e.id, code: 'picture' as const, detail: '' }] : []),
+    ...(e.kind === 'gui' && !e.gui ? [{ element: e.id, code: 'gui' as const, detail: '' }] : []),
+    ...((e.kind === 'gui' || e.interactable ? e.events : null) ?? []).flatMap((v, i) => (v.do.length ? [] : [{ element: e.id, code: 'eventEmpty' as const, detail: String(i + 1) }])),
+    ...(e.kind === 'recipe' && !e.recipe.grid.some(Boolean) ? [{ element: e.id, code: 'ingredients' as const, detail: '' }] : []),
+    ...(e.kind === 'recipe' && !e.recipe.result ? [{ element: e.id, code: 'result' as const, detail: '' }] : []),
+  ])
+  async function mockBuild(id: string): Promise<ModBuild> {
+    const m = modOf(id), none = { jar: '', problems: null, faults: null, message: '', log: '', instanceId: '', path: '' }, problems = modProblems(m)
+    if (problems.some((p) => p.code !== 'notFood')) return { ...none, problems }
+    canceled.delete(`mod:${id}`)
+    for (const [step, n] of toolsReady ? [['compile', 3]] as const : [['tools', 10], ['game', 4], ['compile', 3]] as const) for (let i = 0; i < n; i++) { emit('mod:progress', { id, step, percent: step === 'tools' ? i * 10 : -1 }); await sleep(150); if (canceled.has(`mod:${id}`)) throw new Error('context canceled') }
+    toolsReady = true
+    // A name with "broken" in it stands for a mistake in the creator's own code.
+    if (/broken/i.test(m.name)) return { ...none, faults: [{ element: m.elements[0]?.id ?? '', file: 'src/main/java/com/steve/x/block/CrateBlock.java', line: 12, message: "cannot find symbol" }], log: 'CrateBlock.java:12: error: cannot find symbol\n\t\tOops\nBUILD FAILED in 2s' }
+    return { ...none, jar: 'x.jar' }
+  }
+  const guis: MadeGui[] = []
+  const guiOf = (id: string) => { const g = guis.find((x) => x.id === id); if (!g) throw new Error('not found'); return g }
+  const models: MadeModel[] = []
+  const modelOf = (id: string) => { const m = models.find((x) => x.id === id); if (!m) throw new Error('model not found'); return m }
+  // The mock's game has the launcher's own icons as textures, and one screen drawn here.
+  const packs: TexturePack[] = [{ id: 'p1', name: 'Cozy Blocks', description: 'Warm wood and stone', version: '1.21.1', scale: 1, createdAt: new Date(Date.now() - 3 * 864e5).toISOString(), updatedAt: new Date(Date.now() - 2 * 36e5).toISOString(), edited: ['oak_planks', 'stone', 'diamond_sword'].map((n) => texturePath(n)) }]
+  const painted = new Map<string, TextureFile>()
+  const packVersions: (PackVersion & { pack: string })[] = []
+  const packOf = (id: string) => { const p = packs.find((x) => x.id === id); if (!p) throw new Error('texture pack not found'); return p }
+  const saveVersion = (pack: string, label: string, kind: PackVersion['kind']) => {
+    const p = packOf(pack)
+    packVersions.forEach((v) => { if (v.pack === pack) v.current = false })
+    packVersions.unshift({ pack, id: packVersions.length + 1, label, kind, createdAt: new Date().toISOString(), textures: p.edited.length, changed: p.edited.slice(0, 5), current: true })
+  }
+  /** Some of the game's names in Spanish; the real ones come from the game. */
+  const ES_NAMES: Record<string, string> = { diamond: 'Diamante', diamond_sword: 'Espada de diamante', stone: 'Piedra', oak_planks: 'Tablones de roble', cobblestone: 'Piedra labrada' }
+  const GUI = 'assets/minecraft/textures/gui/container/crafting_table.png'
+  function texturePath(name: string) { return `assets/minecraft/textures/${/block|planks|ore|bricks|stone$|log|dirt|sand|obsidian|bedrock|sponge|side|^ice/.test(name) ? 'block' : 'item'}/${name}.png` }
+  async function gameTexture(path: string) {
+    if (path === GUI) {
+      const px = blank(256, 256), box = (x: number, y: number, w: number, h: number, c: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) px.set([c, c, c, 255], (j * 256 + i) * 4) }
+      box(0, 0, 176, 166, 198)
+      const slot = (x: number, y: number) => { box(x - 1, y - 1, 18, 18, 55); box(x, y, 17, 17, 255); box(x, y, 16, 16, 139) }
+      for (let c = 0; c < 9; c++) { for (let r = 0; r < 3; r++) { slot(8 + c * 18, 84 + r * 18); if (c < 3) slot(30 + c * 18, 17 + r * 18) } slot(8 + c * 18, 142) }
+      slot(124, 35)
+      return toPNG({ w: 256, h: 256, px })
+    }
+    const img = await loadImg(ICONS[path.split('/').pop()!.replace('.png', '')] ?? ICONS.stone), c = document.createElement('canvas')
+    c.width = img.width; c.height = img.height
+    c.getContext('2d')!.drawImage(img, 0, 0)
+    return c.toDataURL().split(',')[1]
   }
 
   // The mock has no skin files: its skins are Minecraft's Steve and Alex, the shirt of one recoloured.

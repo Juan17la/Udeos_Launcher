@@ -4,6 +4,8 @@ package content
 
 import (
 	"archive/zip"
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -105,7 +108,7 @@ func AddWorld(gameDir, src string) (World, error) {
 	if !strings.EqualFold(filepath.Ext(src), ".zip") {
 		return World{}, errors.New("worlds must be .zip files or folders")
 	}
-	prefix, ok := zipWorldPrefix(src)
+	prefix, ok := zipPrefix(src, "level.dat")
 	if !ok {
 		return World{}, ErrNotWorld
 	}
@@ -145,19 +148,19 @@ func freeWorldDir(gameDir, name string) string {
 	}
 }
 
-// zipWorldPrefix finds where level.dat sits in the archive: "" for the root,
-// "Folder/" when everything is inside one top-level folder.
-func zipWorldPrefix(archive string) (string, bool) {
+// zipPrefix finds where marker (a world's level.dat, a pack's pack.mcmeta) sits in the archive:
+// "" for the root, "Folder/" when everything is inside one top-level folder.
+func zipPrefix(archive, marker string) (string, bool) {
 	r, err := zip.OpenReader(archive)
 	if err != nil {
 		return "", false
 	}
 	defer r.Close()
 	for _, f := range r.File {
-		if f.Name == "level.dat" {
+		if f.Name == marker {
 			return "", true
 		}
-		if dir, file := path.Split(f.Name); file == "level.dat" && dir != "" && !strings.Contains(strings.TrimSuffix(dir, "/"), "/") {
+		if dir, file := path.Split(f.Name); file == marker && dir != "" && !strings.Contains(strings.TrimSuffix(dir, "/"), "/") {
 			return dir, true
 		}
 	}
@@ -231,9 +234,12 @@ func ZipWorld(src, dst string) error {
 	return zipDir(src, dst, filepath.Base(src))
 }
 
+// ZipDir zips the contents of src into dst.
+func ZipDir(src, dst string) error { return zipDir(src, dst, "") }
+
 // UnzipWorld extracts the world in a zip (the folder holding level.dat) into dst.
 func UnzipWorld(archive, dst string) error {
-	prefix, ok := zipWorldPrefix(archive)
+	prefix, ok := zipPrefix(archive, "level.dat")
 	if !ok {
 		return errors.New("no world in this file")
 	}
@@ -272,6 +278,25 @@ func CopyOut(gameDir, sub, name, dst string) error {
 // AddResourcePack validates and copies a .zip (or folder) into resourcepacks/.
 func AddResourcePack(gameDir, src string) (FileEntry, error) {
 	return addPack(gameDir, "resourcepacks", src, "resource pack", "pack.mcmeta", func(zip string) bool { return zipHasAny(zip, "pack.mcmeta") })
+}
+
+// UnpackResourcePack extracts a pack (.zip or folder with pack.mcmeta) into dst.
+func UnpackResourcePack(src, dst string) error {
+	st, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if st.IsDir() {
+		if _, err := os.Stat(filepath.Join(src, "pack.mcmeta")); err != nil {
+			return errors.New("that folder is not a resource pack (no pack.mcmeta inside)")
+		}
+		return copyDir(src, dst)
+	}
+	prefix, ok := zipPrefix(src, "pack.mcmeta")
+	if !ok {
+		return errors.New("that file is not a resource pack (no pack.mcmeta inside)")
+	}
+	return unzipInto(src, prefix, dst)
 }
 
 // AddShaderPack copies a .zip (or folder) into shaderpacks/ after checking it
@@ -349,6 +374,92 @@ func AddMod(gameDir, src, loader string) (FileEntry, error) {
 		return FileEntry{}, err
 	}
 	return entryOf(dst)
+}
+
+var (
+	tomlModID = regexp.MustCompile(`(?m)^\s*modId\s*=\s*["']([^"']+)["']`)
+	jsonModID = regexp.MustCompile(`"modid"\s*:\s*"([^"]+)"`)
+)
+
+// ModID is the id a mod .jar declares for the loader; "" when it cannot be
+// read. Two files with one id are the same mod, wherever they came from, and
+// the game refuses to start with both.
+func ModID(path, loader string) string {
+	r, err := zip.OpenReader(path)
+	if err != nil {
+		return ""
+	}
+	defer r.Close()
+	for _, marker := range modMarkers[loader] {
+		f, err := r.Open(marker)
+		if err != nil {
+			continue
+		}
+		raw, err := io.ReadAll(io.LimitReader(f, 1<<20))
+		f.Close()
+		if err != nil {
+			continue
+		}
+		id := ""
+		switch filepath.Ext(marker) {
+		case ".toml":
+			_, mods, _ := strings.Cut(string(raw), "[[mods]]") // [[dependencies]] tables have a modId too
+			if m := tomlModID.FindStringSubmatch(mods); m != nil {
+				id = m[1]
+			}
+		case ".info":
+			if m := jsonModID.FindSubmatch(raw); m != nil {
+				id = string(m[1])
+			}
+		default:
+			var meta struct {
+				ID    string `json:"id"`
+				Quilt struct {
+					ID string `json:"id"`
+				} `json:"quilt_loader"`
+			}
+			_ = json.Unmarshal(raw, &meta)
+			id = cmp.Or(meta.ID, meta.Quilt.ID)
+		}
+		if id != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+// ModIDs maps the id of every mod in the instance to its file name.
+func ModIDs(gameDir, loader string) map[string]string {
+	out := map[string]string{}
+	files, _ := ListFiles(gameDir, "mods", ".jar")
+	for _, f := range files {
+		if id := ModID(filepath.Join(gameDir, "mods", f.Name), loader); id != "" {
+			out[id] = f.Name
+		}
+	}
+	return out
+}
+
+// AddOwnMod adds a mod made in the launcher, in the place of the version of it
+// that is there: the game does not start with two.
+func AddOwnMod(gameDir, src, loader string) (FileEntry, error) {
+	id, old := ModID(src, loader), []string{}
+	files, _ := ListFiles(gameDir, "mods", ".jar")
+	for _, f := range files {
+		if id != "" && ModID(filepath.Join(gameDir, "mods", f.Name), loader) == id {
+			old = append(old, f.Name)
+		}
+	}
+	added, err := AddMod(gameDir, src, loader)
+	if err != nil {
+		return added, err
+	}
+	for _, name := range old {
+		if name != added.Name {
+			err = errors.Join(err, Remove(gameDir, "mods", name))
+		}
+	}
+	return added, err
 }
 
 func entryOf(path string) (FileEntry, error) {

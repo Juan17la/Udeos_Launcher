@@ -15,7 +15,8 @@ stays clean; the Minecraft flavour lives in moments (an item dropping into an
 empty list, the hopping-block loader, the icon dropping in on the Create page,
 the live Playing chip, "GG" when a game closes). Faint items are scattered on the
 canvas (the sidebar's empty middle and the page's open space, behind the
-cards) and a grass strip closes the sidebar.
+cards; not on the page of Develop's editors, whose buttons and hints are on it) and a
+grass strip closes the sidebar.
 Dark is the reference theme. Light (cool sky paper, the same blue one step
 deeper) and Custom (a light or dark base plus one accent, everything else
 derived with contrast checked) use the same tokens with other values.
@@ -38,6 +39,8 @@ derived with contrast checked) use the same tokens with other values.
   all metadata (version, loader, category, model). The version is Geist Mono.
   `bg-green-soft` only for a live state (In use),
   `bg-gold-soft` only for working or not final (beta).
+- **Not finished is not wrong.** What was just added and still lacks something has a gold mark and
+  one primary button that gives it; red waits until the player tries to build.
 - **Selected.** The `selected` utility (accent tint plus a 2px accent line) marks
   the picked item in every set: filter chips, icon cells, profile and
   modpack rows, theme cards, the current page; `panel-selected` does it on a
@@ -58,7 +61,7 @@ derived with contrast checked) use the same tokens with other values.
 - **Buttons.** `primary` is the solid accent, `secondary` a neutral (the quiet
   card action), `idle` a darker neutral, `danger` a red tint, all the same
   `keycap` in another `--fill`: its lit top and lower face are mixed from it, so
-  custom themes get theirs for free. `ghost` is flat until hovered. No gloss, no
+  custom themes get theirs for free. `ghost` is flat until hovered, with the same stepped corners. No gloss, no
   glow, no transform. Solid blue is for going: Play, Start, Create and the
   sidebar's New. Add, Copy, the toolbar's Add and per-row installs
   are quiet: `secondary` with a blue glyph. A card opens its page
@@ -80,11 +83,11 @@ derived with contrast checked) use the same tokens with other values.
   the hops, drops and nudges.
 - **Shell.** Our own title bar (`organisms/TitleBar`: sidebar toggle, brand,
   minimize, maximize, close; the whole bar drags the window, a double click
-  maximizes it) over a left sidebar (the contextual New button, Instances,
-  Servers, Skins, Addons, then Activity and the profile at the bottom). `main.go`
+  maximizes it) over a left sidebar (the Play | Develop switch, the contextual New button, the
+  pages of that mode, then Activity and the profile at the bottom). `main.go`
   opens the window frameless; macOS keeps its traffic lights over the bar. Under
   1000px, or with the toggle (remembered in
-  `udeos.sideRail`), the sidebar folds to an icon rail; style both with the `rail:` variant. A page that has a parent shows a Back row
+  `udeos.sideRail`; the texture editor starts folded and has its own, `udeos.editor.sideRail`), the sidebar folds to an icon rail; style both with the `rail:` variant. A page that has a parent shows a Back row
   over its content; top-level pages do not. The instance played last has a
   panel beside the grid and keeps its card in the grid.
 
@@ -104,7 +107,7 @@ Every wait shows where it happens.
   finished or failed job also flashes a short notice beside the sidebar (a
   success clears itself, an error stays until read).
 - **Undo, not confirm, for small removals.** Removing a mod, resource pack or
-  shader hides it at once with "Removed X · Undo" for 5 seconds; worlds,
+  shader, or deleting an event of a mod, hides it at once with "Removed X · Undo" for 5 seconds; worlds,
   instances, servers, backups and skins still ask first.
 - **Measured or not.** Real progress (game files, downloads) is a filled bar, cut into
   segments like the experience bar.

@@ -1,0 +1,179 @@
+package PACKAGE.event;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+import PACKAGE.ModGuis;
+import PACKAGE.gui.Gui;
+
+/** What a block remembers: numbers by name, the items in its GUIs, and the bars that are filling. */
+public final class Memory {
+	private final Map<String, Integer> numbers = new TreeMap<>();
+	private final Map<String, SimpleContainer> items = new TreeMap<>();
+	/** Bars under way: how long they take and how long they have run, in ticks. */
+	private final Map<String, int[]> bars = new TreeMap<>();
+	/** Called whenever something changes, so the game saves it. */
+	private final Runnable changed;
+	public boolean powered;
+
+	public Memory(Runnable changed) {
+		this.changed = changed;
+	}
+
+	public int get(String name) {
+		return numbers.getOrDefault(name, 0);
+	}
+
+	/** Numbers stay within what the game sends to a screen. */
+	public void set(String name, int value) {
+		numbers.put(name, Math.max(-30000, Math.min(30000, value)));
+		changed.run();
+	}
+
+	/** The items of a GUI. It grows when the GUI has more slots than it had. */
+	public SimpleContainer items(String gui, int size) {
+		SimpleContainer had = items.get(gui);
+		if (had != null && had.getContainerSize() >= size) return had;
+		SimpleContainer container = new SimpleContainer(size) {
+			@Override
+			public void setChanged() {
+				super.setChanged();
+				changed.run();
+			}
+		};
+		if (had != null) for (int i = 0; i < had.getContainerSize(); i++) container.setItem(i, had.getItem(i));
+		items.put(gui, container);
+		return container;
+	}
+
+	public List<SimpleContainer> allItems() {
+		return new ArrayList<>(items.values());
+	}
+
+	/** Forgets the items of all other GUIs, and returns them. */
+	List<SimpleContainer> keepOnly(Gui... guis) {
+		List<SimpleContainer> rest = new ArrayList<>();
+		items.entrySet().removeIf(e -> Arrays.stream(guis).noneMatch(gui -> gui.name().equals(e.getKey())) && rest.add(e.getValue()));
+		changed.run();
+		return rest;
+	}
+
+	/** Fills a number from 0 to 100 in this many ticks. */
+	public void startBar(String name, int ticks) {
+		if (bars.containsKey(name)) return;
+		bars.put(name, new int[] {Math.max(1, ticks), 0});
+		set(name, 0);
+	}
+
+	public void stopBar(String name) {
+		if (bars.remove(name) != null) set(name, 0);
+	}
+
+	/** Once a tick. full gets the name of every bar that has just filled; it is empty again by then. */
+	public void tick(Consumer<String> full) {
+		for (String name : new ArrayList<>(bars.keySet())) {
+			int[] bar = bars.get(name);
+			if (bar == null) continue; // stopped by what another bar did
+			bar[1]++;
+			if (bar[1] < bar[0]) {
+				set(name, bar[1] * 100 / bar[0]);
+				continue;
+			}
+			stopBar(name);
+			full.accept(name);
+		}
+	}
+
+	public void save(ValueOutput out) {
+		out.putBoolean("powered", powered);
+		ValueOutput saved = out.child("numbers");
+		numbers.forEach(saved::putInt);
+		out.putString("names", String.join(" ", numbers.keySet()));
+		out.putString("guis", String.join(" ", items.keySet()));
+		out.putString("bars", String.join(" ", bars.keySet()));
+		bars.forEach((name, bar) -> out.child("bar_" + name).putIntArray("ticks", bar));
+		items.forEach((name, container) -> {
+			ValueOutput gui = out.child("gui_" + name);
+			gui.putInt("size", container.getContainerSize());
+			NonNullList<ItemStack> list = NonNullList.withSize(container.getContainerSize(), ItemStack.EMPTY);
+			for (int i = 0; i < list.size(); i++) list.set(i, container.getItem(i));
+			ContainerHelper.saveAllItems(gui, list);
+			// How its slots are numbered now. The next version of the mod may have them in another order.
+			for (Gui now : ModGuis.ALL) if (now.name().equals(name)) {
+				gui.putString("slots", String.join(" ", names(now)));
+				gui.putIntArray("counts", counts(now));
+			}
+		});
+	}
+
+	public void load(ValueInput in) {
+		powered = in.getBooleanOr("powered", false);
+		for (String name : words(in, "names")) numbers.put(name, in.childOrEmpty("numbers").getIntOr(name, 0));
+		for (String name : words(in, "bars")) in.childOrEmpty("bar_" + name).getIntArray("ticks").filter(bar -> bar.length == 2).ifPresent(bar -> bars.put(name, bar));
+		for (String name : words(in, "guis")) {
+			ValueInput gui = in.childOrEmpty("gui_" + name);
+			NonNullList<ItemStack> all = NonNullList.withSize(MOST, ItemStack.EMPTY);
+			ContainerHelper.loadAllItems(gui, all);
+			List<ItemStack> list = all.subList(0, Math.max(0, Math.min(MOST, gui.getIntOr("size", 0))));
+			String[] slots = words(gui, "slots");
+			for (Gui now : ModGuis.ALL) if (now.name().equals(name)) list = slots.length > 0 ? place(now, slots, gui.getIntArray("counts").orElse(new int[0]), all) : place(now, names(now), counts(now), all); // the second in worlds saved before there were names
+			SimpleContainer container = items(name, list.size());
+			for (int i = 0; i < list.size(); i++) container.setItem(i, list.get(i));
+		}
+	}
+
+	/** The most slots the game can save. */
+	private static final int MOST = 256;
+
+	private static String[] names(Gui gui) {
+		return gui.slots.stream().map(Gui.Slots::name).toArray(String[]::new);
+	}
+
+	private static int[] counts(Gui gui) {
+		return gui.slots.stream().mapToInt(s -> s.cols() * s.rows()).toArray();
+	}
+
+	/** Puts items where they were before the GUI was changed: in the slots of the same name, at the same place in them. Slots
+	 *  that have gone leave theirs to new ones, most likely the same with another name. What has no place at all stays after
+	 *  the last slot, where nobody sees it, and falls out with the rest when the block breaks. */
+	private static List<ItemStack> place(Gui gui, String[] names, int[] counts, List<ItemStack> saved) {
+		List<Gui.Slots> fresh = new ArrayList<>(gui.slots);
+		for (String name : names) fresh.removeIf(s -> s.name().equals(name));
+		ItemStack[] all = new ItemStack[MOST];
+		Arrays.fill(all, ItemStack.EMPTY);
+		List<ItemStack> rest = new ArrayList<>();
+		int from = 0;
+		for (int p = 0; p < Math.min(names.length, counts.length); p++) {
+			int[] to = gui.slotsOf(names[p]);
+			for (int f = 0; to.length == 0 && f < fresh.size(); f++) if (fresh.get(f).cols() * fresh.get(f).rows() == counts[p]) to = gui.slotsOf(fresh.remove(f).name());
+			for (int i = 0; i < counts[p]; i++, from++) if (i < to.length) all[to[i]] = saved.get(from); else rest.add(saved.get(from));
+		}
+		rest.addAll(saved.subList(from, saved.size()));
+		List<Integer> free = new ArrayList<>();
+		for (Gui.Slots s : fresh) for (int i : gui.slotsOf(s.name())) free.add(i);
+		for (int i = 0; i < MOST; i++) free.add((gui.size() + i) % MOST);
+		int size = gui.size();
+		for (ItemStack stack : rest) if (!stack.isEmpty()) for (int i : free) if (all[i].isEmpty()) {
+			all[i] = stack;
+			size = Math.max(size, i + 1);
+			break;
+		}
+		return Arrays.asList(all).subList(0, size);
+	}
+
+	private static String[] words(ValueInput in, String key) {
+		String all = in.getStringOr(key, "");
+		return all.isEmpty() ? new String[0] : all.split(" ");
+	}
+}

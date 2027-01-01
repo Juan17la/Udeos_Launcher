@@ -129,6 +129,18 @@ itself.
 
 </td>
 </tr>
+<tr>
+<td valign="top" colspan="2">
+
+<img src="frontend/src/assets/icons/diamond_pickaxe.png" width="28" align="left" />
+
+**Make your own texture packs**
+
+Repaint items, blocks and screens in a pixel editor, flat or in 3D, and see them
+in Minecraft with one click.
+
+</td>
+</tr>
 </table>
 
 <br />

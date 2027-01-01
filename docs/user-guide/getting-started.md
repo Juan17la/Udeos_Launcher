@@ -26,7 +26,7 @@ The welcome screen asks one thing at a time:
 
 1. Your nickname. This is the name other players see in game. It must be 3 to
    16 characters: letters, numbers and underscores.
-2. Your language: English or Spanish.
+2. Your language: English or Spanish. It starts in your computer's.
 3. Your theme: Dark, Light or Custom (pick your own colours). You also accept
    the privacy agreement here.
 
@@ -55,6 +55,8 @@ notification in the corner so you can keep using the launcher.
 
 ## The main screens
 
+The switch at the top of the sidebar has two sides. Play is for playing:
+
 | Screen | What it is for |
 |--------|----------------|
 | Instances | Your instances, with the last one you played on the left. |
@@ -62,7 +64,11 @@ notification in the corner so you can keep using the launcher.
 | Skins | Your skin library and editor. See [Skins](skins.md). |
 | Addons | Mods, datapacks, resource packs, shaders and modpacks from Modrinth. See [Addons](addons.md). |
 
-The Activity button in the navigation bar shows everything that is running in
+Develop is for making your own things: [mods](mods.md), the [3D models](models.md) and
+[GUIs](guis.md) you put in them, and [texture packs](texture-packs.md). The launcher opens
+where you left it.
+
+The Activity button in the sidebar shows everything that is running in
 the background: downloads, installs and new servers being prepared.
 
 ## Profiles
@@ -87,6 +93,7 @@ Everything lives on your computer. The launcher only connects out to:
 - Modrinth, to search and download addons;
 - laby.net, only when you browse skins in Find skins;
 - GitHub, to check for updates;
+- Gradle, Fabric and Maven Central, only when you build a mod of your own;
 - the AI provider, only when you use Ask AI;
 - the relay service, only when one of your servers is open to the internet.
 

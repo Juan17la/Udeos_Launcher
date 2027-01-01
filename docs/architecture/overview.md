@@ -80,16 +80,21 @@ order a Play click goes through them.
 | `modinstall` | Plans and applies addon installs: version choice, dependencies, conflicts, `content.json`. |
 | `modpack` | `.mrpack` modpacks into new instances or servers, and the `.udeos` join file. |
 | `skin` | The skin library and the local Yggdrasil-compatible skin server. |
+| `models` | The model maker: 3D models with their textures, and the game's own files made from them. |
+| `guis` | The GUI maker: screens with their pieces and what is painted behind them. |
+| `library` | The folder of one JSON file per thing that `models` and `guis` keep theirs in. |
+| `modmaker` | The mod maker: projects, the Java and data files written for them, their events, and Gradle. |
+| `texpack` | The texture pack maker: packs and their versions, the game's textures and models, the test world's commands, the texture reload agent. |
 | `server` | `server.properties` and the player lists of a dedicated server. |
 | `tunnel` | Client for the bore relay protocol (servers on the internet without router setup). |
 | `upnp` | Asks the router to forward a port (SSDP plus two SOAP calls). |
 | `ai` | The Ask AI advisor and its providers. |
 | `sysinfo` | Total RAM, for the memory slider. |
-| `sysopen` | Opens a folder in the OS file manager. |
+| `sysopen` | Opens a folder in the OS file manager or a code editor, and finds the editors installed. |
 | `core` | The orchestrator: prepares and launches games, runs servers, owns the managers above. |
 
 `core.Launcher` is the one object that holds the managers (installer, Java,
-loaders, search, content, modpacks, skins, servers). The Wails bindings and
+loaders, search, content, modpacks, skins, texture packs, servers). The Wails bindings and
 the CLI both go through it, so the desktop UI has no install or launch logic of
 its own.
 
@@ -99,10 +104,10 @@ its own.
 |--------|-------|
 | `api/` | The typed bridge to the Go bindings and events, and an in-memory mock used when the page runs in a normal browser. |
 | `state/` | The app context (profile, instances, servers, current screen and history) plus `useLaunchController` (launch state, game events) and `useContentQueue` (the serial install queue). |
-| `screens/` | One file per page; `instance/` and `server/` hold the tabbed pages. |
+| `screens/` | One file per page; `instance/` and `server/` hold the tabbed pages, `development/` the texture pack maker, `models/` the model maker, `guis/` the GUI maker, `mods/` the mod maker. |
 | `components/` | Shared pieces by atomic level, each importing only from the levels below: `atoms/` (Button, Field, Loader, icons, the skin view), `molecules/` (Dialog, StatusMessage, SegmentedControl, DropZone, Tags), `organisms/` (navigation, dialogs, Play button), `templates/` (split page layout, backdrop). |
 | `hooks/` | `useFileList` (what every file tab does) and `useAddAction` (the shared Add flow). |
-| `utils/` | Plain logic with no React: validation, formatting, errors, compatibility, search rules, the Markdown renderer, the skin renderer. |
+| `utils/` | Plain logic with no React: validation, formatting, errors, compatibility, search rules, the Markdown renderer, the skin renderer, the pixel editor's drawing functions, the block model renderer. |
 | `theme/` | Design tokens (`tokens.css`). |
 | `i18n/` | English and Spanish strings. |
 | `assets/` | Minecraft textures used as icons, the default skins. |

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useApp, useLaunch } from '../state'
 import { fmt } from '../i18n/format'
+import type { Progress } from '../api/types'
+
+/** By files; a single one (the game, a server) by its bytes. */
+export const progressPct = (p: Progress) => (p.total === 1 && p.totalBytes > 0 ? p.bytes / p.totalBytes : p.done / p.total) * 100
 
 /** The launch as the player needs it: which instance, one percentage, a
  *  short phase name and a note when it will be slow (a first install of the
@@ -15,7 +19,7 @@ export function useLaunchProgress() {
   const phase = (p?.phase ?? 'version') as keyof typeof t.launch.phases
   const simulated = useSimulatedProgress(preparing && !measurable ? `${launch.instanceId}:${phase}` : null)
   const inst = preparing ? instances.find((i) => i.id === launch.instanceId) : undefined
-  const pct = Math.round(measurable ? (p!.done / p!.total) * 100 : phase === 'done' ? 100 : (simulated ?? 0))
+  const pct = Math.round(measurable ? progressPct(p!) : phase === 'done' ? 100 : (simulated ?? 0))
   const label = phase === 'done' ? t.launch.starting : (t.launch.phases[phase] ?? phase)
   const firstInstall = !!inst && !inst.installed
   const note = phase === 'loader' && (inst?.loader === 'Forge' || inst?.loader === 'NeoForge') ? fmt(t.launch.loaderTakesAWhile, { loader: inst.loader })

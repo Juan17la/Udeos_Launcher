@@ -5,6 +5,86 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Play and Develop: a switch at the top of the sidebar. Play is the launcher you
+  know; Develop is for making your own things: mods, models, GUIs and texture packs. The
+  launcher now opens where you left it, for each profile.
+- Make your own GUIs. GUIs, in Develop, is where you draw the screens of your mod: chests,
+  machines and menus, with slots, buttons, bars and a background you paint. See how it
+  looks in the game before opening it.
+- Make your blocks and items do things. Choose what happens and when, from lists that read
+  as a sentence: when right-clicked, if holding a key, open this screen and play a sound.
+- Make your own mobs. In Models, start from a body, shape and paint it, and make it move by
+  dragging its parts along a timeline. In Mods, choose what it does, what it drops and where
+  it appears. It comes with its spawn egg.
+- Make swords, pickaxes and other tools, and armor, as good as Minecraft's own or with your
+  own numbers.
+- Add your own code to a mod. Open it in VS Code, IntelliJ IDEA or another editor, or press
+  Write it in code on any event. What you write shows as Custom, and the rest stays in the menus.
+- Make your own mods, without code. Mods, in Develop, adds blocks, items and recipes to
+  Minecraft 26.3 with Fabric: choose a model, paint an item, lay out a recipe. Press
+  Test in Minecraft to try it in a world of its own, and Export for a file to share.
+- Choose where a block of your mod points when it is placed: towards you or away, up and
+  down like a dispenser, on a wall like a ladder, on any side like an end rod, or lying like
+  a log.
+- Make ores. A block of your mod can appear in the ground of the Overworld, the Nether or the
+  End: choose how many, how big and how deep. It can give more with Fortune, itself with
+  Silk Touch, and experience.
+- Make the stairs, slab, wall, fence, door, trapdoor, button and pressure plate of any block of
+  your mod in one go, with its picture and with recipes.
+- Recipes of your mod can take any planks, any log or any of another kind, and what a furnace
+  cooks can also be cooked in a blast furnace, a smoker or a campfire.
+- In Spanish, Minecraft's items, mobs and effects have their Spanish names in the mod maker, and can
+  be found by the name used in Spain, in America or in English.
+- Blocks of your mod can fall like sand, be slippery like ice, or have water in them like a fence.
+- Make your own 3D models. Models, in Develop, builds blocks and items from cubes:
+  start from a chair, a lamp or one of Minecraft's own, drag the cubes into shape and
+  paint right on them. A block can be as large as you like, up to 8 blocks on each
+  side. Put Minecraft's textures or your own pictures on it with a click. Download gives
+  you Minecraft's own files, for 26.3.
+- Make your own texture packs. Texture packs, in Develop, has a pixel editor
+  for items, blocks and the game's screens, starting from Minecraft's own
+  textures and at any size you like. Paint flat or right on the 3D model, use
+  layers, shading and mirror painting, or drop in your own images and make them
+  as sharp as you want.
+- Screens like the crafting table and the chest show what each part is, so you
+  know where to paint, and how the result looks in the game. Make a slot, a part
+  or the whole background transparent with one button.
+- The editor leaves the room to the picture: hide the options with F and keep your
+  colors, brush size and Make transparent at hand, or fold the parts you do not use.
+- Slots changes how the slots of a screen look: dark, glass, only an
+  outline, hidden, or your own color and edge, for all of them or just one. They
+  stay visible over a photo that covers the screen, and one press puts the same
+  slots on your other screens.
+- Press Play to see your pack in Minecraft, in a test world with every block and
+  item. Update in game shows your latest changes without closing it (before
+  1.14.4 you also press F3+T).
+- Your work saves itself, you can go back to earlier versions, open packs you
+  already have, and download the finished one to your Downloads folder.
+
+### Fixed
+
+- A ticked checkbox is filled to the top, without a dark line.
+- Closing a dialog with the keyboard takes you back to the button that opened it, and Escape in
+  a question over another dialog closes only the question.
+- If an update fails, the launcher always says so, also when you pressed Escape while it was
+  being installed.
+- The first start is in your computer's language, and a nickname that is not valid says why.
+- With no instances yet, the Instances page says what to do first.
+- The list of instances shows their full names in every window size.
+- The help of the skin editor is no longer cut in Spanish or in a small window.
+- Opening the launcher twice shows the window that is already open. Two at once could lose an
+  instance made in one of them.
+- Closing the launcher saves what you changed just before.
+- The window's own buttons work while a dialog is open, instead of closing the dialog.
+- The suggested name is selected when you rename an instance, so you can type right away.
+- In Spanish, the numbers in Addons are written the Spanish way.
+- The faint items in the sidebar stay clear of its buttons, the launcher's own lines in a server's
+  console are easier to read, and the buttons over a list of mods stay together.
+- In a custom theme, links, icons and the line around what the keyboard is on are easy to see
+  with any color.
+
 ## [3.5.0-beta] - 2026-12-10
 
 ### Added

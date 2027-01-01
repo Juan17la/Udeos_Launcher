@@ -1,8 +1,13 @@
 package main
 
 import (
+	"crypto/sha1"
 	"embed"
+	"encoding/hex"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -11,13 +16,27 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
+
+	"udeos/launcher/internal/paths"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// lockID names the launcher that has a data folder. There is one at a time: the lists
+// (instances, profiles, skins, mods) are read at the start and written whole, so a second one would
+// undo what the first added. Tests and development copies have a folder of their own.
+func lockID(root string) string {
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	sum := sha1.Sum([]byte(root))
+	return "udeos-launcher-" + hex.EncodeToString(sum[:8])
+}
+
 func main() {
 	app := NewApp()
+	dirs, _ := paths.Default() // without a folder, startup says why and ends
 
 	err := wails.Run(&options.App{
 		Title:     "Udeos Launcher",
@@ -47,6 +66,10 @@ func main() {
 				})
 			},
 		},
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId:               lockID(dirs.Root),
+			OnSecondInstanceLaunch: func(options.SecondInstanceData) { app.startedAgain() },
+		},
 		OnStartup:     app.startup,
 		OnShutdown:    app.shutdown,
 		OnBeforeClose: app.beforeClose,
@@ -68,5 +91,11 @@ func main() {
 	})
 	if err != nil {
 		println("Error:", err.Error())
+	}
+	// Last of all: the lock goes with this process, long before the new one gets to ask for it.
+	if exe, err := os.Executable(); err == nil && app.restart.Load() {
+		if err := exec.Command(exe).Start(); err != nil {
+			println("Error:", err.Error())
+		}
 	}
 }

@@ -1,0 +1,369 @@
+package PACKAGE.event;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.WeakHashMap;
+import java.util.regex.Pattern;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.Vec3;
+
+import PACKAGE.gui.Gui;
+import PACKAGE.gui.GuiMenu;
+
+/** Something that happened in the world: where, to whom, and everything a mod can check or do about it. */
+public final class Event {
+	public final ServerLevel level;
+	public final BlockPos pos;
+	/** Who did it, or null when nobody did. */
+	public final Player player;
+	/** The other one: the mob that was hit, or who stepped on the block. Or null. */
+	public final Entity other;
+	public final Memory memory;
+	/** The memory is a block's and stays; otherwise it lasts as long as the GUI is open. */
+	public final boolean kept;
+	/** What is written in the GUI's text boxes, by name. */
+	public final Map<String, String> texts;
+
+	private Event(ServerLevel level, BlockPos pos, Player player, Entity other, Memory memory, boolean kept, Map<String, String> texts) {
+		this.level = level;
+		this.pos = pos;
+		this.player = player;
+		this.other = other;
+		this.memory = memory;
+		this.kept = kept;
+		this.texts = texts;
+	}
+
+	/** At a block, with that block's memory when it has one. */
+	public static Event at(ServerLevel level, BlockPos pos, Player player, Entity other) {
+		BlockEntity entity = level.getBlockEntity(pos);
+		boolean kept = entity instanceof ModBlockEntity;
+		return new Event(level, pos, player, other, kept ? ((ModBlockEntity) entity).memory : new Memory(() -> {}), kept, Map.of());
+	}
+
+	/** In an open GUI. */
+	public static Event in(GuiMenu menu, Player player) {
+		return new Event((ServerLevel) player.level(), menu.pos != null ? menu.pos : player.blockPosition(), player, null, menu.memory, menu.pos != null, new TreeMap<>(menu.texts));
+	}
+
+	// ── Waiting ──
+
+	private record Later(long when, ServerLevel level, Runnable run) {}
+
+	private static final List<Later> LATER = new ArrayList<>();
+
+	/** Once, when the mod starts. */
+	public static void register() {
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			List<Later> due = LATER.stream().filter(l -> l.level.getServer() != server || l.level.getGameTime() >= l.when).toList();
+			LATER.removeAll(due);
+			for (Later l : due) if (l.level.getServer() == server) l.run.run();
+		});
+	}
+
+	public void later(int ticks, Runnable run) {
+		LATER.add(new Later(level.getGameTime() + ticks, level, run));
+	}
+
+	// ── Conditions ──
+
+	public boolean holding(String item) {
+		return player != null && (player.getMainHandItem().is(item(item)) || player.getOffhandItem().is(item(item)));
+	}
+
+	public boolean sneaking() {
+		return player != null && player.isShiftKeyDown();
+	}
+
+	public boolean chance(double percent) {
+		return level.getRandom().nextDouble() * 100 < percent;
+	}
+
+	/** From dawn to dusk by the clock, which is when it is light with a clear sky: a thunderstorm makes no night. Never where the sun stands still. */
+	public boolean day() {
+		long time = level.getDefaultClockTime() % 24000;
+		return !level.dimensionType().hasFixedTime() && (time < 12523 || time > 23477);
+	}
+
+	public boolean powered() {
+		return level.hasNeighborSignal(pos);
+	}
+
+	public boolean isBlock(String where, String block) {
+		return level.getBlockState(place(where)).is(block(block));
+	}
+
+	public int number(String name) {
+		return memory.get(name);
+	}
+
+	/** Whether these slots of a GUI hold so many of an item, or of anything with "". */
+	public boolean slotHas(Gui gui, String slots, String item, int count) {
+		int found = 0;
+		for (int i : gui.slotsOf(slots)) {
+			ItemStack stack = items(gui).getItem(i);
+			if (counts(gui, slots, stack, item)) found += stack.getCount();
+		}
+		return found >= count;
+	}
+
+	/** Whether what is in these slots counts as this item, or with "" as anything. In slots for fuel that is what burns, so the
+	 *  empty bucket lava leaves there is not used as fuel next. */
+	private static boolean counts(Gui gui, String slots, ItemStack stack, String item) {
+		if (!item.isEmpty()) return stack.is(item(item));
+		return !stack.isEmpty() && (stack.has(DataComponents.COOKING_FUEL) || gui.slots.stream().noneMatch(s -> s.name().equals(slots) && s.role() == Gui.Role.FUEL));
+	}
+
+	// ── The player, or whoever it was done to ──
+
+	private LivingEntity whom(boolean them) {
+		Entity entity = them ? other : player;
+		return entity instanceof LivingEntity living && living.isAlive() ? living : null;
+	}
+
+	public void openGui(Gui gui) {
+		if (player != null && player.isAlive()) gui.open(player, kept ? memory : new Memory(() -> {}), kept ? pos : null);
+	}
+
+	public void closeGui() {
+		if (player instanceof net.minecraft.server.level.ServerPlayer p) p.closeContainer();
+	}
+
+	/** {name} in the text is a stored number or what a text box says. */
+	public void message(String text, boolean overHotbar) {
+		if (player == null) return;
+		Component line = Component.literal(Pattern.compile("\\{([a-z][a-z0-9_]*)}").matcher(text)
+			.replaceAll(m -> java.util.regex.Matcher.quoteReplacement(texts.containsKey(m.group(1)) ? texts.get(m.group(1)) : String.valueOf(memory.get(m.group(1))))));
+		if (overHotbar) player.sendOverlayMessage(line);
+		else player.sendSystemMessage(line);
+	}
+
+	public void give(String item, int count) {
+		if (player == null) return;
+		for (ItemStack stack : stacks(item, count)) if (!player.addItem(stack)) Block.popResource(level, player.blockPosition(), stack);
+	}
+
+	public void take(String item, int count) {
+		if (player == null || player.hasInfiniteMaterials()) return;
+		Item wanted = item(item);
+		player.getInventory().clearOrCountMatchingItems(stack -> stack.is(wanted), false, count, player.inventoryMenu.getCraftSlots());
+	}
+
+	public void heal(boolean them, float amount) {
+		LivingEntity who = whom(them);
+		if (who != null) who.heal(amount);
+	}
+
+	public void hurt(boolean them, float amount) {
+		LivingEntity who = whom(them);
+		if (who != null) who.hurtServer(level, them && player != null ? level.damageSources().playerAttack(player) : level.damageSources().generic(), amount);
+	}
+
+	public void effect(boolean them, String effect, int seconds, int strength) {
+		LivingEntity who = whom(them);
+		if (who != null) BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(effect)).ifPresent(e -> who.addEffect(new MobEffectInstance(e, seconds * 20, strength - 1)));
+	}
+
+	public void teleport(boolean by, double x, double y, double z) {
+		if (player == null) return;
+		if (by) player.teleportTo(player.getX() + x, player.getY() + y, player.getZ() + z);
+		else player.teleportTo(x, y, z);
+	}
+
+	// ── The world ──
+
+	/** A place near the event. "front" is where the block looks. */
+	private BlockPos place(String where) {
+		return switch (where) {
+			case "above" -> pos.above();
+			case "below" -> pos.below();
+			case "north" -> pos.north();
+			case "south" -> pos.south();
+			case "east" -> pos.east();
+			case "west" -> pos.west();
+			case "front" -> pos.relative(level.getBlockState(pos).getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).or(() -> level.getBlockState(pos).getOptionalValue(BlockStateProperties.FACING)).orElse(Direction.NORTH));
+			default -> pos;
+		};
+	}
+
+	/** The new block points where the old one did, when it can. A large one, a door or a bed is placed whole, or not at all when there is no room. */
+	public void setBlock(String where, String block) {
+		BlockPos at = place(where);
+		BlockState old = level.getBlockState(at), state = block(block).defaultBlockState();
+		for (String way : new String[] {"facing", "axis"}) {
+			Property<?> had = old.getBlock().getStateDefinition().getProperty(way), has = state.getBlock().getStateDefinition().getProperty(way);
+			if (had != null && has != null) state = with(state, has, old.getValue(had).toString());
+		}
+		BlockPos half = otherHalf(at, state);
+		if (half != null) {
+			BlockState there = level.getBlockState(half);
+			boolean olds = there.is(old.getBlock()) && half.equals(otherHalf(at, old)); // goes with it
+			if (!level.isInsideBuildHeight(half) || !there.canBeReplaced() && !olds) return;
+		}
+		if (state.getBlock() instanceof EventBlock own) own.placeAt(level, at, state);
+		else level.setBlockAndUpdate(at, state);
+		if (half != null) state.getBlock().setPlacedBy(level, at, state, null, ItemStack.EMPTY); // the game's own way to place it
+	}
+
+	/** Where the rest of a door, a tall plant or a bed is, or null for any other block. */
+	private static BlockPos otherHalf(BlockPos at, BlockState state) {
+		if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? at.above() : at.below();
+		if (!state.hasProperty(BlockStateProperties.BED_PART)) return null;
+		Direction way = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+		return at.relative(state.getValue(BlockStateProperties.BED_PART) == BedPart.FOOT ? way : way.getOpposite());
+	}
+
+	/** By name, because a block that also points up has another property than one that does not. */
+	private static <T extends Comparable<T>> BlockState with(BlockState state, Property<T> property, String value) {
+		return property.getValue(value).map(v -> state.setValue(property, v)).orElse(state);
+	}
+
+	public void breakBlock(String where) {
+		level.destroyBlock(place(where), true, player);
+	}
+
+	public void drop(String item, int count) {
+		for (ItemStack stack : stacks(item, count)) Block.popResource(level, pos, stack);
+	}
+
+	public void explode(float power, boolean breaksBlocks) {
+		level.explode(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, power, breaksBlocks ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
+	}
+
+	public void sound(String sound) {
+		BuiltInRegistries.SOUND_EVENT.getOptional(Identifier.parse(sound)).ifPresent(s -> level.playSound(null, pos, s, SoundSource.BLOCKS, 1, 1));
+	}
+
+	/** A command, as if typed by the game itself at this place. */
+	public void command(String command) {
+		CommandSourceStack source = level.getServer().createCommandSourceStack().withSource(CommandSource.NULL).withLevel(level).withPosition(Vec3.atCenterOf(pos)).withPermission(PermissionSet.ALL_PERMISSIONS).withSuppressedOutput();
+		level.getServer().getCommands().performPrefixedCommand(player != null ? source.withEntity(player) : source, command);
+	}
+
+	public void summon(String where, String mob) {
+		BlockPos at = place(where);
+		// Whole numbers, which the game centers: Java writes large decimals as 1.2E7, which it cannot read.
+		command("summon " + mob + " " + at.getX() + " " + at.getY() + " " + at.getZ());
+	}
+
+	// ── Data ──
+
+	public void set(String number, int value) {
+		memory.set(number, value);
+	}
+
+	public void add(String number, int by) {
+		memory.set(number, memory.get(number) + by);
+	}
+
+	public void startBar(String number, int seconds) {
+		memory.startBar(number, seconds * 20);
+	}
+
+	public void stopBar(String number) {
+		memory.stopBar(number);
+	}
+
+	private Container items(Gui gui) {
+		return memory.items(gui.name(), gui.size());
+	}
+
+	/** Puts an item into slots of a GUI. What does not fit is dropped. */
+	public void putInSlot(Gui gui, String slots, String item, int count) {
+		Container items = items(gui);
+		for (ItemStack stack : stacks(item, count)) {
+			for (int pass = 0; pass < 2; pass++) for (int i : gui.slotsOf(slots)) {
+				ItemStack had = items.getItem(i);
+				if (stack.isEmpty()) break;
+				if (pass == 0 && !had.isEmpty() && ItemStack.isSameItemSameComponents(had, stack)) {
+					int more = Math.min(stack.getCount(), had.getMaxStackSize() - had.getCount());
+					had.grow(more);
+					stack.shrink(more);
+				} else if (pass == 1 && had.isEmpty()) {
+					items.setItem(i, stack.copyAndClear());
+				}
+			}
+			items.setChanged();
+			if (!stack.isEmpty()) Block.popResource(level, pos, stack);
+		}
+	}
+
+	/** Takes so many of an item, or of anything with "", out of slots of a GUI. What the game leaves of one, such as the bucket of
+	 *  lava, goes where a furnace puts it: in the slot when that is empty, else on the floor. */
+	public void takeFromSlot(Gui gui, String slots, String item, int count) {
+		Container items = items(gui);
+		for (int i : gui.slotsOf(slots)) {
+			ItemStack stack = items.getItem(i);
+			if (count <= 0 || !counts(gui, slots, stack, item)) continue;
+			int taken = Math.min(count, stack.getCount());
+			ItemStackTemplate remainder = stack.getItem().getCraftingRemainder();
+			items.removeItem(i, taken);
+			count -= taken;
+			if (remainder == null) continue;
+			ItemStack left = remainder.create();
+			left.setCount(left.getCount() * taken);
+			if (items.getItem(i).isEmpty()) items.setItem(i, left.split(left.getMaxStackSize()));
+			if (!left.isEmpty()) Block.popResource(level, pos, left);
+		}
+	}
+
+	// ── Names ──
+
+	public static Item item(String id) {
+		return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+	}
+
+	private static Block block(String id) {
+		return BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
+	}
+
+	private static List<ItemStack> stacks(String id, int count) {
+		List<ItemStack> all = new ArrayList<>();
+		ItemStack one = new ItemStack(item(id));
+		for (int left = count; left > 0 && !one.isEmpty(); left -= one.getMaxStackSize()) all.add(one.copyWithCount(Math.min(left, one.getMaxStackSize())));
+		return all;
+	}
+
+	/** When each was last told to be on or in a block. It can be in several at once. */
+	private static final Map<Entity, Map<BlockPos, Long>> STEPS = new WeakHashMap<>();
+
+	/** The game tells a block every tick that somebody is on it. This is true only for the first, and never for an item: one that a step drops would be the next step. */
+	public static boolean firstStep(Entity entity, BlockPos pos) {
+		if (!(entity instanceof LivingEntity)) return false;
+		long now = entity.level().getGameTime();
+		Map<BlockPos, Long> on = STEPS.computeIfAbsent(entity, e -> new HashMap<>());
+		on.values().removeIf(last -> now - last > 2);
+		return on.put(pos.immutable(), now) == null;
+	}
+}

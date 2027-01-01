@@ -30,6 +30,7 @@ const (
 	PhaseClient    = "client"
 	PhaseNatives   = "natives"
 	PhaseJava      = "java"
+	PhaseWorld     = "world" // a texture pack's test world (see core/testpack.go)
 	PhaseDone      = "done"
 )
 
@@ -155,14 +156,8 @@ func (i *Installer) Install(ctx context.Context, id string) (*mojang.Version, er
 		return nil, fmt.Errorf("assets: %w", err)
 	}
 
-	clientTasks := []download.Task{}
-	if c, ok := v.Downloads["client"]; ok {
-		clientTasks = append(clientTasks, download.Task{URL: c.URL, Path: i.Dirs.ClientJar(v.BaseID()), SHA1: c.SHA1, Size: c.Size})
-	} else {
-		return nil, errors.New("version has no client download")
-	}
-	if err := i.Pool.Run(ctx, PhaseClient, clientTasks); err != nil {
-		return nil, fmt.Errorf("client: %w", err)
+	if err := i.client(ctx, v); err != nil {
+		return nil, err
 	}
 
 	i.phase(PhaseNatives)
@@ -176,6 +171,31 @@ func (i *Installer) Install(ctx context.Context, id string) (*mojang.Version, er
 type nativeJar struct {
 	Path    string
 	Exclude []string
+}
+
+// client downloads the version's client jar.
+func (i *Installer) client(ctx context.Context, v *mojang.Version) error {
+	c, ok := v.Downloads["client"]
+	if !ok {
+		return errors.New("version has no client download")
+	}
+	if err := i.Pool.Run(ctx, PhaseClient, []download.Task{{URL: c.URL, Path: i.Dirs.ClientJar(v.BaseID()), SHA1: c.SHA1, Size: c.Size}}); err != nil {
+		return fmt.Errorf("client: %w", err)
+	}
+	return nil
+}
+
+// ClientJar makes sure a vanilla version's client jar is on disk: all the
+// texture pack maker needs. One already there is used without going online.
+func (i *Installer) ClientJar(ctx context.Context, id string) error {
+	if i.IsInstalled(id) {
+		return nil
+	}
+	v, err := i.LoadVersion(ctx, id)
+	if err != nil {
+		return err
+	}
+	return i.client(ctx, v)
 }
 
 // libraryTasks lists every library jar allowed on this OS, and which of them
@@ -241,16 +261,8 @@ func (i *Installer) installAssets(ctx context.Context, v *mojang.Version) error 
 	if v.AssetIndex.URL == "" {
 		return nil
 	}
-	indexPath := filepath.Join(i.Dirs.Assets, "indexes", v.AssetIndex.ID+".json")
-	if err := i.Pool.Run(ctx, PhaseAssets, []download.Task{{URL: v.AssetIndex.URL, Path: indexPath, SHA1: v.AssetIndex.SHA1, Size: v.AssetIndex.Size}}); err != nil {
-		return err
-	}
-	raw, err := os.ReadFile(indexPath)
+	index, err := i.assetIndex(ctx, v)
 	if err != nil {
-		return err
-	}
-	var index mojang.AssetIndex
-	if err := json.Unmarshal(raw, &index); err != nil {
 		return err
 	}
 	tasks := make([]download.Task, 0, len(index.Objects))
@@ -270,6 +282,49 @@ func (i *Installer) installAssets(ctx context.Context, v *mojang.Version) error 
 		return i.materializeLegacy(v, index)
 	}
 	return nil
+}
+
+// Words are the game's own texts in another language, such as es_mx. They are
+// assets, not in its jar, so the one file is downloaded the first time.
+func (i *Installer) Words(ctx context.Context, id, locale string) (map[string]string, error) {
+	v, err := i.LoadVersion(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	index, err := i.assetIndex(ctx, v)
+	if err != nil {
+		return nil, err
+	}
+	obj, ok := index.Objects["minecraft/lang/"+locale+".json"]
+	if !ok || len(obj.Hash) < 2 {
+		return nil, fmt.Errorf("Minecraft %s has no texts in %s", id, locale)
+	}
+	path := i.objectPath(obj.Hash)
+	if err := i.Pool.Run(ctx, PhaseAssets, []download.Task{{URL: obj.URL(), Path: path, SHA1: obj.Hash, Size: obj.Size}}); err != nil {
+		return nil, err
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var words map[string]string
+	err = json.Unmarshal(raw, &words)
+	return words, err
+}
+
+// assetIndex is the list of a version's assets, downloaded when it is not there.
+func (i *Installer) assetIndex(ctx context.Context, v *mojang.Version) (mojang.AssetIndex, error) {
+	var index mojang.AssetIndex
+	path := filepath.Join(i.Dirs.Assets, "indexes", v.AssetIndex.ID+".json")
+	if err := i.Pool.Run(ctx, PhaseAssets, []download.Task{{URL: v.AssetIndex.URL, Path: path, SHA1: v.AssetIndex.SHA1, Size: v.AssetIndex.Size}}); err != nil {
+		return index, err
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return index, err
+	}
+	err = json.Unmarshal(raw, &index)
+	return index, err
 }
 
 func (i *Installer) objectPath(hash string) string {

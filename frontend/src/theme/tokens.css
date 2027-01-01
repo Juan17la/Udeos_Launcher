@@ -81,7 +81,8 @@
   --color-outline: #070B14;          /* the darker line around buttons */
   --color-well: #0B111E;             /* fields and anything cut into a panel */
   --color-primary: #336CEB;          /* blue: Play, selected, progress (white on it passes AA) */
-  --color-primary-hover: #4E86F8;    /* also the readable blue for small text on dark */
+  --color-primary-hover: #4E86F8;    /* the accent for links, icons, lines and the focus ring: reads on every surface */
+  --color-primary-lit: #4E86F8;      /* a primary button, pointed at */
   --color-on-primary: #FFFFFF;
   --color-feature: #2B4F9E;          /* the accent, muted: the last played card */
   --color-on-feature: #FFFFFF;
@@ -118,6 +119,7 @@
   --color-well: #EEF3FC;
   --color-primary: #2563EB;
   --color-primary-hover: #1D4ED8;
+  --color-primary-lit: #1D4ED8;
   --color-on-primary: #FFFFFF;
   --color-feature: #2A55B8;
   --color-on-feature: #FFFFFF;
@@ -214,10 +216,11 @@ code, kbd, samp, pre { font-family: var(--font-mono); font-size: 0.92em; }
 input, textarea { caret-color: var(--color-primary); }
 .tnum, .tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* Scrollbars wear the palette: a thin square thumb, only visible on its track. */
-@layer base { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-text) 22%, transparent) transparent; } }
+/* Scrollbars wear the palette: a thin square thumb, only visible on its track. Never with
+   scrollbar-width or scrollbar-color (but none): they turn these rules off, and WebKitGTK then lays its own
+   bar over the content, where it takes the presses meant for the last 20px of a slider or a row. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-text) 20%, transparent); border: 3px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-text) 34%, transparent); background-clip: content-box; border: 3px solid transparent; }
 
@@ -310,7 +313,7 @@ input, textarea { caret-color: var(--color-primary); }
 @utility well {
   background-color: var(--color-well);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, var(--color-well) 82%, #000),
+    inset 0 2px 0 var(--shade, color-mix(in srgb, var(--color-well) 82%, #000)),
     0 -2px 0 var(--edge, var(--color-edge)), 0 2px 0 var(--edge, var(--color-edge)), 2px 0 0 var(--edge, var(--color-edge)), -2px 0 0 var(--edge, var(--color-edge));
 }
 /* Content standing on the accent tone (a live server's card: `panel` with --fill feature):

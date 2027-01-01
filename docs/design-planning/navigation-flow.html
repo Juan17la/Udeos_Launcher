@@ -30,11 +30,11 @@
 
 <section class="section" id="map">
   <h2><img src="../../frontend/src/assets/icons/spyglass.png" alt="">Screen map</h2>
-  <p class="lead">Blue boxes are the four sidebar sections, reachable from every page.
+  <p class="lead">Blue boxes are the sidebar sections of the two modes, Play and Develop: one press away, or two from the other mode.
   Solid arrows are forward navigation, dashed gold arrows are Back with context
   restored, the dashed box holds the layer of dialogs that can open over any page.</p>
   <div class="panel">
-    <div class="flow"><svg id="flow" viewBox="0 0 1340 760" role="img" aria-label="Screen map of Udeos Launcher"></svg></div>
+    <div class="flow"><svg id="flow" viewBox="0 0 1340 1220" role="img" aria-label="Screen map of Udeos Launcher"></svg></div>
     <div class="legend">
       <span><i style="border-color:var(--primary-hover)"></i>Sidebar, always available</span>
       <span><i style="border-color:color-mix(in srgb,var(--text) 40%,transparent)"></i>Forward (go)</span>
@@ -57,6 +57,10 @@
       <tr><td>Servers, server page</td><td>Servers</td><td>New Server</td><td>server page only</td></tr>
       <tr><td>Skins, skin editor</td><td>Skins</td><td>New skin</td><td>editor only</td></tr>
       <tr><td>Addons, addon details, Ask AI</td><td>Addons</td><td>New Instance</td><td>details, locked Addons, Ask AI</td></tr>
+      <tr><td>Texture packs, pack editor (Develop)</td><td>Texture packs</td><td>New texture pack</td><td>editor only, in its own header</td></tr>
+      <tr><td>Models, model editor (Develop)</td><td>Models</td><td>New model</td><td>editor only, in its own header</td></tr>
+      <tr><td>GUIs, GUI editor (Develop)</td><td>GUIs</td><td>New GUI</td><td>editor only, in its own header</td></tr>
+      <tr><td>Mods, mod editor (Develop)</td><td>Mods</td><td>New mod</td><td>editor only, in its own header</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -67,7 +71,7 @@
     <thead><tr><th>Page</th><th>Reached from</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>Setup</td><td>First start with no profile; Add profile in the profile dialog</td><td>Never stored in history: Back can never land on it.</td></tr>
-      <tr><td>Instances</td><td>Start (profile exists), sidebar, profile switch, end of an empty history</td><td>A root: clears history.</td></tr>
+      <tr><td>Instances</td><td>Sidebar; start and profile switch, when the profile left off there; end of an empty history</td><td>A root: clears history.</td></tr>
       <tr><td>New instance</td><td>Sidebar New Instance, the New Instance tile, empty states, "Create instance" in the no-compatible-instance dialog</td><td>Import file lives here too.</td></tr>
       <tr><td>New server</td><td>Sidebar New Server on Servers, empty state, a modpack's "New server from this modpack"</td><td>Same form, server mode.</td></tr>
       <tr><td>Instance page</td><td>An instance card or row, Manage on Last played, after Create</td><td>Opens on the tab used last for that instance.</td></tr>
@@ -76,6 +80,7 @@
       <tr><td>Addon details</td><td>A result card, an AI pick's Details, an installed card in a Mods, Resource packs or Shaders tab</td><td>Carries the instance lock.</td></tr>
       <tr><td>Ask AI</td><td>Ask AI on the Addons header; Ask AI on an instance's file tab</td><td>From an instance it knows its version and loader.</td></tr>
       <tr><td>Skin editor</td><td>Sidebar New skin on Skins; Edit on a skin card</td><td>Keyed by skin; offers a saved draft.</td></tr>
+      <tr><td>Texture packs</td><td>The Develop side of the switch</td><td>The switch opens the page last used in each mode.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -178,6 +183,14 @@ const N = {
   servers:  { x: 270,  y: 250, t: 'Servers', s: 'server list', k: 'root' },
   skins:    { x: 270,  y: 440, t: 'Skins', s: 'skin library', k: 'root' },
   addons:   { x: 270,  y: 630, t: 'Addons', s: 'free search', k: 'root' },
+  packs:    { x: 270,  y: 780, t: 'Texture packs', s: 'in Develop', k: 'root' },
+  models:   { x: 270,  y: 890, t: 'Models', s: 'in Develop', k: 'root' },
+  mods:     { x: 270,  y: 1000, t: 'Mods', s: 'in Develop', k: 'root' },
+  guis:     { x: 270,  y: 1110, t: 'GUIs', s: 'in Develop', k: 'root' },
+  guiEdit:  { x: 560,  y: 1110, t: 'GUI editor', s: 'pieces, paint, preview', k: 'plain' },
+  modEdit:  { x: 560,  y: 1000, t: 'Mod editor', s: 'blocks, items, recipes', k: 'plain' },
+  modelEdit:{ x: 560,  y: 890, t: 'Model editor', s: 'build and paint', k: 'plain' },
+  packEdit: { x: 560,  y: 780, t: 'Pack editor', s: 'paint flat or in 3D', k: 'plain' },
   create:   { x: 560,  y: 20,  t: 'New instance', s: 'or New server', k: 'plain' },
   inst:     { x: 560,  y: 150, t: 'Instance page', s: 'Mods · Packs · Worlds · Settings', k: 'plain' },
   server:   { x: 560,  y: 300, t: 'Server page', s: 'Console · Players · Internet …', k: 'plain' },
@@ -191,7 +204,7 @@ const E = [
   ['setup', 'dash', 'start'],
   ['dash', 'create', 'New Instance'], ['dash', 'inst', 'card'],
   ['create', 'inst', 'created'], ['servers', 'create', 'New Server'], ['create', 'server', 'created (server)', 'right'],
-  ['servers', 'server', 'card'], ['skins', 'editor', 'New skin · Edit'],
+  ['servers', 'server', 'card'], ['skins', 'editor', 'New skin · Edit'], ['packs', 'packEdit', 'New · card'], ['models', 'modelEdit', 'New · card'], ['mods', 'modEdit', 'New · card'], ['modEdit', 'modelEdit', 'Edit model'], ['guis', 'guiEdit', 'New · card'], ['modEdit', 'guiEdit', 'Edit GUI'],
   ['addons', 'ai', 'Ask AI'], ['addons', 'detail', 'card', 'bottom'],
   ['inst', 'locked', 'Add resources'], ['server', 'locked', 'Mods tab'], ['inst', 'ai', 'Ask AI'],
   ['locked', 'detail', 'card'], ['ai', 'detail', 'Details'],
@@ -208,7 +221,7 @@ for (const [id, color] of [['a', 'color-mix(in srgb, var(--text) 40%, transparen
 }
 
 // The sidebar group
-add('rect', { class: 'group', x: 250, y: 30, width: W + 40, height: 680, rx: 18 })
+add('rect', { class: 'group', x: 250, y: 30, width: W + 40, height: 1160, rx: 18 })
 const gl = add('text', { class: 'glabel', x: 262, y: 22 }); gl.textContent = 'SIDEBAR · ALWAYS AVAILABLE'
 
 function anchor(a, b) {

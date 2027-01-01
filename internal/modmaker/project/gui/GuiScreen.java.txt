@@ -1,0 +1,101 @@
+package PACKAGE.gui;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Inventory;
+
+/** Draws any Gui. This class is only on the player's side. */
+public final class GuiScreen extends AbstractContainerScreen<GuiMenu> {
+	private final Gui gui;
+	private final Identifier background, filled;
+	private final List<Button> switches = new ArrayList<>();
+	private final List<EditBox> boxes = new ArrayList<>();
+
+	public GuiScreen(GuiMenu menu, Inventory inventory, Component title) {
+		super(menu, inventory, title, menu.gui.width, menu.gui.height);
+		gui = menu.gui;
+		background = Identifier.fromNamespaceAndPath("MODID", "textures/gui/" + gui.name() + ".png");
+		filled = Identifier.fromNamespaceAndPath("MODID", "textures/gui/" + gui.name() + "-filled.png");
+	}
+
+	@Override
+	protected void init() {
+		super.init();
+		switches.clear();
+		List<String> written = boxes.stream().map(EditBox::getValue).toList(); // the window may only have changed size
+		boxes.clear();
+		for (int i = 0; i < gui.presses.size(); i++) {
+			Gui.Press p = gui.presses.get(i);
+			int id = i;
+			Button button = addRenderableWidget(Button.builder(p.number() == null ? Component.translatable(p.text()) : onOff(p), b -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id)).bounds(leftPos + p.x(), topPos + p.y(), p.w(), p.h()).build());
+			switches.add(p.number() == null ? null : button);
+		}
+		for (int i = 0; i < gui.textBoxes.size(); i++) {
+			Gui.TextBox t = gui.textBoxes.get(i);
+			int id = i;
+			EditBox box = addRenderableWidget(new EditBox(font, leftPos + t.x(), topPos + t.y(), t.w(), t.h(), Component.literal(t.name())));
+			box.setMaxLength(GuiText.MAX);
+			if (i < written.size()) box.setValue(written.get(i));
+			box.setResponder(text -> ClientPlayNetworking.send(new GuiText(menu.containerId, id, text)));
+			boxes.add(box);
+		}
+	}
+
+	private Component onOff(Gui.Press p) {
+		return Component.translatable(menu.memory.get(p.number()) == 0 ? "options.off" : "options.on");
+	}
+
+	@Override
+	protected void containerTick() {
+		super.containerTick();
+		for (int i = 0; i < switches.size(); i++) if (switches.get(i) != null) switches.get(i).setMessage(onOff(gui.presses.get(i)));
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		super.extractBackground(g, mouseX, mouseY, delta);
+		g.blit(RenderPipelines.GUI_TEXTURED, background, leftPos, topPos, 0, 0, gui.width, gui.height, gui.width, gui.height);
+		for (Gui.Bar b : gui.bars) {
+			int value = Math.max(0, Math.min(b.max(), menu.memory.get(b.number())));
+			boolean across = b.way() == Gui.Way.RIGHT || b.way() == Gui.Way.LEFT;
+			int full = across ? b.w() : b.h(), part = Math.round((float) full * value / b.max());
+			if (part == 0) continue;
+			int x = b.x() + (b.way() == Gui.Way.LEFT ? full - part : 0), y = b.y() + (b.way() == Gui.Way.UP ? full - part : 0);
+			g.blit(RenderPipelines.GUI_TEXTURED, filled, leftPos + x, topPos + y, x, y, across ? part : b.w(), across ? b.h() : part, gui.width, gui.height);
+		}
+	}
+
+	/** Only the labels the GUI has: the game would write its title and "Inventory" by itself. */
+	@Override
+	protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		for (Gui.Label l : gui.labels) {
+			Component text = Component.translatable(l.text(), l.numbers().stream().map(n -> (Object) menu.memory.get(n)).toArray());
+			int width = font.width(text);
+			g.text(font, text, l.x() - (l.align() == Gui.Align.CENTER ? width / 2 : l.align() == Gui.Align.RIGHT ? width : 0), l.y(), l.color(), false);
+		}
+	}
+
+	@Override
+	protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		super.extractTooltip(g, mouseX, mouseY);
+		if (hoveredSlot != null && hoveredSlot.hasItem()) return;
+		for (Gui.Tip t : gui.tips) if (isHovering(t.x(), t.y(), t.w(), t.h(), mouseX, mouseY)) g.setTooltipForNextFrame(Component.translatable(t.text()), mouseX, mouseY);
+	}
+
+	/** While writing, letters are letters and not the keys that close the screen. */
+	@Override
+	public boolean keyPressed(KeyEvent key) {
+		if (!key.isEscape()) for (EditBox box : boxes) if (box.isFocused()) return box.keyPressed(key) || box.canConsumeInput() || super.keyPressed(key);
+		return super.keyPressed(key);
+	}
+}

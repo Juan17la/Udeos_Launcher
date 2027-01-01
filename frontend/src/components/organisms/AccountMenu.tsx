@@ -29,6 +29,8 @@ export default function AccountMenu() {
   }, [open])
 
   useEffect(() => { if (!open) setLangOpen(false) }, [open])
+  /** A dialog gives the keyboard back to what had it. The menu closes, so that is the button it hangs from. */
+  const show = (dialog: (open: boolean) => void) => { ref.current!.querySelector('button')!.focus(); setOpen(false); dialog(true) }
 
   return (
     <div className="relative flex-none" ref={ref}>
@@ -43,11 +45,11 @@ export default function AccountMenu() {
       </button>
       {open && (
         <div role="menu" className="glass absolute bottom-[calc(100%+8px)] left-0 z-9001 w-72 flex flex-col gap-1 p-2">
-          <Button variant="ghost" block className="justify-start" onClick={() => { setProfilesOpen(true); setOpen(false) }}>
+          <Button variant="ghost" block className="justify-start" onClick={() => show(setProfilesOpen)}>
             <User size={16} /> {t.profiles.switch}
           </Button>
           <div className="h-0.5 bg-line my-1" />
-          <Button variant="ghost" block className="justify-start" onClick={() => { setThemeOpen(true); setOpen(false) }}>
+          <Button variant="ghost" block className="justify-start" onClick={() => show(setThemeOpen)}>
             {scheme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
             {t.nav.theme}
           </Button>
@@ -68,7 +70,7 @@ export default function AccountMenu() {
             </div>
           )}
           <div className="h-0.5 bg-line my-1" />
-          <Button variant="ghost" block className="justify-start" onClick={() => { setPrivacyOpen(true); setOpen(false) }}>
+          <Button variant="ghost" block className="justify-start" onClick={() => show(setPrivacyOpen)}>
             <Shield size={16} /> {t.nav.privacy}
           </Button>
         </div>

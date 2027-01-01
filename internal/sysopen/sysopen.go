@@ -1,10 +1,13 @@
-// Package sysopen shows a folder in the operating system's file manager.
+// Package sysopen shows a folder in the operating system's file manager or in a code editor, and finds the Downloads folder.
 package sysopen
 
 import (
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // Dir opens path in the file manager (Files/Nautilus, Finder, Explorer). It
@@ -23,4 +26,23 @@ func Dir(path string) error {
 		cmd = exec.Command("xdg-open", path)
 	}
 	return cmd.Start()
+}
+
+// Downloads is the player's Downloads folder.
+// shortcut: a Downloads folder moved to another drive on Windows is not followed, read the known folder (x/sys/windows) if players ask.
+func Downloads() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(home, "Downloads")
+	if runtime.GOOS == "linux" { // named in the system's language ("Descargas")
+		if out, err := exec.Command("xdg-user-dir", "DOWNLOAD").Output(); err == nil {
+			// It answers the home folder when none is set.
+			if d := strings.TrimSpace(string(out)); filepath.IsAbs(d) && filepath.Clean(d) != filepath.Clean(home) {
+				dir = d
+			}
+		}
+	}
+	return dir, nil
 }

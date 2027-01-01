@@ -1,0 +1,72 @@
+package PACKAGE.event;
+
+import java.util.function.Consumer;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+import PACKAGE.ModBlocks;
+
+/** What keeps a block's memory in the world. */
+public final class ModBlockEntity extends BlockEntity {
+	public final Memory memory = new Memory(this::setChanged);
+	/** It has looked whether there is power where it was placed. */
+	private boolean looked;
+
+	public ModBlockEntity(BlockPos pos, BlockState state) {
+		super(ModBlocks.MEMORY, pos, state);
+	}
+
+	public void tick(ServerLevel level) {
+		// The game tells a block when power changes, not when it is placed where there is some. Here and not right then, so two
+		// blocks that place each other do so once a tick at most.
+		if (!looked) {
+			looked = true;
+			level.neighborChanged(worldPosition, getBlockState().getBlock(), null);
+		}
+		Event event = Event.at(level, worldPosition, null, null);
+		memory.tick(bar -> block(block -> block.barFull(event, bar)));
+		block(block -> block.everyTick(event));
+	}
+
+	/** The block that is here now: what just happened may have put another one, or none. */
+	private void block(Consumer<EventBlock> run) {
+		if (!isRemoved() && getBlockState().getBlock() instanceof EventBlock block) run.accept(block);
+	}
+
+	/** Another block with a memory has taken the place of this one, and goes on with it: see shouldChangedStateKeepBlockEntity
+	 *  in the blocks. Items it has no GUI for fall out. */
+	@Override
+	public void setBlockState(BlockState state) {
+		boolean other = !state.is(getBlockState().getBlock());
+		super.setBlockState(state);
+		if (!other) return;
+		looked = false;
+		if (level instanceof ServerLevel && state.getBlock() instanceof EventBlock block) memory.keepOnly(block.guis()).forEach(items -> Containers.dropContents(level, worldPosition, items));
+	}
+
+	@Override
+	protected void saveAdditional(ValueOutput out) {
+		super.saveAdditional(out);
+		memory.save(out);
+	}
+
+	@Override
+	protected void loadAdditional(ValueInput in) {
+		super.loadAdditional(in);
+		memory.load(in);
+		looked = true;
+	}
+
+	/** The items inside fall out when the block is broken. */
+	@Override
+	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+		super.preRemoveSideEffects(pos, state);
+		if (level != null) memory.allItems().forEach(items -> Containers.dropContents(level, pos, items));
+	}
+}

@@ -78,6 +78,29 @@ func (d Dirs) ProfileFile() string { return filepath.Join(d.Root, "profile.json"
 // SkinsDir holds the skin library: library.json and one <id>.png per skin.
 func (d Dirs) SkinsDir() string { return filepath.Join(d.Root, "skins") }
 
+// PacksDir holds the texture packs being made: one <id>/ per project.
+func (d Dirs) PacksDir() string { return filepath.Join(d.Root, "texturepacks") }
+
+// ModelsDir holds the 3D models being made: one <id>/ per model.
+func (d Dirs) ModelsDir() string { return filepath.Join(d.Root, "models") }
+
+// GuisDir holds the GUIs being made: one <id>/ per GUI.
+func (d Dirs) GuisDir() string { return filepath.Join(d.Root, "guis") }
+
+// ModsDir holds the mods being made: one <id>/ per project, and projects.json.
+func (d Dirs) ModsDir() string { return filepath.Join(d.Root, "modprojects") }
+
+// EditorFile has the code editor mods are opened in.
+func (d Dirs) EditorFile() string { return filepath.Join(d.Root, "editor.json") }
+
+// GradleDir is Gradle and everything it downloads to build mods.
+func (d Dirs) GradleDir() string { return filepath.Join(d.Root, "cache", "gradle") }
+
+// TestWorldFile is the texture pack test world built for a version, kept so the next pack gets a copy.
+func (d Dirs) TestWorldFile(version string) string {
+	return filepath.Join(d.Root, "cache", "testworlds", version+".zip")
+}
+
 // InstancesFile stores the list of instances.
 func (d Dirs) InstancesFile() string { return filepath.Join(d.Root, "instances.json") }
 

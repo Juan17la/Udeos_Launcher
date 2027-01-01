@@ -28,7 +28,7 @@ flowchart LR
 
 ## The HTTP clients
 
-There are only two ways a byte gets downloaded.
+There are only two ways the launcher itself downloads a byte. ([Building a mod](#building-mods) is Gradle's.)
 
 | Client | Package | Used for | Timeout | Behaviour |
 |--------|---------|----------|---------|-----------|
@@ -105,6 +105,19 @@ Details in [Mod loaders](mod-loaders.md).
 | `meta.quiltmc.org/v3`, `maven.quiltmc.org` | Quilt, same protocol as Fabric |
 | `files.minecraftforge.net`, `maven.minecraftforge.net` | Forge promotions, build list, installers, libraries |
 | `maven.neoforged.net` | NeoForge build list and installers |
+
+### Building mods
+
+Only when the player builds a mod of their own. These downloads are made by Gradle
+and Fabric's Loom, not by the clients above; the first build takes about 360 MB and
+later ones need no connection. See [Mod maker](mod-maker.md).
+
+| Host | What |
+|------|------|
+| `services.gradle.org` | Gradle, checked against a SHA-256 in the project |
+| `maven.fabricmc.net` | Loom, Fabric Loader, Fabric API |
+| `repo.maven.apache.org`, `plugins.gradle.org` | Libraries Loom and the game need |
+| `libraries.minecraft.net`, `piston-meta.mojang.com`, `piston-data.mojang.com` | The game's code to build against |
 
 ### Modrinth (addons)
 

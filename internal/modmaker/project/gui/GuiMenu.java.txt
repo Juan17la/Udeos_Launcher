@@ -1,0 +1,145 @@
+package PACKAGE.gui;
+
+import java.util.Map;
+import java.util.TreeMap;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+
+import PACKAGE.event.Event;
+import PACKAGE.event.Memory;
+import PACKAGE.event.ModBlockEntity;
+
+/** An open GUI: its slots and numbers, the same on the server and on the player's screen. */
+public final class GuiMenu extends AbstractContainerMenu {
+	public final Gui gui;
+	public final Memory memory;
+	/** The block it belongs to; null for none, and always on the player's side. */
+	public final BlockPos pos;
+	/** What is written in the text boxes, by name. */
+	public final Map<String, String> texts = new TreeMap<>();
+	private final Container items;
+	private final Player player;
+	private long ticked;
+	private boolean closed;
+
+	GuiMenu(Gui gui, int id, Inventory inventory, Memory memory, BlockPos pos) {
+		super(gui.type(), id);
+		this.gui = gui;
+		this.memory = memory;
+		this.pos = pos;
+		this.player = inventory.player;
+		items = memory.items(gui.name(), gui.size());
+		for (Gui.TextBox box : gui.textBoxes) texts.put(box.name(), ""); // nothing yet, which is not the same as no text box
+		for (Gui.Slots s : gui.slots) for (int i = 0; i < s.cols() * s.rows(); i++) {
+			addSlot(new Slot(items, s.first() + i, s.x() + i % s.cols() * 18, s.y() + i / s.cols() * 18) {
+				@Override
+				public boolean mayPlace(ItemStack stack) {
+					return switch (s.role()) {
+						case OUTPUT -> false;
+						case FUEL -> stack.has(DataComponents.COOKING_FUEL);
+						default -> s.accepts().isEmpty() || s.accepts().stream().anyMatch(a -> stack.is(Event.item(a)));
+					};
+				}
+			});
+		}
+		if (gui.inventory != null) addStandardInventorySlots(inventory, gui.inventory[0], gui.inventory[1]);
+		addDataSlots(new ContainerData() {
+			@Override
+			public int get(int i) {
+				return memory.get(gui.numbers.get(i));
+			}
+
+			@Override
+			public void set(int i, int value) {
+				memory.set(gui.numbers.get(i), value);
+			}
+
+			@Override
+			public int getCount() {
+				return gui.numbers.size();
+			}
+		});
+	}
+
+	private boolean onServer() {
+		return !player.level().isClientSide();
+	}
+
+	/** Shift-click: out of the GUI into the inventory, or into the first slots that take it. */
+	@Override
+	public ItemStack quickMoveStack(Player player, int index) {
+		Slot slot = slots.get(index);
+		if (!slot.hasItem()) return ItemStack.EMPTY;
+		ItemStack stack = slot.getItem();
+		ItemStack before = stack.copy();
+		boolean moved = index < gui.size() ? moveItemStackTo(stack, gui.size(), slots.size(), true) : moveItemStackTo(stack, 0, gui.size(), false);
+		if (!moved) return ItemStack.EMPTY;
+		if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
+		else slot.setChanged();
+		slot.onTake(player, stack);
+		return before;
+	}
+
+	@Override
+	public void clicked(int slot, int button, ContainerInput input, Player player) {
+		if (!onServer()) {
+			super.clicked(slot, button, input, player);
+			return;
+		}
+		ItemStack[] before = new ItemStack[gui.size()];
+		for (int i = 0; i < before.length; i++) before[i] = items.getItem(i).copy();
+		super.clicked(slot, button, input, player);
+		for (Gui.Slots s : gui.slots) for (int i : gui.slotsOf(s.name())) {
+			ItemStack was = before[i], now = items.getItem(i).copy();
+			boolean same = ItemStack.isSameItemSameComponents(was, now);
+			if (!was.isEmpty() && (!same || now.getCount() < was.getCount())) gui.itemTaken(Event.in(this, player), s.name(), was);
+			if (!now.isEmpty() && (!same || now.getCount() > was.getCount())) gui.itemPut(Event.in(this, player), s.name(), now);
+		}
+	}
+
+	@Override
+	public boolean clickMenuButton(Player player, int id) {
+		if (!onServer() || id < 0 || id >= gui.presses.size()) return false;
+		Gui.Press press = gui.presses.get(id);
+		if (press.number() != null) memory.set(press.number(), memory.get(press.number()) == 0 ? 1 : 0);
+		gui.pressed(Event.in(this, player), press.name());
+		return true;
+	}
+
+	/** The game calls this every tick. Without a block nothing else makes the bars run. */
+	@Override
+	public void broadcastChanges() {
+		long now = player.level().getGameTime();
+		if (pos == null && onServer() && now != ticked) {
+			ticked = now;
+			memory.tick(bar -> gui.barFull(Event.in(this, player), bar));
+		}
+		super.broadcastChanges();
+	}
+
+	@Override
+	public void removed(Player player) {
+		super.removed(player);
+		if (!onServer() || closed) return;
+		closed = true;
+		// On the next tick: what happens then may open or close a screen, which cannot be done while this one closes.
+		Event event = Event.in(this, player);
+		event.later(1, () -> gui.closed(event));
+		if (pos == null) clearContainer(player, items);
+	}
+
+	@Override
+	public boolean stillValid(Player player) {
+		if (pos == null) return true;
+		return player.level().getBlockEntity(pos) instanceof ModBlockEntity block && block.memory == memory && memory.allItems().contains(items) && player.isWithinBlockInteractionRange(pos, 4);
+	}
+}

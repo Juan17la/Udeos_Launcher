@@ -1,0 +1,136 @@
+package PACKAGE.block;
+
+import java.util.function.Predicate;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+
+/** A block that fills several spaces. Every space holds this block with another "part"; they are placed together and break together. */
+abstract class LargeBlock extends Block {
+	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+
+	/** Set while the other parts are being taken away, so they do not do the same again. */
+	private boolean removing;
+
+	LargeBlock(Properties properties) {
+		super(properties);
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(part(), 0));
+	}
+
+	protected abstract IntegerProperty part();
+
+	/** Where every part is from the first one, as x, y, z, for a block that faces north. */
+	protected abstract int[][] spaces();
+
+	/** Which way the block faces when it is placed. */
+	protected abstract Direction facingFor(BlockPlaceContext context);
+
+	/** False for one that always looks north. */
+	protected boolean turns() {
+		return true;
+	}
+
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING, part());
+	}
+
+	private BlockPos at(BlockPos first, int part, Direction facing) {
+		int[] s = spaces()[part];
+		int x = s[0], z = s[2];
+		for (int turns = Boxes.turns(facing); turns > 0; turns--) {
+			int was = x;
+			x = -z;
+			z = was;
+		}
+		return first.offset(x, s[1], z);
+	}
+
+	/** The part that has the memory, and that events happen at. */
+	protected final BlockPos firstOf(BlockPos pos, BlockState state) {
+		return pos.subtract(at(BlockPos.ZERO, state.getValue(part()), state.getValue(FACING)));
+	}
+
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		Level level = context.getLevel();
+		Direction facing = facingFor(context);
+		return fits(level, context.getClickedPos(), facing, pos -> level.getBlockState(pos).canBeReplaced(context)) ? defaultBlockState().setValue(FACING, facing) : null;
+	}
+
+	private boolean fits(Level level, BlockPos first, Direction facing, Predicate<BlockPos> free) {
+		for (int i = 0; i < spaces().length; i++) {
+			BlockPos pos = at(first, i, facing);
+			if (!level.isInsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos) || !free.test(pos)) return false;
+		}
+		return true;
+	}
+
+	@Override
+	public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+		super.setPlacedBy(level, pos, state, placer, stack);
+		if (!level.isClientSide()) placeOthers(level, pos, state);
+	}
+
+	private void placeOthers(Level level, BlockPos first, BlockState state) {
+		for (int i = 1; i < spaces().length; i++) level.setBlock(at(first, i, state.getValue(FACING)), state.setValue(part(), i), UPDATE_ALL);
+	}
+
+	/** Every part, for an event: the first one takes the place of what is at pos, the others need room. Without room nothing changes. */
+	public void placeAt(ServerLevel level, BlockPos pos, BlockState state) {
+		BlockState old = level.getBlockState(pos), placed = turns() ? state : defaultBlockState();
+		boolean room = fits(level, pos, placed.getValue(FACING), p -> {
+			BlockState there = level.getBlockState(p);
+			// A large block at pos goes as a whole, so its other parts are room too.
+			return p.equals(pos) || there.canBeReplaced() || old.getBlock() instanceof LargeBlock large && large.isOf(old, pos, there, p);
+		});
+		if (!room) return;
+		if (old.is(this) && old != placed) level.removeBlock(pos, false); // the game does not tell a block when only its part changes
+		level.setBlock(pos, placed, UPDATE_ALL);
+		placeOthers(level, pos, placed);
+	}
+
+	/** Whether these are two parts of one block. */
+	private boolean isOf(BlockState one, BlockPos pos, BlockState other, BlockPos otherPos) {
+		return other.is(this) && firstOf(otherPos, other).equals(firstOf(pos, one));
+	}
+
+	@Override
+	protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+		super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+		if (removing) return;
+		removing = true;
+		try {
+			BlockPos first = firstOf(pos, state);
+			for (int i = 0; i < spaces().length; i++) {
+				BlockPos other = at(first, i, state.getValue(FACING));
+				if (level.getBlockState(other).equals(state.setValue(part(), i))) level.removeBlock(other, false);
+			}
+		} finally {
+			removing = false;
+		}
+	}
+
+	/** Redstone at any of the parts. */
+	protected final boolean powered(Level level, BlockPos pos, BlockState state) {
+		for (int i = 0; i < spaces().length; i++) if (level.hasNeighborSignal(at(firstOf(pos, state), i, state.getValue(FACING)))) return true;
+		return false;
+	}
+
+	@Override
+	protected BlockState rotate(BlockState state, Rotation rotation) {
+		return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+	}
+}

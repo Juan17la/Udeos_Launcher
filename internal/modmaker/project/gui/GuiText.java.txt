@@ -1,0 +1,32 @@
+package PACKAGE.gui;
+
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+
+/** Tells the server what the player wrote in a text box. */
+public record GuiText(int menu, int box, String text) implements CustomPacketPayload {
+	public static final int MAX = 128;
+	public static final Type<GuiText> TYPE = new Type<>(Identifier.parse("MODID:gui_text"));
+	private static final StreamCodec<RegistryFriendlyByteBuf, GuiText> CODEC = StreamCodec.composite(
+		ByteBufCodecs.VAR_INT, GuiText::menu, ByteBufCodecs.VAR_INT, GuiText::box, ByteBufCodecs.stringUtf8(MAX), GuiText::text, GuiText::new);
+
+	/** Once, when the mod starts. */
+	public static void register() {
+		PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(TYPE, (message, context) -> {
+			if (context.player().containerMenu instanceof GuiMenu open && open.containerId == message.menu && message.box >= 0 && message.box < open.gui.textBoxes.size()) {
+				open.texts.put(open.gui.textBoxes.get(message.box).name(), message.text);
+			}
+		});
+	}
+
+	@Override
+	public Type<GuiText> type() {
+		return TYPE;
+	}
+}

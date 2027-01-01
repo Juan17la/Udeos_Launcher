@@ -58,7 +58,7 @@ export default function Login({ adding = false }: { adding?: boolean }) {
             <Input id="nickname-input" type="text" placeholder={t.login.placeholder} value={nickname} maxLength={NICKNAME.maxLength} autoFocus
               onChange={(e) => setNickname(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && valid && !taken) setStep(1) }} />
           </div>
-          {nickname.trim() !== '' && !valid && <StatusMessage kind="error" headline={t.errors.invalidNickname} />}
+          {nickname.trim() !== '' && !valid && <StatusMessage kind="error" headline={t.errors.invalidNickname} detail={t.errors.hints.invalidNickname} />}
           {taken && <StatusMessage kind="error" headline={t.login.nameTaken} />}
         </>}
 

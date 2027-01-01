@@ -45,9 +45,19 @@ flowchart LR
     UC14([UC-14 Manage skins])
     UC15([UC-15 Update the launcher])
     UC16([UC-16 Close with servers running])
+    UC17([UC-17 Switch between Play and Develop])
+    UC18([UC-18 Make a block or item model])
+    UC20([UC-20 Make and animate a mob model])
+    UC21([UC-21 Create a mod])
+    UC22([UC-22 Add a block with a model from Models])
+    UC23([UC-23 Make a block react to the player])
+    UC24([UC-24 Make a GUI and use it in a mod])
+    UC25([UC-25 Add behaviour by hand])
+    UC26([UC-26 Test the mod in Minecraft])
+    UC27([UC-27 Export the finished mod])
   end
 
-  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15
+  Player --- UC01 & UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC08 & UC09 & UC10 & UC14 & UC15 & UC17 & UC18 & UC20 & UC21 & UC22 & UC23 & UC24 & UC25 & UC26 & UC27
   Host --- UC11 & UC12 & UC13 & UC16
   Friend --- UC12
 
@@ -76,6 +86,16 @@ flowchart LR
 | UC-14 | Manage skins | Player | Should |
 | UC-15 | Update the launcher | Player | Should |
 | UC-16 | Close with servers running | Host | Must |
+| UC-17 | Switch between Play and Develop | Player | Must |
+| UC-18 | Make a block or item model | Player | Must |
+| UC-20 | Make and animate a mob model | Player | Should |
+| UC-21 | Create a mod | Player | Must |
+| UC-22 | Add a block with a model from Models | Player | Must |
+| UC-23 | Make a block react to the player | Player | Must |
+| UC-24 | Make a GUI and use it in a mod | Player | Must |
+| UC-25 | Add behaviour by hand | Player | Must |
+| UC-26 | Test the mod in Minecraft | Player | Must |
+| UC-27 | Export the finished mod | Player | Must |
 
 ---
 
@@ -412,3 +432,195 @@ Main flow
 Alternative flows
 
 - 3a. Cancel: nothing changes.
+
+## UC-17 Switch between Play and Develop
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-11 |
+
+Main flow
+
+1. The player presses Develop in the Play | Develop switch.
+2. The sidebar changes to Mods, Models, GUIs and Texture packs.
+3. The system opens the page last used in that mode.
+
+Alternative flows
+
+- 1a. A game, server or download is running: it continues, and Activity shows it in both modes.
+
+## UC-18 Make a block or item model
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-12 |
+
+Main flow
+
+1. The player presses New model, names it and chooses Block or Item.
+2. They start from a ready-made shape or one of the game's models.
+3. In Build they add cubes, then move, resize and turn them with the mouse or by typing numbers.
+4. In Paint they paint on the model or cover its sides with a texture from the game or a file, or in Build they give a side a game texture.
+5. The model saves itself and appears in Models.
+
+Alternative flows
+
+- 2a. Open a model file: the model starts from a `.json` and the pictures found with it.
+- 3a. A cube goes past what the game allows: it stops there and the system says why.
+- 4a. They paint a side that shows a game texture: the system offers to replace it with their own paint.
+
+## UC-20 Make and animate a mob model
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-12.13 to FR-12.16, FR-14.7 |
+
+Main flow
+
+1. The player presses New model, chooses Mob and a body: two legs, four legs, flying, fish or empty.
+2. They shape and paint the parts, which are already grouped with their pivot points.
+3. In Animate they add an animation, go to a moment and drag a part into its pose. Play shows it.
+4. In a mod they press Add mob, pick the model and choose what it does. Animations called idle, walk, attack, hurt and death are used by themselves.
+
+Alternative flows
+
+- 3a. They drag a cube that is in no group: the system says that only groups move.
+- 4a. An animation has another name: they choose which one goes with each state, or an event plays it.
+- 4b. They choose no place for it to appear: it only comes out of its spawn egg.
+
+## UC-21 Create a mod
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-13 |
+
+Main flow
+
+1. The player presses New mod and types a name. The mod ID is suggested.
+2. The system creates the project and opens it with Add block, Add item and Add recipe.
+
+Alternative flows
+
+- 1a. The mod ID is not valid or already used: the system says what to change.
+- 1b. Open a project: the system copies a mod made in Udeos and asks for trust before it can be built.
+
+## UC-22 Add a block with a model from Models
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-14 |
+
+Main flow
+
+1. In the mod, the player presses Add block and types a name.
+2. They press Choose a model and pick one of their models.
+3. They set how hard it is, its sound, its tool, what it drops and its creative tab.
+
+Alternative flows
+
+- 2a. New model: the editor opens, and Back returns to the block.
+
+## UC-23 Make a block react to the player
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-15 |
+
+Main flow
+
+1. In the block, the player turns on Interactable. The events open.
+2. They press Add event and choose Right-click.
+3. They add an action, for example Open a GUI, and pick one of theirs.
+4. If they want, they add a condition ("holding a Ruby Key") or a second action ("play a sound").
+
+Alternative flows
+
+- 3a. The GUI has slots: the block keeps the items by itself, and the system says so.
+- 3b. New GUI: the system makes it, opens its editor, and Back returns to the block.
+- 4a. Something is missing: it has a red border, and the mod is not built until it is chosen.
+
+## UC-24 Make a GUI and use it in a mod
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-16 |
+
+Main flow
+
+1. In GUIs, the player presses New GUI and chooses With slots or Without slots, and what to start from.
+2. They add slots, labels, buttons, bars and images. Pieces snap to Minecraft's grid.
+3. They paint the background or drop an image on it.
+4. Preview shows it at the game's size with sample items.
+5. In a mod it is in the list of Open a GUI. There the player says what each button does and which number each bar shows.
+
+Alternative flows
+
+- 5a. The GUI is deleted while a mod uses it: the system names those mods and asks first. They keep their last copy.
+
+## UC-25 Add behaviour by hand
+
+| | |
+|---|---|
+| Actor | Player |
+| Secondary actors | Their code editor |
+| Requirements | FR-17, FR-15.6 |
+
+Main flow
+
+1. In an event, the player presses Write it in code.
+2. The system puts the event's method in the class of that block, item or GUI, and opens it in their editor.
+3. They write their code and save.
+4. Back in the launcher, the event says Custom, with its file and line. The rest of the block still works from the menus.
+
+Alternative flows
+
+- 1a. Open in editor: the whole project opens, and they write the method themselves.
+- 2a. No editor is chosen yet: the system lists the ones it found, or lets them choose any program.
+- 4a. They delete the method: the event goes back to what was chosen in the launcher.
+- 4b. They added files of their own: those are listed under Custom code and are part of the build.
+- 4c. They changed a file the launcher writes: the system asks to keep the change, which locks that element, or to restore the file. Nothing is built until they say.
+
+## UC-26 Test the mod in Minecraft
+
+| | |
+|---|---|
+| Actor | Player |
+| Secondary actors | Gradle, Fabric, Maven Central, Mojang services, Modrinth |
+| Requirements | FR-18.1 to FR-18.5 |
+
+Main flow
+
+1. The player presses Test in Minecraft.
+2. The system builds the mod, showing progress in place of the button.
+3. The mod opens in its test instance, in a flat world, with its blocks and items in the inventory.
+
+Alternative flows
+
+- 1a. First build: the system says how much it will download and asks first.
+- 1b. Something is missing: the system lists it, with a button to each.
+- 2a. The build fails: the system names the element, or the file and line, with the full log.
+- 2b. Cancel: the build stops.
+- 3a. The last test is still open: it is closed first.
+
+## UC-27 Export the finished mod
+
+| | |
+|---|---|
+| Actor | Player |
+| Requirements | FR-18.7 to FR-18.9 |
+
+Main flow
+
+1. The player presses Export and checks the icon, name, version, description, author and licence.
+2. The system builds the `.jar` and puts it in Downloads.
+
+Alternative flows
+
+- 2a. Add to an instance: the system installs it in one of the player's Fabric 26.3 instances.

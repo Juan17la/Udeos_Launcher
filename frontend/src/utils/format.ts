@@ -34,3 +34,7 @@ const LOADER_NAMES: Record<string, string> = { fabric: 'Fabric', forge: 'Forge',
 /** Modrinth's lowercase loader ids as the launcher writes them ("neoforge" → "NeoForge"). */
 export const loaderName = (l: string) => LOADER_NAMES[l.toLowerCase()] ?? l[0].toUpperCase() + l.slice(1)
 
+/** Files whose name says little about where they show. */
+const TEXTURE_NAMES: Record<string, string> = { generic_54: 'Chest', tab_items: 'Creative items', tab_item_search: 'Creative search', tab_inventory: 'Creative inventory' }
+/** "block/crafting_table_top.png" → "Crafting table top". */
+export const pretty = (path: string) => { const file = path.split('/').pop()!.replace(/\.png$/, ''), s = TEXTURE_NAMES[file] ?? file.replace(/_/g, ' '); return s[0].toUpperCase() + s.slice(1) }

@@ -2,12 +2,13 @@ import { useState } from 'react'
 import InstanceIcon from '../components/atoms/InstanceIcon'
 import SegmentedControl from '../components/molecules/SegmentedControl'
 import NewTile from '../components/molecules/NewTile'
+import Empty from '../components/molecules/Empty'
 import PlayButton from '../components/organisms/PlayButton'
 import PixelIcon from '../components/atoms/PixelIcon'
 import CardLink from '../components/atoms/CardLink'
 import { InstanceTags } from '../components/molecules/Tags'
 import Button from '../components/atoms/Button'
-import { Folder, List, Tiles } from '../components/atoms/icons'
+import { Folder, List, Plus, Tiles } from '../components/atoms/icons'
 import { useApp, useContent } from '../state'
 import type { ContentJob } from '../state'
 import ProjectIcon from '../components/atoms/ProjectIcon'
@@ -28,15 +29,18 @@ export default function Dashboard() {
   // Most recently played first (never played after, newest first). The first one is also the panel's:
   // it stays in the grid too, so a player with a single instance still finds it where instances live.
   const sorted = [...instances].sort((a, b) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '') || b.createdAt.localeCompare(a.createdAt))
+  const none = !sorted.length && !pending.length
   return (
     <main className={`p-7 grid items-start gap-x-8 ${sorted.length ? 'grid-cols-[minmax(0,1fr)_clamp(240px,24vw,300px)]' : 'grid-cols-1'}`}>
       <section className="@container min-w-0 flex flex-col gap-6" aria-label={t.dashboard.title}>
         <div className="flex items-center justify-between gap-4">
           <h2 className="m-0 flex items-center gap-3"><PixelIcon name="grass_block_side" size={32} />{t.dashboard.title} <span className="font-mono text-base font-normal text-muted tabular-nums">{instances.length}</span></h2>
-          <SegmentedControl aria-label={t.dashboard.title} value={view} onChange={setView}
-            options={[{ value: 'cards', label: <Tiles size={15} />, title: t.dashboard.grid }, { value: 'list', label: <List size={15} />, title: t.dashboard.list }]} />
+          {!none && <SegmentedControl aria-label={t.dashboard.title} value={view} onChange={setView}
+            options={[{ value: 'cards', label: <Tiles size={15} />, title: t.dashboard.grid }, { value: 'list', label: <List size={15} />, title: t.dashboard.list }]} />}
         </div>
-        {view === 'cards' ? (
+        {none ? (
+          <div className="panel"><Empty icon="grass_block_side" action={<Button variant="primary" onClick={() => go({ name: 'create' })}><Plus />{t.dashboard.createFirst}</Button>}>{t.dashboard.empty}</Empty></div>
+        ) : view === 'cards' ? (
           // Columns follow the room the grid has (beside the panel), not the window: 3 when there is space, 2 down to a tight width, 1 only when two would crush the cards.
           <div className="grid gap-6 grid-cols-1 @min-[360px]:grid-cols-2 @min-[720px]:grid-cols-3">
             {pending.map((j) => <PendingCard key={j.id} job={j} />)}
@@ -134,7 +138,8 @@ function InstanceCard({ inst }: { inst: Instance }) {
   )
 }
 
-/** The dense form for players with many instances: one row each, the row opens it. */
+/** The dense form for players with many instances: one row each, the row opens it. What is beside the
+ *  name follows the room the list has (beside the panel), not the window, so the name is never cut for it. */
 function InstanceRow({ inst }: { inst: Instance }) {
   const { t, language, go } = useApp()
   const open = () => go({ name: 'instance', id: inst.id })
@@ -144,8 +149,8 @@ function InstanceRow({ inst }: { inst: Instance }) {
       <CardLink label={`${inst.name}, ${inst.version} ${inst.loaderLabel}`} title={t.dashboard.openInstance} onClick={open} />
       <span className="relative flex pointer-events-none"><InstanceIcon inst={inst} size={32} /></span>
       <div className="relative flex-1 min-w-0 font-bold text-base truncate pointer-events-none">{inst.name}</div>
-      <div className="relative hidden min-[1100px]:block flex-none pointer-events-none"><InstanceTags inst={inst} short /></div>
-      <div className="relative hidden min-[1280px]:block flex-none w-44 truncate text-xs text-muted pointer-events-none">{inst.lastPlayed ? meta.join(' · ') || ago(inst.lastPlayed, language) : t.dashboard.neverPlayed}</div>
+      <div className="relative hidden @min-[620px]:block flex-none pointer-events-none"><InstanceTags inst={inst} short /></div>
+      <div className="relative hidden @min-[860px]:block flex-none w-44 truncate text-xs text-muted pointer-events-none">{inst.lastPlayed ? meta.join(' · ') || ago(inst.lastPlayed, language) : t.dashboard.neverPlayed}</div>
       <div className="relative flex-none flex w-40">
         <PlayButton inst={inst} compact />
       </div>

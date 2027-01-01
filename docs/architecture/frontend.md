@@ -125,12 +125,42 @@ from a project's Details returns to Addons with its instance lock intact,
 and from there to the instance page. Login and the dashboard are roots:
 nothing behind them, and Back never returns to the login screen.
 
+The sidebar has two modes, Play and Develop, each with its own pages
+(`utils/modes.ts`). The open mode is not stored in the state: it follows from the
+screen, so Back crosses between them by itself. The mode and the last page of each
+are kept per profile in `localStorage` (`udeos.place.<nickname>`), read at start and
+after changing profile. Develop's pages are loaded when first opened (`lazy` in
+`App.tsx`), so Play does not pay for them.
+
 The navigation bar carries Instances, Addons, the account menu (theme,
 language, Privacy & Terms) and New Instance. It is `sticky top-0` on the
 canvas colour, so the main options stay in view while a page scrolls; the
 sticky side panels sit under it (`top-24`), or under the back button on
 pages that have one (`top-30`).
 
+- **Mods** (`mods/Mods`, in Develop): a card per mod. The editor (`mods/ModEditor`)
+  has the mod's elements on the left and the open one's form on the right
+  (`mods/ElementForm`, with its events in `mods/Events`), and saves by itself. A build lives in `state/modBuild.ts`,
+  outside the page, so it goes on while the player is elsewhere and Activity shows it.
+- **Models** (`models/Models`, in Develop): a card per model. The editor
+  (`models/ModelEditor`) has two steps, Build and Paint, over one 3D view
+  (`models/Stage`); Paint reuses the texture editor's tools. See
+  [3D models](../internals/models.md).
+- **GUIs** (`guis/Guis`, in Develop): a card per GUI. The editor (`guis/GuiEditor`) has
+  three steps: Edit and Preview over `guis/GuiStage`, and Paint with the texture editor's
+  canvas and tools between what is behind the paint and the pieces over it. See
+  [GUIs and events](../internals/guis-and-events.md).
+- **Texture packs** (`development/Development`, in Develop): a card per texture pack, New texture pack, Open an existing
+  pack. A pack opens the editor (`development/PackEditor`): named tools on
+  the left (Arrange, Paint; the names fold away), the flat canvas and the 3D model
+  (or the game screen) in the middle, and the options on the right, in tabs (Tool,
+  Layers, Texture) under those of the selected area. Slots takes the place of the
+  tool's options. Sections fold (`development/Fold`), and the options hide with
+  their button or F: `QuickBar` then keeps color, size and the selection's actions
+  under the canvas. What is folded is remembered (`hooks/useRemembered`). The texture list is a column from 1560 px wide and opens over the canvas
+  below that. Each texture is a screen of its own in the history
+  (`packEditor` with `texture`), so Back goes through them to the list. See
+  [Texture packs](../internals/texture-packs.md).
 - **Project details**: two columns. Left, in panels: every Minecraft
   version the project ever published for (the first twelve, "+N more"
   unfolds the rest), its loaders, and the player's instances that can take

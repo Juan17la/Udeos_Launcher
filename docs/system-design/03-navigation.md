@@ -19,6 +19,14 @@ type Screen =
   | { name: 'detail'; result; instanceId? }     // one addon's full page
   | { name: 'skins' }
   | { name: 'skinEditor'; id? }
+  | { name: 'development'; create? }            // "Texture packs" page, in Develop
+  | { name: 'packEditor'; id; texture? }
+  | { name: 'models'; create? }
+  | { name: 'modelEditor'; id }
+  | { name: 'guis'; create? }
+  | { name: 'guiEditor'; id }
+  | { name: 'mods'; create? }
+  | { name: 'modEditor'; id }
 ```
 
 Two functions move the player: `go(screen)` and `back()`. Everything
@@ -29,11 +37,15 @@ else (buttons, cards, the nav bar) calls one of them.
 ```mermaid
 flowchart TD
   Login --> Dashboard
-  subgraph Nav["Top nav bar (always visible except on Login)"]
+  subgraph Nav["Sidebar (always visible except on Login)"]
     Dashboard["Instances<br/>(dashboard)"]
     Servers
     Skins
     Addons["Addons<br/>(search)"]
+    Packs["Texture packs<br/>(development, in Develop)"]
+    Models["Models<br/>(in Develop)"]
+    Guis["GUIs<br/>(in Develop)"]
+    Mods["Mods<br/>(in Develop)"]
   end
   NewBtn["+ New Instance"] --> Create
   Dashboard -- "card / Manage" --> Instance["Instance page<br/>tabs: Mods · Resource Packs · Shaders · Worlds · Screenshots · Settings"]
@@ -45,38 +57,63 @@ flowchart TD
   Server -- "Mods tab → Search" --> Addons
   Skins -- "edit / new" --> SkinEditor
   Create -- "created" --> Instance
+  Packs -- "card / new" --> PackEditor["Texture pack editor"]
+  Models -- "card / new" --> ModelEditor["Model editor"]
+  Guis -- "card / new" --> GuiEditor["GUI editor"]
+  Mods -- "card / new" --> ModEditor["Mod editor"]
+  ModEditor -- "Edit model" --> ModelEditor
+  ModEditor -- "Edit GUI / New GUI" --> GuiEditor
 ```
 
 | Screen | Reached from | Notes |
 |---|---|---|
 | `login` | app start when no profile exists | First screen only; never pushed to history |
-| `dashboard` (Instances) | boot (profile exists), nav, profile switch | A root: clears history |
+| `dashboard` (Instances) | nav; boot and profile switch when the profile left off there | A root: clears history |
 | `create` | nav "New Instance", empty-state button, Servers page, "Create instance" in dialogs | `server: true` makes the form build a server |
 | `instance` | dashboard card / Manage, after create | Tabs remembered per instance |
 | `servers` / `server` | nav, server cards | Tabs remembered per server |
 | `search` (Addons) | nav, an instance's "Search in Addons" or "Ask AI", a server's Mods tab | With `instanceId` the page is locked to that instance |
 | `detail` | result card / Details, AI pick's Details, an installed card in an instance's Mods / Resource Packs / Shaders tab | Carries `instanceId` so the lock survives Details → Back |
 | `skins` / `skinEditor` | nav, skin cards | Editor keyed by skin id |
+| `development` / `packEditor` | nav in Develop, pack cards | One history entry per texture opened |
+| `models` / `modelEditor` | nav in Develop, model cards, a block or item of a mod | Editor keyed by model id |
+| `guis` / `guiEditor` | nav in Develop, GUI cards, a GUI or an event of a mod | Editor keyed by GUI id |
+| `mods` / `modEditor` | nav in Develop, mod cards | Back from a model or a GUI lands on the element it is for |
 
 Dialogs (launch progress, update prompt, privacy, profile switch, close
 confirmation) are not screens: they float above whichever screen is on stage
 and are mounted once in `Shell`.
 
-## The nav bar
+## The sidebar
 
-`components/Nav.tsx` is a sticky top bar (72 px): logo, a slider selector
-with four pages (*Instances, Servers, Skins, Addons*), the account menu and the
-**New Instance** button.
+`components/organisms/Sidebar.tsx`: the **Play | Develop** switch, the page's New
+button, the pages of the open mode, then Activity and the account menu.
 
-The lit pill follows "which section am I in", not just the screen name:
+| Mode | Pages |
+|---|---|
+| Play | Instances, Servers, Skins, Addons |
+| Develop | Mods, Models, GUIs, Texture packs |
 
-| Current screen | Lit pill |
+The mode follows from the screen (`modeOf` in `utils/modes.ts`), so Back crosses
+from one mode to the other by itself. The switch opens the last page used in the
+other mode. That page and the mode are kept per profile in `localStorage`
+(`udeos.place.<nickname>`) and opened again at start; a new profile starts in Play
+on Instances.
+
+The lit item follows "which section am I in", not just the screen name:
+
+| Current screen | Lit item |
 |---|---|
 | `dashboard` | Instances |
 | `servers`, `server` | Servers |
 | `skins`, `skinEditor` | Skins |
 | `search`, `detail` | Addons |
-| `create`, `instance` | *none* (they're destinations, not sections) |
+| `development`, `packEditor` | Texture packs |
+| `models`, `modelEditor` | Models |
+| `guis`, `guiEditor` | GUIs |
+| `mods`, `modEditor` | Mods |
+| `create` | the list it adds to |
+| `instance` | *none* |
 
 ## History and Back
 
@@ -114,8 +151,9 @@ Leaving Addons any other way (a fresh nav click) starts clean.
 ## Profile switching
 
 Switching or removing a profile reloads instances, servers, skins, language
-and theme, then navigates to the dashboard (`switchTo`), because the page
-the player was on may belong to the other profile.
+and theme, then opens the page where that profile left off, with an empty history
+(`switchTo`, `resume`), because the page the player was on may belong to the
+other profile. The page is remounted even when it is the same one.
 
 ## Two ways into Addons (same page, different rules)
 

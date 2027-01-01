@@ -14,12 +14,15 @@ import (
 	"time"
 
 	"udeos/launcher/internal/download"
+	"udeos/launcher/internal/guis"
 	"udeos/launcher/internal/install"
 	"udeos/launcher/internal/instance"
 	"udeos/launcher/internal/jre"
 	"udeos/launcher/internal/launch"
 	"udeos/launcher/internal/loader"
+	"udeos/launcher/internal/models"
 	"udeos/launcher/internal/modinstall"
+	"udeos/launcher/internal/modmaker"
 	"udeos/launcher/internal/modpack"
 	"udeos/launcher/internal/modsearch"
 	"udeos/launcher/internal/mojang"
@@ -27,6 +30,7 @@ import (
 	"udeos/launcher/internal/profile"
 	"udeos/launcher/internal/rules"
 	"udeos/launcher/internal/skin"
+	"udeos/launcher/internal/texpack"
 )
 
 // GameEvent is emitted when a game process starts or stops.
@@ -56,6 +60,11 @@ type Launcher struct {
 	Content   *modinstall.Manager
 	Modpacks  *modpack.Manager
 	Skins     *skin.Library
+	Packs     *texpack.Store
+	Models    *models.Store
+	Guis      *guis.Store
+	Mods      *modmaker.Store
+	Gradle    *modmaker.Builder
 	OnGame    func(GameEvent)
 	// OnServer receives a server's console lines, and line == "" when its state changed.
 	OnServer func(id, line string)
@@ -66,6 +75,7 @@ type Launcher struct {
 	running map[string]*exec.Cmd
 	ready   map[string]bool // running games whose window is up
 	stopped map[string]bool // games closed with StopGame: their exit is not a crash
+	reloads map[string]bool // texture pack test games that reload textures on request
 	servers map[string]*serverProc
 	// skinServer starts the local skin server the first time a game or a
 	// server needs it.
@@ -88,6 +98,19 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 	if err != nil {
 		return nil, err
 	}
+	packs, err := texpack.Open(dirs.PacksDir(), dirs.ClientJar)
+	if err != nil {
+		return nil, err
+	}
+	made, err := models.Open(dirs.ModelsDir())
+	if err != nil {
+		return nil, err
+	}
+	screens := guis.Open(dirs.GuisDir())
+	mods, err := modmaker.Open(dirs.ModsDir(), made, screens)
+	if err != nil {
+		return nil, err
+	}
 	search := modsearch.New(dirs)
 	var l *Launcher
 	// Install progress also feeds servers that are getting ready (see feedServers).
@@ -104,7 +127,12 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 		Content:  modinstall.New(dirs, search.Provider, reportContent),
 		Modpacks: modpack.New(dirs, search.Provider, store, reportContent),
 		Skins:    skins,
-		OnGame:   onGame, running: map[string]*exec.Cmd{}, ready: map[string]bool{}, stopped: map[string]bool{}, servers: map[string]*serverProc{},
+		Packs:    packs,
+		Models:   made,
+		Guis:     screens,
+		Mods:     mods,
+		Gradle:   &modmaker.Builder{Home: dirs.GradleDir()},
+		OnGame:   onGame, running: map[string]*exec.Cmd{}, ready: map[string]bool{}, stopped: map[string]bool{}, reloads: map[string]bool{}, servers: map[string]*serverProc{},
 	}
 	l.skinServer = sync.OnceValues(func() (*skin.Server, error) {
 		return skin.Start(skins, func() []string { p, _ := l.Profile(); return p.Nicknames })
@@ -276,6 +304,23 @@ func (l *Launcher) Launch(ctx context.Context, id string) error {
 	if v.AssetIndex.ID == "legacy" || v.AssetIndex.ID == "pre-1.6" {
 		params.LegacyAssets = l.Installer.LegacyAssetsDir(v)
 	}
+	var notes []string
+	reloads := false
+	if inst.TestPack != "" {
+		var jvm []string
+		jvm, params.GameArgs, notes = l.prepareTest(ctx, inst, v, java)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		params.JvmArgs = append(params.JvmArgs, jvm...)
+		reloads = len(jvm) > 0
+	}
+	if inst.TestMod != "" {
+		params.GameArgs, notes = l.prepareModTest(ctx, inst, v, java)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+	}
 	cmd := launch.Build(params)
 
 	// Next to the game's own logs/latest.log and crash-reports/, so one folder has everything.
@@ -291,6 +336,9 @@ func (l *Launcher) Launch(ctx context.Context, id string) error {
 	if agentErr != nil {
 		fmt.Fprintf(logFile, "# skins are off for this session: %v\n\n", agentErr)
 	}
+	for _, n := range notes {
+		fmt.Fprintf(logFile, "# %s\n\n", n)
+	}
 	// The window marker in the output says the game is visible; a game whose logging is
 	// unusual still counts as open after readyAfter, so it never stays "starting" forever.
 	out := &readyWatch{w: logFile, onReady: func() { go l.markReady(id, cmd, logPath) }}
@@ -303,6 +351,7 @@ func (l *Launcher) Launch(ctx context.Context, id string) error {
 	}
 	l.mu.Lock()
 	l.running[id] = cmd
+	l.reloads[id] = reloads
 	l.mu.Unlock()
 	l.Installer.Report(download.Progress{Phase: install.PhaseDone})
 	if l.OnGame != nil {
@@ -317,6 +366,7 @@ func (l *Launcher) Launch(ctx context.Context, id string) error {
 		logFile.Close()
 		l.mu.Lock()
 		delete(l.running, id)
+		delete(l.reloads, id)
 		ready := l.ready[id]
 		delete(l.ready, id)
 		stopped := l.stopped[id]

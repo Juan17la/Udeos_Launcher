@@ -27,6 +27,7 @@ type Params struct {
 	JavaPath        string
 	MaxMemoryMB     int
 	JvmArgs         []string // the player's extra flags, after the launcher's defaults so theirs win
+	GameArgs        []string // extra arguments for the game itself, after the version's own
 	Env             rules.Env
 	LauncherVersion string
 	LegacyAssets    string // ${game_assets} for pre-1.7.3 versions
@@ -161,5 +162,5 @@ func Arguments(p Params) []string {
 			args = append(args, expand(s))
 		}
 	}
-	return args
+	return append(args, p.GameArgs...)
 }

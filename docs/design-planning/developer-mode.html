@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Udeos Developer Mode Mockups</title>
+<meta name="description" content="Mockups of the planned Develop mode: the mode switch, the model, GUI and mod editors, and the event rows.">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('udeos-planning-theme') || 'dark' } catch {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..900&family=Geist+Mono:wght@400..700&family=Pixelify+Sans:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="planning.css">
+<link rel="icon" href="../../build/appicon.png">
+<style>
+/* planning.css still has the rounded look of 3.3. Inside these windows the current
+   tokens (frontend/src/theme/tokens.css) apply: square, 2px lines, keycap buttons. */
+.app {
+  --bg: #0E1423; --panel: #1A2335; --panel-2: #232E46; --line: #2A3650; --edge: #34425F; --outline: #070B14; --well: #0B111E;
+  --secondary: #2C3957; --idle: #232E46; --tag-gray: #0B111E; --muted: #9AA5BD;
+  --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --r-xl: 0px;
+  grid-template-rows: 40px minmax(0,1fr);
+}
+[data-theme='light'] .app {
+  --bg: #EEF3FC; --panel: #FFFFFF; --panel-2: #E8EEF9; --line: #CBD6EA; --edge: #A9BADA; --outline: #2B3C63; --well: #EEF3FC;
+  --secondary: #DCE5F5; --idle: #E3EAF7; --tag-gray: #D5E0F4; --muted: #586379;
+}
+.app .bar40 { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 2px solid var(--line); font: 600 16px var(--display); }
+.app main { padding: 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.edged, .app .panel, .app .well, .app .btn, .app .input, .app .tag { box-shadow: 0 -2px 0 var(--e), 0 2px 0 var(--e), 2px 0 0 var(--e), -2px 0 0 var(--e); --e: var(--edge); border-radius: 0; }
+.app .panel { background: var(--panel); }
+.app .well, .app .input { background: var(--well); }
+.app .tag { box-shadow: none; font-family: var(--mono); height: 24px; padding: 0 8px; }
+.app .btn { --e: var(--outline); --f: var(--idle); background: var(--f); height: 40px; padding: 0 14px; font-size: 13.5px; font-weight: 700;
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--f) 78%, #fff), inset 0 -4px 0 color-mix(in srgb, var(--f) 68%, #000), 0 -2px 0 var(--e), 0 2px 0 var(--e), 2px 0 0 var(--e), -2px 0 0 var(--e); }
+.app .btn.primary { --f: var(--primary); }
+.app .btn.secondary { --f: var(--secondary); }
+.app .btn.sm { height: 32px; padding: 0 10px; }
+.app .btn.sq { width: 40px; padding: 0; }
+.app .btn.sm.sq { width: 32px; }
+.app .btn.ghost { background: none; box-shadow: none; }
+.app .sel, .app .btn.sel { background: color-mix(in srgb, var(--primary) 32%, var(--panel)); --e: var(--primary-hover); box-shadow: 0 -2px 0 var(--e), 0 2px 0 var(--e), 2px 0 0 var(--e), -2px 0 0 var(--e); color: var(--text); }
+.app .input { height: 34px; padding: 0 10px; font-size: 13px; }
+.app .label { font-size: 12px; margin-bottom: 5px; }
+.app .check i:not(.pin), .app .seg .sel { border-radius: 0; }
+.app .check .pin { background: #FFD43B; color: #1a1406; width: 22px; height: 22px; border-radius: 50%; display: block; }
+.app .low > .pin { left: -26px; top: -4px; }
+.app .side { display: flex; flex-direction: column; gap: 8px; padding: 18px 12px 0; border-right: 2px solid var(--line); min-height: 0; }
+.app .side .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; }
+.app .side .modes > span, .app .side .item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; font-weight: 600; color: var(--muted); }
+.app .side .modes > span { height: 34px; justify-content: center; gap: 8px; }
+.app .side .item.on, .app .side .modes > .sel { color: var(--text); }
+.app .side .grow { flex: 1; }
+.app .side .btn { margin-bottom: 10px; }
+.app .side .me { display: flex; align-items: center; gap: 12px; padding: 6px 12px 12px; line-height: 1.3; }
+.app .side .me small { display: block; color: var(--muted); }
+.app .side .face { width: 24px; height: 24px; border-radius: 0; background-position: -24px -24px; background-size: 192px 192px; }
+.app .side .grass { height: 24px; margin: 0 -12px; background: url(../../frontend/src/assets/icons/grass_block_side.png) 0 0 / 32px 32px; image-rendering: pixelated; }
+.app.rail .side .modes { grid-template-columns: 1fr; }
+.app.rail .side span span, .app.rail .side .item span, .app.rail .side .btn span, .app.rail .side .me div { display: none; }
+.app.rail .side .item, .app.rail .side .btn { padding: 0; justify-content: center; }
+.row { display: flex; align-items: center; gap: 10px; }
+.grow { flex: 1; min-width: 0; }
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.app h4 { margin: 0; font-size: 15px; }
+.app .title { font: 600 20px var(--display); }
+.app .xyz { display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 10px 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.app .xyz .input { height: 30px; font: 500 12.5px var(--mono); padding: 0 8px; color: var(--text); }
+.tree { display: grid; gap: 2px; font-size: 13px; }
+.tree > span { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; }
+.tree > .in { padding-left: 28px; }
+.tree svg:last-child:not(:first-child) { margin-left: auto; color: var(--muted); }
+.tree svg.bad:last-child { color: var(--error-soft); }
+.poly { stroke: rgba(0,0,0,.35); stroke-width: .15; stroke-linejoin: round; }
+/* Event rows */
+.ev { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 12px; background: var(--panel-2); font-size: 13.5px; }
+.ev .say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; line-height: 1.9; }
+.ev .pick { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; background: var(--well); font-weight: 700; --e: var(--edge); box-shadow: 0 -2px 0 var(--e), 0 2px 0 var(--e), 2px 0 0 var(--e), -2px 0 0 var(--e); }
+.ev .pick img { width: 16px; }
+.ev .pick.bad { --e: var(--error); color: var(--error-soft); }
+.ev .why { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+.ev .why.bad { color: var(--error-soft); }
+/* The game's own GUI look; --u is one game pixel. */
+.gui { --u: 2px; position: relative; width: calc(176 * var(--u)); height: calc(166 * var(--u)); background: #C6C6C6; box-shadow: inset calc(1*var(--u)) calc(1*var(--u)) 0 #fff, inset calc(-1*var(--u)) calc(-1*var(--u)) 0 #555, 0 0 0 var(--u) #000; color: #404040; font: 600 15px var(--display); }
+.gui > * { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); }
+.gui .slots { width: calc(var(--n) * 18 * var(--u)); height: calc(var(--m) * 18 * var(--u)); background-color: #8B8B8B;
+  background-size: calc(18*var(--u)) calc(18*var(--u)); background-image: conic-gradient(from 0deg at calc(100% - var(--u)) var(--u), #fff 0 180deg, transparent 0), conic-gradient(from 90deg at var(--u) calc(100% - var(--u)), #fff 0 90deg, transparent 0), conic-gradient(from 90deg at var(--u) var(--u), transparent 90deg, #373737 0); }
+.gui img { width: calc(16 * var(--u)); image-rendering: pixelated; }
+.gui .picked { outline: 2px solid var(--primary-hover); outline-offset: 3px; }
+.dots { background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <h1><img src="../../frontend/src/assets/icons/diamond_pickaxe.png" alt="">Developer mode</h1>
+  <p>Mockups of what is planned in <a href="../developer-mode/README.md">the Developer mode plan</a>.
+  Nothing here is built yet. They follow one example through every tool: a Ruby Crate
+  that opens a screen with nine slots.</p>
+  <div class="toc">
+    <a href="#switch">Mode switch</a><a href="#model">Model editor</a><a href="#gui">GUI editor</a>
+    <a href="#mod">Mod editor</a><a href="#events">Event rows</a>
+  </div>
+</header>
+
+<section class="section mock" id="switch">
+  <div class="mock-head"><h3>1. Play and Develop</h3><span class="tag">phase 1</span><span class="muted">FR-11.1 to FR-11.5</span></div>
+  <div class="mock-body">
+    <div class="frame"><div class="app" style="height:560px">
+      <aside data-side="models" data-new="New model"></aside>
+      <main style="padding:28px 32px">
+        <div class="row"><h2 class="h1 grow" style="font:600 32px var(--display);letter-spacing:0"><img class="px" src="../../frontend/src/assets/icons/bricks.png" alt="">Models</h2><div class="input p" style="width:240px;height:40px"><i class="pin">3</i><svg data-i="search"></svg><span class="ph">Search models</span></div></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:8px">
+          <div class="panel p" style="padding:16px;display:grid;gap:12px"><i class="pin">4</i><div class="well" style="height:150px;display:grid;place-items:center"><svg data-crate width="130" height="130"></svg></div><b>Ruby Crate</b><div class="row"><span class="tag">Block</span><span class="muted" style="font-size:12.5px">Used in Ruby Mod</span></div></div>
+          <div class="panel" style="padding:16px;display:grid;gap:12px"><div class="well" style="height:150px;display:grid;place-items:center"><svg data-bench width="190" height="130"></svg></div><b>Long Bench</b><div class="row"><span class="tag">Block</span><span class="tag">3 × 1 × 1</span></div></div>
+          <div class="p" style="border:2px dashed var(--edge);display:grid;place-items:center;align-content:center;gap:10px;color:var(--muted);font-weight:600"><img class="px" src="../../frontend/src/assets/icons/diamond_pickaxe.png" alt="" style="width:32px">New model</div>
+        </div>
+      </main>
+    </div></div>
+    <div style="display:flex;gap:24px;flex-wrap:wrap">
+      <div class="frame"><div class="app" style="width:232px;height:560px;grid-template-columns:232px"><aside data-side="instances" data-new="New Instance"></aside></div></div>
+      <div class="frame"><div class="app rail" style="width:68px;height:560px;grid-template-columns:68px"><aside data-side="models" data-new="New model"></aside></div></div>
+      <aside class="panel aside" style="flex:1;min-width:300px">
+        <h3 class="h4">Notes</h3>
+        <ol class="notes" style="grid-template-columns:1fr">
+          <li><b>The switch</b> sits at the top of the sidebar and changes the whole list under it. Folded, it is two icons, one above the other.</li>
+          <li><b>The main button</b> follows the page: New model here, New Instance in Play.</li>
+          <li><b>Search</b> filters the cards by name.</li>
+          <li><b>A card</b> shows the model, its type, its size if it is a large block, and the mods that use it.</li>
+        </ol>
+        <p class="note">Left: the sidebar in Play. Right: Develop, folded. Activity and the profile never change place.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="section mock" id="model">
+  <div class="mock-head"><h3>2. Model editor</h3><span class="tag">phase 2</span><span class="muted">FR-12.2 to FR-12.12</span></div>
+  <div class="mock-body">
+    <div class="frame"><div class="app">
+      <aside data-side="models" data-new="New model"></aside>
+      <main>
+        <div class="row"><span class="btn ghost"><svg data-i="back"></svg>Back to Models</span><span class="title">Ruby Crate</span><span class="tag">Block</span><span class="muted" style="font-size:12px">Saved</span><span class="grow"></span>
+          <span class="btn sm sq"><svg data-i="undo"></svg></span><span class="btn sm sq"><svg data-i="redo"></svg></span>
+          <span class="seg well p"><i class="pin">1</i><span class="sel">Build</span><span>Paint</span><span>Display</span></span></div>
+        <div class="grow" style="display:grid;grid-template-columns:44px minmax(0,1fr) 264px;gap:16px;min-height:0">
+          <div class="col p" style="gap:10px;padding:2px"><i class="pin">2</i>
+            <span class="btn sq sel"><svg data-i="move"></svg></span><span class="btn sq"><svg data-i="resize"></svg></span><span class="btn sq"><svg data-i="turn"></svg></span><span class="btn sq"><svg data-i="copy"></svg></span><span class="btn sq"><svg data-i="trash"></svg></span>
+          </div>
+          <div class="well p" style="display:grid;place-items:center"><i class="pin">3</i><svg data-crate="pick" width="430" height="430"></svg>
+            <span class="muted" style="position:absolute;left:12px;bottom:10px;font-size:12px">Drag beside the model to turn it. Wheel to zoom.</span>
+            <span class="tag" style="position:absolute;right:12px;top:12px">6 cubes</span></div>
+          <div class="panel col" style="padding:14px">
+            <div class="row"><h4 class="grow">Cubes</h4><span class="btn sm secondary"><svg data-i="plus"></svg>Add cube</span></div>
+            <div class="tree p"><i class="pin">4</i><span><svg data-i="folder"></svg>Lid<svg data-i="eye"></svg></span><span class="in sel"><svg data-i="box"></svg>Top<svg data-i="eye"></svg></span><span class="in"><svg data-i="box"></svg>Lock<svg data-i="eye"></svg></span><span><svg data-i="box"></svg>Body<svg data-i="eye"></svg></span><span><svg data-i="folder"></svg>Posts (3)<svg data-i="eye"></svg></span></div>
+            <div class="xyz p"><i class="pin">5</i><span></span><span>X</span><span>Y</span><span>Z</span><span>Position</span><span class="input">0</span><span class="input">12</span><span class="input">0</span><span>Size</span><span class="input">16</span><span class="input">4</span><span class="input">16</span><span>Turn</span><span class="input">0°</span><span class="input">0°</span><span class="input">0°</span><span>Pivot</span><span class="input">8</span><span class="input">12</span><span class="input">16</span></div>
+            <div style="height:2px;background:var(--line)"></div>
+            <div class="p low"><i class="pin">6</i><span class="label">Size in spaces</span><div class="row"><span class="input" style="width:52px">1</span>×<span class="input" style="width:52px">1</span>×<span class="input" style="width:52px">1</span></div></div>
+            <div><span class="label">Solid shape</span><span class="input">From the cubes<svg data-i="chev" class="ic chev"></svg></span></div>
+          </div>
+        </div>
+      </main>
+    </div></div>
+    <aside class="panel aside">
+      <h3 class="h4">Notes</h3>
+      <ol class="notes">
+        <li><b>Three steps, one model.</b> Build shapes it, Paint opens the texture pack maker's tools on it, Display sets how it looks in the hand and the inventory.</li>
+        <li><b>Tools</b>: move, resize, turn, copy, delete. The same column and size as in the texture editor.</li>
+        <li><b>The view.</b> The picked cube has a blue outline and arrows to drag. While it moves, the view draws at half resolution and sharpens when it stops.</li>
+        <li><b>Cubes and groups.</b> Each has an eye to hide it.</li>
+        <li><b>Numbers</b> in pixels, 16 per block. A value past the game's limit stops at the limit, with the reason under it.</li>
+        <li><b>Large blocks.</b> Raising the size adds outlined spaces to the view and marks the one that is placed.</li>
+      </ol>
+    </aside>
+  </div>
+</section>
+
+<section class="section mock" id="gui">
+  <div class="mock-head"><h3>3. GUI editor</h3><span class="tag">phase 4</span><span class="muted">FR-16.1 to FR-16.8</span></div>
+  <div class="mock-body">
+    <div class="frame"><div class="app">
+      <aside data-side="guis" data-new="New GUI"></aside>
+      <main>
+        <div class="row"><span class="btn ghost"><svg data-i="back"></svg>Back to GUIs</span><span class="title">Crate Screen</span><span class="tag">With slots</span><span class="muted" style="font-size:12px">Saved</span><span class="grow"></span>
+          <span class="btn sm sq"><svg data-i="undo"></svg></span><span class="btn sm sq"><svg data-i="redo"></svg></span>
+          <span class="seg well p"><i class="pin">1</i><span class="sel">Edit</span><span>Preview</span></span></div>
+        <div class="grow" style="display:grid;grid-template-columns:150px minmax(0,1fr) 248px;gap:16px;min-height:0">
+          <div class="panel col p" style="padding:12px;gap:6px"><i class="pin">2</i><h4 style="margin-bottom:4px">Pieces</h4>
+            <div class="tree"><span>Slot</span><span>Slot grid</span><span>Player inventory</span><span>Label</span><span>Button</span><span>Image</span><span>Progress bar</span><span>Gauge</span><span>Text box</span><span>On/off switch</span><span>Tooltip</span></div></div>
+          <div class="well dots p" style="display:grid;place-items:center"><i class="pin">3</i>
+            <div class="gui"><span style="--x:8;--y:5">Ruby Crate</span><i class="slots picked" style="--x:61;--y:16;--n:3;--m:3"></i><img src="../../frontend/src/assets/icons/redstone.png" alt="" style="--x:62;--y:17"><img src="../../frontend/src/assets/icons/emerald.png" alt="" style="--x:98;--y:35">
+              <span style="--x:8;--y:71">Inventory</span><i class="slots" style="--x:7;--y:83;--n:9;--m:3"></i><i class="slots" style="--x:7;--y:141;--n:9;--m:1"></i></div>
+            <span class="tag" style="position:absolute;right:12px;top:12px">176 × 166</span>
+            <span class="muted" style="position:absolute;left:12px;bottom:10px;font-size:12px">Pieces snap to the 18-pixel slot grid. Hold Alt to place freely.</span></div>
+          <div class="panel col p" style="padding:14px"><i class="pin">4</i>
+            <h4>Slot grid</h4>
+            <div><span class="label">Name</span><span class="input">crate_slots</span></div>
+            <div class="row"><div class="grow"><span class="label">Columns</span><span class="input">3</span></div><div class="grow"><span class="label">Rows</span><span class="input">3</span></div></div>
+            <div><span class="label">What it is for</span><span class="input">Storage<svg data-i="chev" class="ic chev"></svg></span><span class="muted" style="font-size:12px;display:block;margin-top:6px">Players can put items in and take them out.</span></div>
+            <div><span class="label">Accepts</span><span class="input">Any item<svg data-i="chev" class="ic chev"></svg></span></div>
+            <div style="height:2px;background:var(--line)"></div>
+            <div class="p low"><i class="pin">5</i><span class="label">Background</span><span class="input">The game's look<svg data-i="chev" class="ic chev"></svg></span></div>
+          </div>
+        </div>
+      </main>
+    </div></div>
+    <aside class="panel aside">
+      <h3 class="h4">Notes</h3>
+      <ol class="notes">
+        <li><b>Preview</b> hides the guides and draws it at each GUI scale, with sample items.</li>
+        <li><b>Pieces</b> are dragged onto the screen, or added with Enter. A GUI without slots does not offer the slot pieces.</li>
+        <li><b>The screen</b> at a whole number of times its size, so its pixels stay square.</li>
+        <li><b>The picked piece.</b> Its name is how a mod finds it, so it is always the first field.</li>
+        <li><b>Background</b>: the game's look, an image, or one painted with the texture tools.</li>
+      </ol>
+    </aside>
+  </div>
+</section>
+
+<section class="section mock" id="mod">
+  <div class="mock-head"><h3>4. Mod editor</h3><span class="tag">phases 3 and 4</span><span class="muted">FR-13.5, FR-14, FR-15, FR-18</span></div>
+  <div class="mock-body">
+    <div class="frame"><div class="app">
+      <aside data-side="mods" data-new="New mod"></aside>
+      <main>
+        <div class="row"><span class="btn ghost"><svg data-i="back"></svg>Back to Mods</span><span class="title">Ruby Mod</span><span class="tag">Fabric 26.3</span><span class="grow"></span>
+          <span class="btn p"><i class="pin">1</i><svg data-i="code"></svg>Open in editor</span><span class="btn secondary"><svg data-i="download"></svg>Export</span><span class="btn primary p"><i class="pin">2</i><svg data-i="play"></svg>Test in Minecraft</span></div>
+        <div class="grow" style="display:grid;grid-template-columns:216px minmax(0,1fr);gap:18px;min-height:0">
+          <div class="panel col p" style="padding:12px"><i class="pin">3</i>
+            <div class="input"><svg data-i="search"></svg><span class="ph">Search</span></div>
+            <div class="tree"><span class="muted">Blocks</span><span class="sel"><img class="px" src="../../frontend/src/assets/icons/redstone_block.png" alt="" width="16">Ruby Crate</span><span><img class="px" src="../../frontend/src/assets/icons/redstone_ore.png" alt="" width="16">Ruby Ore</span><span class="muted">Items</span><span><img class="px" src="../../frontend/src/assets/icons/redstone.png" alt="" width="16">Ruby</span><span><img class="px" src="../../frontend/src/assets/icons/name_tag.png" alt="" width="16">Ruby Key<svg data-i="alert" class="ic bad"></svg></span></div>
+            <span class="grow"></span>
+            <span class="btn sm"><svg data-i="plus"></svg>Add block</span><span class="btn sm"><svg data-i="plus"></svg>Add item</span><span class="btn sm"><svg data-i="plus"></svg>Add mob</span>
+          </div>
+          <div class="col" style="gap:14px">
+            <div class="panel" style="padding:14px;display:grid;grid-template-columns:128px minmax(0,1fr);gap:18px">
+              <div class="col p" style="gap:8px"><i class="pin">4</i><div class="well" style="height:112px;display:grid;place-items:center"><svg data-crate width="100" height="100"></svg></div><span class="btn sm">Choose a model</span></div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px;align-content:start">
+                <div><span class="label">Name</span><span class="input">Ruby Crate</span></div><div><span class="label">Hardness</span><span class="input">2.5, like a chest<svg data-i="chev" class="ic chev"></svg></span></div><div><span class="label">Sound</span><span class="input">Wood<svg data-i="chev" class="ic chev"></svg></span></div>
+                <div><span class="label">Tool</span><span class="input">Axe<svg data-i="chev" class="ic chev"></svg></span></div><div><span class="label">Drops</span><span class="input">Itself<svg data-i="chev" class="ic chev"></svg></span></div><div><span class="label">Creative tab</span><span class="input">Building Blocks<svg data-i="chev" class="ic chev"></svg></span></div>
+                <span class="muted p low" style="grid-column:1/-1;font-size:13px;font-weight:600"><i class="pin">5</i>More options: light, blast resistance, direction</span>
+              </div>
+            </div>
+            <div class="panel col" style="padding:14px;flex:1">
+              <div class="row"><span class="check on p"><i class="pin">6</i><i><svg data-i="check"></svg></i><b>Interactable</b></span><span class="muted grow" style="font-size:12.5px">The block does something when a player uses it.</span><span class="btn sm secondary"><svg data-i="plus"></svg>Add event</span></div>
+              <div class="ev edged"><div class="say">When <span class="pick">right-clicked</span> if <span class="pick"><img class="px" src="../../frontend/src/assets/icons/name_tag.png" alt="">holding Ruby Key</span> open <span class="pick">Crate Screen</span> and play <span class="pick">Chest opens</span></div><span class="btn sm sq"><svg data-i="pencil"></svg></span>
+                <span class="why">This block now stores items, because Crate Screen has slots.</span></div>
+              <div class="ev edged"><div class="say">When <span class="pick">stepped on</span> <span class="tag">Custom</span> <code>RubyCrateBlock.java:14</code></div><span class="btn sm"><svg data-i="code"></svg>Open</span></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div></div>
+    <aside class="panel aside">
+      <h3 class="h4">Notes</h3>
+      <ol class="notes">
+        <li><b>Open in editor</b> opens the whole project. Its menu has Open folder.</li>
+        <li><b>Test in Minecraft</b> shows the build's progress in its own place, with Cancel. The first time it says how much it will download.</li>
+        <li><b>Everything in the mod</b>, by type. A red mark means something is missing; pressing it goes to the field.</li>
+        <li><b>The model</b> comes from Models. The dialog has New model, and Back returns here.</li>
+        <li><b>Advanced options</b> start folded. Each field explains itself in one line when focused.</li>
+        <li><b>Interactable</b> shows the events. Turning it off keeps them, so nothing is lost.</li>
+      </ol>
+    </aside>
+  </div>
+</section>
+
+<section class="section mock" id="events">
+  <div class="mock-head"><h3>5. Event rows</h3><span class="tag">phases 4 and 5</span><span class="muted">FR-15.2 to FR-15.6, FR-17.4 to FR-17.7</span></div>
+  <div class="mock-body">
+    <div class="frame"><div class="app bare" style="height:auto;grid-template-rows:auto">
+      <main style="gap:18px;padding:24px 28px">
+        <div class="ev edged p"><i class="pin">1</i><div class="say">When <span class="pick">right-clicked</span> open <span class="pick">Crate Screen</span></div><span class="btn sm sq"><svg data-i="pencil"></svg></span></div>
+        <div class="ev edged p" style="--e:var(--primary-hover)"><i class="pin">2</i>
+          <div style="display:grid;gap:12px">
+            <div class="row"><span class="muted" style="width:70px">When</span><span class="input" style="width:260px">Right-click<svg data-i="chev" class="ic chev"></svg></span></div>
+            <div class="row"><span class="muted" style="width:70px">Only if</span><span class="input" style="width:260px">Item in hand<svg data-i="chev" class="ic chev"></svg></span><span class="input" style="width:220px"><img class="px" src="../../frontend/src/assets/icons/name_tag.png" alt="" width="16">Ruby Key<svg data-i="chev" class="ic chev"></svg></span><span class="btn sm sq"><svg data-i="x"></svg></span></div>
+            <div class="row"><span class="muted" style="width:70px">Do</span><span class="input" style="width:260px">Open a GUI<svg data-i="chev" class="ic chev"></svg></span><span class="input" style="width:220px">Crate Screen<svg data-i="chev" class="ic chev"></svg></span><span class="btn sm sq"><svg data-i="x"></svg></span></div>
+            <div class="row"><span class="muted" style="width:70px">Then</span><span class="input" style="width:260px">Play a sound<svg data-i="chev" class="ic chev"></svg></span><span class="input" style="width:220px">Chest opens<svg data-i="chev" class="ic chev"></svg></span><span class="btn sm sq"><svg data-i="x"></svg></span></div>
+            <div class="row" style="padding-left:80px"><span class="btn sm"><svg data-i="plus"></svg>Condition</span><span class="btn sm"><svg data-i="plus"></svg>Action</span><span class="btn sm ghost"><svg data-i="code"></svg>Write it in code</span></div>
+          </div>
+          <span class="btn sm primary" style="align-self:end">Done</span></div>
+        <div class="ev edged p"><i class="pin">3</i><div class="say">When <span class="pick">broken</span> play <span class="pick bad">choose a sound</span></div><span class="btn sm sq"><svg data-i="pencil"></svg></span><span class="why bad">Choose which sound to play. The mod cannot be built without it.</span></div>
+        <div class="ev edged p"><i class="pin">4</i><div class="say">When <span class="pick">stepped on</span> <span class="tag">Custom</span> <code>RubyCrateBlock.java:14</code></div><span class="btn sm"><svg data-i="code"></svg>Open</span><span class="why">Your code replaces what was chosen here: "play Slime squish". Delete the method to bring it back.</span></div>
+      </main>
+    </div></div>
+    <aside class="panel aside">
+      <h3 class="h4">Notes</h3>
+      <ol class="notes">
+        <li><b>At rest</b> an event is one sentence. Each boxed word opens its own choice.</li>
+        <li><b>Open</b> it has one line per part, read from top to bottom. Actions run in that order. Only what works on this block is offered.</li>
+        <li><b>Missing</b>: the gap is named inside the sentence and explained under it, before any build.</li>
+        <li><b>Custom</b>: only this event left the menus. The row says where the code is and what it replaced.</li>
+      </ol>
+    </aside>
+  </div>
+</section>
+
+<footer class="footer"><span>Udeos Launcher design planning · planned, not built</span><span>Back to: <a href="mockups.html">Mockups</a></span></footer>
+</div>
+<script src="planning.js"></script>
+<script>
+// The sidebar with its mode switch, once for every window on this page.
+document.querySelectorAll('[data-side]').forEach((el) => {
+  const on = el.dataset.side, play = on === 'instances', pin = el.closest('#switch') && !el.closest('.rail') && !play
+  const items = play ? [['instances', 'box', 'Instances'], ['servers', 'server', 'Servers'], ['skins', 'shirt', 'Skins'], ['addons', 'package', 'Addons']]
+    : [['packs', 'brush', 'Texture packs'], ['models', 'box', 'Models'], ['guis', 'layout', 'GUIs'], ['mods', 'puzzle', 'Mods']]
+  const mode = (icon, label, sel) => `<span class="${sel ? 'sel' : ''}">${svg(icon)}<span>${label}</span></span>`
+  el.className = 'side'
+  el.innerHTML = `<div class="modes well p">${pin ? '<i class="pin">1</i>' : ''}${mode('play', 'Play', play)}${mode('pencil', 'Develop', !play)}</div>
+    <span class="btn primary p">${pin ? '<i class="pin">2</i>' : ''}${svg('plus')}<span>${el.dataset.new}</span></span>
+    ${items.map(([k, icon, label]) => `<div class="item${k === on ? ' on sel' : ''}">${svg(icon)}<span>${label}</span></div>`).join('')}
+    <div class="grow"></div><div class="item">${svg('activity')}<span>Activity</span></div>
+    <div class="me"><span class="face"></span><div><b>Steve</b><small>Switch profile</small></div></div><div class="grass"></div>`
+  const bar = document.createElement('div')
+  bar.className = 'bar40'
+  bar.innerHTML = el.closest('.rail') ? svg('rail') : `${svg('rail')}<span class="logo" style="--sz:20px"><img src="../../frontend/src/assets/icons/ender_pearl.png" alt=""><img src="../../frontend/src/assets/icons/mace.png" alt=""></span>Udeos Launcher`
+  el.before(bar)
+})
+// Cubes seen from the inventory's angle, listed back to front: [x, y, z, width, height, depth, colour].
+const RED = '#B3262E', DARK = '#7D1A22', GOLD = '#E0A83A', WOOD = '#A87B45'
+const at = (x, y, z) => [(x - z) * .866, (x + z) * .5 - y]
+function cubes(el, list, picked) {
+  const face = (pts, c, k) => `<polygon class="poly" points="${pts.map((p) => at(...p).map((n) => n.toFixed(2)).join()).join(' ')}" fill="color-mix(in srgb, ${c} ${k}%, #000)"/>`
+  const draw = ([x, y, z, w, h, d, c]) => face([[x, y + h, z], [x + w, y + h, z], [x + w, y + h, z + d], [x, y + h, z + d]], c, 100)
+    + face([[x, y + h, z + d], [x + w, y + h, z + d], [x + w, y, z + d], [x, y, z + d]], c, 82) + face([[x + w, y + h, z + d], [x + w, y + h, z], [x + w, y, z], [x + w, y, z + d]], c, 64)
+  const pts = list.flatMap(([x, y, z, w, h, d]) => [0, w].flatMap((a) => [0, h].flatMap((b) => [0, d].map((c) => at(x + a, y + b, z + c)))))
+  const [l, r] = [Math.min, Math.max].map((f) => f(...pts.map((p) => p[0]))), [t, b] = [Math.min, Math.max].map((f) => f(...pts.map((p) => p[1])))
+  const pad = picked ? 7 : 1
+  let extra = ''
+  if (picked) {
+    const [x, y, z, w, h, d] = picked, line = (...p) => p.map((q) => at(...q).join()).join(' ')
+    extra = `<polygon points="${line([x, y + h, z], [x + w, y + h, z], [x + w, y, z], [x + w, y, z + d], [x, y, z + d], [x, y + h, z + d])}" fill="none" stroke="var(--primary-hover)" stroke-width=".45"/>`
+    const c = [x + w / 2, y + h, z + d / 2]
+    for (const [v, col] of [[[11, 0, 0], '#E5566B'], [[0, 9, 0], '#5BE38A'], [[0, 0, 11], '#4E86F8']]) {
+      const [a, e] = [at(...c), at(...c.map((n, i) => n + v[i]))]
+      extra += `<line x1="${a[0]}" y1="${a[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${col}" stroke-width=".5"/><rect x="${e[0] - .8}" y="${e[1] - .8}" width="1.6" height="1.6" fill="${col}"/>`
+    }
+  }
+  el.setAttribute('viewBox', `${l - pad} ${t - pad} ${r - l + pad * 2} ${b - t + pad * 2}`)
+  el.innerHTML = list.map(draw).join('') + extra
+}
+const top_ = [0, 12, 0, 16, 4, 16, RED], crate = [[1, 0, 1, 14, 12, 14, WOOD], [1, 0, 14, 2, 12, 1.4, DARK], [13, 0, 14, 2, 12, 1.4, DARK], [14, 0, 1, 1.4, 12, 2, DARK], top_, [6.5, 9, 16, 3, 5, 1, GOLD]]
+document.querySelectorAll('[data-crate]').forEach((el) => cubes(el, crate, el.dataset.crate ? top_ : null))
+document.querySelectorAll('[data-bench]').forEach((el) => cubes(el, [[2, 0, 2, 3, 7, 12, DARK], [43, 0, 2, 3, 7, 12, DARK], [0, 7, 0, 48, 3, 16, WOOD], [0, 10, 0, 48, 9, 2, WOOD]]))
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+package PACKAGE.block;
+
+import net.minecraft.world.level.material.MapColor;
+
+/** How blocks look on a map. The game has a few dozen colors for that. */
+final class Colors {
+	private Colors() {}
+
+	/** The one that is nearest to this, as 0xRRGGBB. */
+	static MapColor nearest(int color) {
+		MapColor best = MapColor.STONE;
+		int least = Integer.MAX_VALUE;
+		for (int id = 1; id < 64; id++) {
+			MapColor one = MapColor.byId(id);
+			int red = (one.col >> 16 & 255) - (color >> 16 & 255), green = (one.col >> 8 & 255) - (color >> 8 & 255), blue = (one.col & 255) - (color & 255), far = red * red + green * green + blue * blue;
+			if (one == MapColor.NONE || far >= least) continue;
+			best = one;
+			least = far;
+		}
+		return best;
+	}
+}

@@ -3,7 +3,8 @@
 // `window.runtime` (events, dialogs). When the page runs outside Wails
 // (`vite dev` in a browser), an in-memory mock stands in so the UI can be
 // worked on without building the desktop app.
-import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, VersionChoice, VersionList, World } from './types'
+import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, GameItem, GameNames, GuiWork, MadeGui, MadeModel, Mod, ModBuild, ModCard, ModElement, ModElementKind, ModInfo, ModProgress, ModProject, ModSpot, EditorList, ModelFile, ModelWork, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
+import { ICONS } from '../assets'
 
 type Backend = {
   GetAppInfo(): Promise<AppInfo>
@@ -48,6 +49,10 @@ type Backend = {
   RemoveDatapack(id: string, world: string, name: string): Promise<void>
   ListMods(id: string): Promise<FileEntry[]>
   AddMod(id: string, path: string): Promise<FileEntry>
+  /** An exported mod of the player's, in the place of the version of it that is there. */
+  AddOwnMod(id: string, path: string): Promise<FileEntry>
+  /** Downloads Fabric API into an instance that lacks it: what is made in Develop does not start without it. */
+  AddFabricAPI(id: string): Promise<void>
   PickMod(id: string): Promise<FileEntry>
   RemoveMod(id: string, name: string): Promise<void>
   ListShaders(id: string): Promise<FileEntry[]>
@@ -130,6 +135,8 @@ type Backend = {
   RemoveBackup(id: string, name: string): Promise<void>
   /** Saves and stops every server, then closes the launcher (the answer to 'app:close'). */
   QuitLauncher(): Promise<void>
+  /** The answer to 'app:save'. */
+  PageSaved(): Promise<void>
   /** The skin library (shared by every profile) and what each profile wears. */
   ListSkins(): Promise<SkinLibrary>
   /** id '' adds a skin; png is a 64×64 PNG as base64. */
@@ -146,6 +153,107 @@ type Backend = {
   SearchSkins(text: string, trending: boolean, offset: number): Promise<GalleryPage>
   /** Downloads one of them, checked like ReadSkinFile; nothing is saved yet. */
   DownloadSkin(hash: string, name: string, model: SkinModel): Promise<SkinFile>
+  /** The active profile's texture packs being made, the last changed first. */
+  ListTexturePacks(): Promise<TexturePack[]>
+  /** path: an existing pack to go on editing, '' for an empty one. */
+  CreateTexturePack(name: string, description: string, version: string, scale: number, path: string): Promise<TexturePack>
+  /** File chooser for a .zip; '' when cancelled. */
+  PickTexturePack(): Promise<string>
+  /** What a pack holds, for the form; nothing is saved. */
+  ReadTexturePack(path: string): Promise<PackImport>
+  SetTexturePack(id: string, name: string, description: string, scale: number): Promise<TexturePack>
+  /** Its versions go too; the instance it was tested in stays. */
+  DeleteTexturePack(id: string): Promise<void>
+  /** Every texture the pack can change. The first pack of a Minecraft version downloads the game's jar
+   *  ('install:progress'; CancelDownload('texpack:<id>') stops it). */
+  OpenTexturePack(id: string): Promise<PackTexture[]>
+  /** As the pack has it, or (vanilla) the game's own. */
+  GetTexture(id: string, path: string, vanilla: boolean): Promise<TextureFile>
+  SaveTexture(id: string, path: string, png: string, layers: string): Promise<void>
+  /** Takes the texture out of the pack: the game's own shows again. */
+  ResetTexture(id: string, path: string): Promise<void>
+  /** The blocks and items the texture appears on, the closest first. */
+  TextureModels(id: string, path: string): Promise<PackModel[]>
+  ListPackVersions(id: string): Promise<PackVersion[]>
+  SavePackVersion(id: string, label: string): Promise<void>
+  /** The current state is saved as a version first. */
+  RestorePackVersion(id: string, version: number): Promise<void>
+  /** Writes the .zip into Downloads and returns its path. */
+  ExportTexturePack(id: string): Promise<string>
+  OpenDownloads(): Promise<void>
+  /** A picture to lay on a texture; url '' when cancelled. */
+  PickImage(): Promise<{ name: string; url: string }>
+  ReadImage(path: string): Promise<{ name: string; url: string }>
+  /** Puts the pack into its test instance (made the first time); returns the instance's id for LaunchInstance. */
+  TestTexturePack(id: string): Promise<string>
+  /** Sends the pack as it is now to the test instance; a running game reloads. */
+  UpdateTexturePack(id: string): Promise<PackUpdate>
+  /** The active profile's 3D models, the last changed first, without their layers. */
+  ListModels(): Promise<MadeModel[]>
+  GetModel(id: string): Promise<MadeModel>
+  CreateModel(name: string, work: ModelWork): Promise<MadeModel>
+  SaveModel(id: string, work: ModelWork): Promise<void>
+  RenameModel(id: string, name: string): Promise<void>
+  DeleteModel(id: string): Promise<void>
+  /** Writes Minecraft's own files as a .zip into Downloads and returns its path. */
+  ExportModel(id: string): Promise<string>
+  /** File chooser for a .json; '' when cancelled. */
+  PickModelFile(): Promise<string>
+  ReadModelFile(path: string): Promise<ModelFile>
+  /** What the game has to start from. The first call downloads its jar (CancelDownload('models') stops it). */
+  GameModels(): Promise<string[]>
+  GameModel(name: string): Promise<PackModel>
+  GameTextures(): Promise<PackTexture[]>
+  /** The active profile's mods being made, the last changed first. */
+  ListModProjects(): Promise<ModCard[]>
+  CreateMod(name: string, modId: string): Promise<Mod>
+  /** Folder chooser; '' when cancelled. */
+  PickModFolder(): Promise<string>
+  /** Copies a project made in Udeos; it is not trusted yet. */
+  ImportMod(path: string): Promise<Mod>
+  TrustMod(id: string): Promise<void>
+  SetModInfo(id: string, info: ModInfo): Promise<void>
+  DeleteMod(id: string): Promise<void>
+  OpenModFolder(id: string): Promise<void>
+  OpenMod(id: string): Promise<ModProject>
+  AddModElement(mod: string, kind: ModElementKind, id: string, name: string): Promise<ModElement>
+  SaveModElement(mod: string, e: ModElement): Promise<void>
+  /** Rejects when the creator wrote code in its class. */
+  DeleteModElement(mod: string, id: string): Promise<void>
+  ListEditors(): Promise<EditorList>
+  /** Chooses one of the editors that were found. */
+  SetEditor(path: string): Promise<void>
+  /** Chooses any program; '' when cancelled. */
+  PickEditor(): Promise<string>
+  /** Opens the project in the chosen editor; file '' for no file of it. */
+  OpenModCode(id: string, file: string, line: number): Promise<void>
+  /** Puts the method for an event into the creator's class, unless it is there. */
+  WriteModEvent(mod: string, element: string, on: string): Promise<ModSpot>
+  /** A file of the launcher's that was changed by hand stays so, or is written anew. */
+  KeepModFile(mod: string, file: string): Promise<void>
+  RestoreModFile(mod: string, file: string): Promise<void>
+  /** An item's own picture, or the mod's with 'mod-icon'; png '' when there is none. */
+  GetModPicture(mod: string, id: string): Promise<TextureFile>
+  SaveModPicture(mod: string, id: string, png: string, layers: string): Promise<void>
+  /** A model as the mod will use it: the library's, or the copy the project keeps. */
+  ModModel(mod: string, id: string): Promise<MadeModel>
+  /** locales: the game's own (es_mx…); names come in the first, and the rest and English are to find things by. */
+  GameItems(locales: string[]): Promise<GameItem[]>
+  /** The game's mobs and effects. */
+  GameNames(locales: string[]): Promise<GameNames>
+  /** The active profile's GUIs, the last changed first, without their layers. */
+  ListGuis(): Promise<MadeGui[]>
+  GetGui(id: string): Promise<MadeGui>
+  CreateGui(name: string, work: GuiWork): Promise<MadeGui>
+  SaveGui(id: string, work: GuiWork): Promise<void>
+  RenameGui(id: string, name: string): Promise<void>
+  DeleteGui(id: string): Promise<void>
+  /** A GUI as the mod will use it: the library's, or the copy the project keeps. */
+  ModGui(mod: string, id: string): Promise<MadeGui>
+  /** Builds and puts it in its test instance, for LaunchInstance; 'mod:progress', CancelDownload('mod:<id>'). */
+  TestMod(id: string): Promise<ModBuild>
+  /** Builds and puts the jar into Downloads. */
+  ExportMod(id: string): Promise<ModBuild>
   /** Stops a download: 'launch:<instance id>' (Play installing the game), 'content' (the running Addons install).
    *  The call it belongs to rejects with "context canceled" (see isCanceled). */
   CancelDownload(key: string): Promise<void>
@@ -155,11 +263,14 @@ type Events = {
   'install:progress': Progress
   'content:progress': Progress
   'game:state': GameEvent
+  'mod:progress': ModProgress
   'server:log': { id: string; line: string }
   'server:state': { id: string }
   'server:progress': StartProgress
   /** The window was closed while servers run: confirm, then QuitLauncher. */
   'app:close': { running: number }
+  /** The launcher closes: save what is still waiting, then PageSaved. It waits two seconds at most. */
+  'app:save': null
 }
 
 declare global {
@@ -210,6 +321,14 @@ export const appWindow = {
   isMaximised: async () => (inWails && window.runtime ? window.runtime.WindowIsMaximised() : false),
   close: () => window.runtime?.Quit(),
 }
+
+/** A texture's picture for an <img>: as the pack has it now, or as a saved version had it. `stamp` changes when the picture does, and only then: every new address is another picture in memory. */
+export const textureURL = (pack: string, path: string, stamp: string | number = 0, version = 0) =>
+  inWails ? `/media/texpack/${pack}/${version}/${path.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(stamp)}` : mockTextureURL(path)
+/** One of the game's own textures (Models). */
+export const gameTextureURL = (path: string) => (inWails ? `/media/gametex/${path.split('/').map(encodeURIComponent).join('/')}` : mockTextureURL(path))
+/** The browser mock has the launcher's own icons only. */
+const mockTextureURL = (path: string) => ICONS[path.split('/').pop()!.replace('.png', '')] ?? ''
 
 /** Open a link in the system browser (a plain <a> would navigate the webview itself away). */
 export function openExternal(url: string) {
