@@ -134,6 +134,7 @@ Details in [Modrinth client](modrinth-client.md).
 | Host | When | What |
 |------|------|------|
 | `api.github.com` (and GitHub's release downloads) | Once per start | Checks for a newer release, downloads it on Update. See [Self-update](#self-update). |
+| `api.mojang.com` | Searching a nickname in Find skins | Which account has that nickname. See [Skins](skins.md). |
 | `authlib-injector.yushi.moe` | First Play or server start | The skin agent jar, pinned by version and SHA-1. See [Skins](skins.md). |
 | `api.groq.com`, `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.x.ai` | Only when Ask AI is used, only the chosen provider | See [AI advisor](ai-advisor.md). |
 | `bore.pub:7835` (or your own relay) | While a server is open to the internet in Relay mode | See [Servers](servers.md). |

@@ -213,8 +213,8 @@ const en = {
     add: { title: 'Add skin', name: 'Name', model: 'Model', detected: 'Its arms look {model}: change it if the preview looks wrong.', wear: 'Wear it now', submit: 'Add skin' },
     dragToTurn: 'Drag to turn',
     find: {
-      tab: 'Find skins', placeholder: 'Search: knight, hoodie, creeper…', orders: { trending: 'Trending', used: 'Most worn' },
-      pick: 'Try this skin', uses: '{n} players wear it', more: 'Show more', empty: 'No skins with that tag. Try one English word, like knight.', retry: 'Try again', source: 'Skins from', added: '{name} is in your library',
+      tab: 'Find skins', placeholder: 'A theme or a player: red knight, Dream…', orders: { trending: 'Trending', used: 'Most worn' },
+      pick: 'Try this skin', uses: '{n} players wear it', more: 'Show more', empty: 'No skins for that. Try another word, like knight, or a player\'s exact nickname.', playerSkins: '{name}\'s skins', tagged: 'Skins tagged {text}', retry: 'Try again', source: 'Skins from', added: '{name} is in your library',
     },
     editor: {
       newTitle: 'New skin', editTitle: 'Edit {name}', subtitle: 'Paint right on the model; the flat skin is in the side panel.',

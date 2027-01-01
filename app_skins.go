@@ -128,8 +128,9 @@ func skinFile(suggested string, raw []byte) (SkinFile, error) {
 	return SkinFile{Name: string(name), Model: model, PNG: base64.StdEncoding.EncodeToString(pic)}, nil
 }
 
-// SearchSkins lists public skins from laby.net by tag ("" = all): the ones
-// spreading right now (trending) or the most worn. offset is 0, then the
+// SearchSkins lists public skins from laby.net by tag or words ("" = all): the
+// ones spreading right now (trending) or the most worn. The first page also has
+// the skins of the player with that nickname. offset is 0, then the
 // page's Next.
 func (a *App) SearchSkins(text string, trending bool, offset int) (skin.GalleryPage, error) {
 	return skin.NewGallery().Search(a.ctx, text, trending, offset)
