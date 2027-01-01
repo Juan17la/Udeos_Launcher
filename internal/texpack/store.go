@@ -169,9 +169,20 @@ func checkInfo(name string, scale int) (string, error) {
 
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 
+// unaccent keeps the letter under an accent, also when the accent is a character of its own, as macOS writes file names.
+var unaccent = func() *strings.Replacer {
+	pairs := []string{"\u0300", "", "\u0301", "", "\u0302", "", "\u0303", "", "\u0308", "", "\u0327", ""}
+	for to, from := range map[string]string{"a": "áàâäãå", "c": "ç", "e": "éèêë", "i": "íìîï", "n": "ñ", "o": "óòôöõø", "u": "úùûü", "y": "ýÿ"} {
+		for _, l := range from {
+			pairs = append(pairs, string(l), to)
+		}
+	}
+	return strings.NewReplacer(pairs...)
+}()
+
 // Slug is a name as file names and the game's own names take it; "" when nothing of it is left.
 func Slug(name string) string {
-	return strings.Trim(slugRe.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	return strings.Trim(slugRe.ReplaceAllString(unaccent.Replace(strings.ToLower(name)), "-"), "-")
 }
 
 // NewID makes a folder name no other project has.
@@ -283,13 +294,17 @@ func (s *Store) Textures(id string) ([]Texture, error) {
 		all[t.Path] = t
 	}
 	for _, rel := range s.Edited(id) {
-		raw, err := os.ReadFile(s.path(id, "pack", filepath.FromSlash(rel)))
+		file := s.path(id, "pack", filepath.FromSlash(rel))
+		raw, err := os.ReadFile(file)
 		if err != nil {
 			continue
 		}
-		meta, _ := os.ReadFile(s.path(id, "pack", filepath.FromSlash(rel+".mcmeta")))
+		meta, _ := os.ReadFile(file + ".mcmeta")
 		if t, ok := describe(rel, raw, meta); ok {
 			t.Edited = true
+			if info, err := os.Stat(file); err == nil {
+				t.Changed = info.ModTime().UnixMilli()
+			}
 			all[rel] = t
 		}
 	}

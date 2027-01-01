@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"udeos/launcher/internal/content"
 
 	wailsrt "github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -176,6 +177,15 @@ func (a *App) gameWords(locales []string) []map[string]string {
 		}
 	}
 	return out
+}
+
+// AddOwnMod puts an exported mod into an instance, in the place of the version of it that is there.
+func (a *App) AddOwnMod(id, path string) (content.FileEntry, error) {
+	inst, err := a.launcher.Instances.Get(id)
+	if err != nil {
+		return content.FileEntry{}, err
+	}
+	return content.AddOwnMod(a.launcher.Dirs.GameDir(id), path, inst.Loader)
 }
 
 // AddFabricAPI installs Fabric API in an instance that lacks it: a mod made here does not start without it.

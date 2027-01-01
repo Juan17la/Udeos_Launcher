@@ -4,6 +4,7 @@ import { useApp } from '../../state'
 import { messageOf } from '../../utils/errors'
 import { signal } from '../../hooks/useSignal'
 import { encodeAway } from '../../utils/encodeAway'
+import { saveOnClose } from '../../utils/unsaved'
 import { compose, docOf, resizeDoc, type Doc, type Pixels } from '../../utils/pixels'
 import { dropCanvas, passCanvas, readPicture, unpackLayers } from '../../utils/picture'
 import type { TextureFile } from '../../api/types'
@@ -20,6 +21,7 @@ export type TextureHome = { read: (id: string, path: string) => Promise<TextureF
 const PACK: TextureHome = { read: (id, path) => api.GetTexture(id, path, false), save: (id, path, _doc, png, layers) => api.SaveTexture(id, path, png, layers) }
 /** The save made when an editor closes: a list that shows pictures waits for it. */
 export const lastSave = { done: Promise.resolve() }
+saveOnClose(() => lastSave.done)
 
 /** The newest steps that fit. Layers that did not change are the same bytes in every step, so they count once. */
 function trimmed(steps: Doc[]): Doc[] {
@@ -76,7 +78,7 @@ export function useTexture(pack: { id: string; scale: number } | undefined, onSa
     }
     return chain.current
   }, [id, home])
-  useEffect(() => () => { lastSave.done = flush() }, [flush])
+  useEffect(() => { const off = saveOnClose(flush); return () => { off(); lastSave.done = flush() } }, [flush])
 
   const show = (d: Doc | null) => { committed.current = d; setDoc(d); shown.set(d) }
   const changed = (d: Doc) => {

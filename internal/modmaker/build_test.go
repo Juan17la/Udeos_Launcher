@@ -705,6 +705,122 @@ public class SampleTest {
 		});
 	}
 
+	/** How fast a mob goes at most over the ground, in blocks a second. */
+	private static double[] fastest(GameTestHelper h, net.minecraft.world.entity.Mob mob) {
+		double[] most = new double[1];
+		Vec3[] was = {mob.position()};
+		h.onEachTick(() -> {
+			most[0] = Math.max(most[0], mob.position().subtract(was[0]).horizontalDistance() * 20);
+			was[0] = mob.position();
+		});
+		return most;
+	}
+
+	/** The same number is as fast on the ground, in the air and in water: 0.25, like a pig, is 2.75 blocks a second. */
+	@GameTest(maxTicks = 300)
+	public void mobsAreAsFastWhereverTheyMove(GameTestHelper h) {
+		h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.EASY, true);
+		for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) for (int y = 1; y < 8; y++)
+			h.setBlock(new BlockPos(x, y, z), y == 1 || z == 2 || z == 7 || z > 2 && (x == 0 || x == 7) ? Blocks.STONE : z > 2 ? Blocks.WATER : Blocks.AIR);
+		var golem = h.spawnWithNoFreeWill(ModMobs.GOLEM, new Vec3(0.7, 2, 1));
+		var wisp = h.spawnWithNoFreeWill(ModMobs.WISP, new Vec3(0.7, 5, 1));
+		var carp = h.spawnWithNoFreeWill(ModMobs.CARP, new Vec3(1.6, 3, 5));
+		double[] walks = fastest(h, golem), flies = fastest(h, wisp), swims = fastest(h, carp);
+		Vec3 end = h.absoluteVec(new Vec3(7.2, 2, 1));
+		h.runAfterDelay(5, () -> { // once they stand and swim
+			golem.getNavigation().moveTo(end.x, end.y, end.z, 1);
+			wisp.getNavigation().moveTo(end.x, end.y + 3, end.z, 1);
+			carp.getNavigation().moveTo(end.x - 0.9, end.y + 1, end.z + 4, 1);
+		});
+		h.runAfterDelay(80, () -> {
+			h.assertTrue(java.util.stream.DoubleStream.of(walks[0], flies[0], swims[0]).allMatch(v -> v > 2.4 && v < 3.1), "walks " + walks[0] + ", flies " + flies[0] + ", swims " + swims[0]);
+			for (var mob : new net.minecraft.world.entity.Mob[] {golem, wisp, carp}) mob.discard();
+			// One that attacks comes down to who stands still at the bottom. A pig: mobs leave the players of tests alone.
+			var pig = h.spawn(net.minecraft.world.entity.EntityTypes.PIG, new Vec3(5.8, 2, 5));
+			pig.setNoAi(true);
+			var pike = h.spawn(ModMobs.PIKE, new Vec3(1.6, 5.9, 5));
+			pike.setTarget(pig);
+			h.succeedWhen(() -> h.assertTrue(pig.getHealth() < pig.getMaxHealth(), "it is still at " + h.relativeVec(pike.position())));
+		});
+	}
+
+	/** A mob is only used when an event of it runs: with something else the item does what it does. And it dies as long as its animation takes. */
+	@GameTest(maxTicks = 100)
+	public void mobsAnswerAndDie(GameTestHelper h) {
+		var ghost = spawn(h, ModMobs.GHOST);
+		ghost.setNoAi(true);
+		var player = h.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.setPos(ghost.position().add(1, 0, 0));
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.WAND));
+		h.assertTrue(player.interactOn(ghost, InteractionHand.MAIN_HAND, Vec3.ZERO).consumesAction() && player.getInventory().countItem(net.minecraft.world.item.Items.APPLE) == 1, "the wand works on it");
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.BREAD));
+		h.assertTrue(!player.interactOn(ghost, InteractionHand.MAIN_HAND, Vec3.ZERO).consumesAction(), "bread can still be eaten");
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE));
+		h.assertTrue(player.interactOn(ghost, InteractionHand.MAIN_HAND, Vec3.ZERO).consumesAction() && player.getInventory().countItem(ModMobs.WISP_SPAWN_EGG) == 1, "an event ran, and gave an egg of the mod's");
+		h.assertEntityPresent(ModMobs.WISP);
+		ghost.hurtServer(h.getLevel(), h.getLevel().damageSources().playerAttack(player), 1000);
+		h.runAfterDelay(35, () -> h.assertTrue(ghost.isDeadOrDying() && !ghost.isRemoved(), "its animation goes on for two seconds"));
+		h.runAfterDelay(45, () -> {
+			h.assertTrue(ghost.isRemoved(), "and then it is gone");
+			h.succeed();
+		});
+	}
+
+	/** An ordinary item that wears out does so with each click that did something, and with each hit. */
+	@GameTest
+	public void itemsWearOut(GameTestHelper h) {
+		var pig = spawn(h, net.minecraft.world.entity.EntityTypes.PIG);
+		var player = h.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.setPos(pig.position().add(1, 0, 0));
+		ItemStack staff = new ItemStack(ModItems.STAFF);
+		player.setItemInHand(InteractionHand.MAIN_HAND, staff);
+		player.setShiftKeyDown(true);
+		staff.use(h.getLevel(), player, InteractionHand.MAIN_HAND);
+		h.assertTrue(staff.getDamageValue() == 0, "nothing happened, so nothing is worn");
+		player.setShiftKeyDown(false);
+		staff.use(h.getLevel(), player, InteractionHand.MAIN_HAND);
+		h.assertTrue(staff.getDamageValue() == 1, "used in the air: " + staff.getDamageValue());
+		staff.useOn(new net.minecraft.world.item.context.UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.ZERO, Direction.UP, h.absolutePos(POS.below()), false)));
+		h.assertTrue(staff.getDamageValue() == 2, "used on a block: " + staff.getDamageValue());
+		player.interactOn(pig, InteractionHand.MAIN_HAND, Vec3.ZERO);
+		h.assertTrue(player.getMainHandItem().isEmpty(), "used on a mob, and broken");
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.HAMMER));
+		player.attack(pig);
+		h.assertTrue(player.getMainHandItem().getDamageValue() == 1, "one without events wears with a hit: " + player.getMainHandItem().getDamageValue());
+		h.succeed();
+	}
+
+	/** What one event does is not what the next one of the same moment asks about. And two things events ask the world. */
+	@GameTest
+	public void eventsAskFirst(GameTestHelper h) {
+		h.setBlock(POS, ModBlocks.MACHINE);
+		var player = h.makeMockServerPlayerInLevel();
+		memory(h, POS).set("mana", 20);
+		for (int poor = 0; poor < 2; poor++) {
+			h.getBlockState(POS).attack(h.getLevel(), h.absolutePos(POS), player);
+			h.assertTrue(memory(h, POS).get("mana") == 0 && memory(h, POS).get("poor") == poor, "mana " + memory(h, POS).get("mana") + ", poor " + memory(h, POS).get("poor"));
+		}
+		var event = com._new.ruby_mod.event.Event.in(openPress(h, player, POS), player);
+		h.assertTrue(event.texts.equals(java.util.Map.of("note", "")), "a text box with nothing in it: " + event.texts);
+		// By the clock, also in a thunderstorm.
+		var level = h.getLevel();
+		float rain = level.getRainLevel(1), thunder = level.getThunderLevel(1);
+		for (String time : new String[] {"noon", "midnight", "day"}) {
+			event.command("time set " + time);
+			level.setRainLevel(1);
+			level.setThunderLevel(1);
+			level.environmentAttributes().invalidateTickCache();
+			level.updateSkyBrightness();
+			h.assertTrue(!level.isBrightOutside(), "it is dark at " + time);
+			h.assertTrue(event.day() != time.equals("midnight"), time + " in a thunderstorm");
+		}
+		level.setRainLevel(rain);
+		level.setThunderLevel(thunder);
+		h.succeed();
+	}
+
 	@GameTest
 	public void mobsAndGearAreKnownToTheGame(GameTestHelper h) {
 		for (String voice : "VOICES".split(" ")) for (String what : new String[] {"ambient", "hurt", "death"})
@@ -779,7 +895,14 @@ public class MobCheck {
 		state.playing[1].start(0);
 		state.ageInTicks = 2;
 		model.setupAnim(state);
-		System.out.println("DRAWN " + (Math.abs(look - Math.PI / 2) < 1e-4 && Math.abs(y - head.y - 3) < 1e-3 && Math.abs(head.yRot - still - look) < 1e-4));
+		boolean hit = Math.abs(look - Math.PI / 2) < 1e-4 && Math.abs(y - head.y - 3) < 1e-3 && Math.abs(head.yRot - still - look) < 1e-4;
+		// After its half second it is over, unless it was the last thing the mob did.
+		state.ageInTicks = 11;
+		model.setupAnim(state);
+		boolean over = head.y == y && head.xScale == 1;
+		state.dying = true;
+		model.setupAnim(state);
+		System.out.println("DRAWN " + (hit && over && Math.abs(y - head.y - 3) < 1e-3));
 		for (String arg : args) {
 			String[] at = arg.split(":", -1);
 			ModelPart root = GolemModel.createBodyLayer().bakeRoot();
@@ -995,7 +1118,7 @@ func TestSampleModBuilds(t *testing.T) {
 	if !strings.Contains(log, "DRAWN true") {
 		t.Error("the class that draws mobs does not pose them")
 	}
-	if err != nil || !strings.Contains(log, "All 26 required tests passed") {
+	if err != nil || !strings.Contains(log, "All 30 required tests passed") {
 		t.Fatalf("%v\n%s", err, tail(log, 20000))
 	}
 	for _, l := range strings.Split(log, "\n") {

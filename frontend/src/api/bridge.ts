@@ -49,6 +49,8 @@ type Backend = {
   RemoveDatapack(id: string, world: string, name: string): Promise<void>
   ListMods(id: string): Promise<FileEntry[]>
   AddMod(id: string, path: string): Promise<FileEntry>
+  /** An exported mod of the player's, in the place of the version of it that is there. */
+  AddOwnMod(id: string, path: string): Promise<FileEntry>
   /** Downloads Fabric API into an instance that lacks it: what is made in Develop does not start without it. */
   AddFabricAPI(id: string): Promise<void>
   PickMod(id: string): Promise<FileEntry>
@@ -133,6 +135,8 @@ type Backend = {
   RemoveBackup(id: string, name: string): Promise<void>
   /** Saves and stops every server, then closes the launcher (the answer to 'app:close'). */
   QuitLauncher(): Promise<void>
+  /** The answer to 'app:save'. */
+  PageSaved(): Promise<void>
   /** The skin library (shared by every profile) and what each profile wears. */
   ListSkins(): Promise<SkinLibrary>
   /** id '' adds a skin; png is a 64×64 PNG as base64. */
@@ -265,6 +269,8 @@ type Events = {
   'server:progress': StartProgress
   /** The window was closed while servers run: confirm, then QuitLauncher. */
   'app:close': { running: number }
+  /** The launcher closes: save what is still waiting, then PageSaved. It waits two seconds at most. */
+  'app:save': null
 }
 
 declare global {
@@ -316,8 +322,8 @@ export const appWindow = {
   close: () => window.runtime?.Quit(),
 }
 
-/** A texture's picture for an <img>: as the pack has it now, or as a saved version had it. `stamp` changes when the pack does. */
-export const textureURL = (pack: string, path: string, stamp: string | number, version = 0) =>
+/** A texture's picture for an <img>: as the pack has it now, or as a saved version had it. `stamp` changes when the picture does, and only then: every new address is another picture in memory. */
+export const textureURL = (pack: string, path: string, stamp: string | number = 0, version = 0) =>
   inWails ? `/media/texpack/${pack}/${version}/${path.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(stamp)}` : mockTextureURL(path)
 /** One of the game's own textures (Models). */
 export const gameTextureURL = (path: string) => (inWails ? `/media/gametex/${path.split('/').map(encodeURIComponent).join('/')}` : mockTextureURL(path))

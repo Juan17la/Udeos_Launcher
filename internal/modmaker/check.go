@@ -177,7 +177,12 @@ func (s *Store) problems(m Mod, all []Element, code Code) []Problem {
 	}
 	own := map[string]bool{}
 	for _, e := range all {
-		own[m.ModID+":"+e.ID] = e.Kind == "block" || e.Kind == "item"
+		switch e.Kind {
+		case "block", "item":
+			own[m.ModID+":"+e.ID] = true
+		case "mob":
+			own[m.ModID+":"+eggID(e)] = true
+		}
 	}
 	// An item of this mod that is not there (any more).
 	gone := func(e Element, item string) {

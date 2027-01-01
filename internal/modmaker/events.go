@@ -115,10 +115,14 @@ var actions = map[string]step{
 
 	"sound": {needs: "id", java: func(s Step) string { return "event.sound(" + q(s.ID) + ")" }},
 	"particles": {needs: "id", lo: 1, hi: 200, java: func(s Step) string {
+		if s.Where == "eyes" { // see itemEvents
+			return "event.command(" + q("execute at @s anchored eyes positioned ^ ^ ^1.5 run particle "+s.ID+" ~ ~ ~ 0.4 0.4 0.4 0.02 "+n(s.N)) + ")"
+		}
 		return "event.command(" + q("particle "+s.ID+" ~ ~0.5 ~ 0.4 0.4 0.4 0.02 "+n(s.N)) + ")"
 	}},
 
-	"animate": {needs: "animation", mob: true, java: func(s Step) string { return "play(" + q(s.Animation) + ")" }},
+	"animate":       {needs: "animation", mob: true, java: func(s Step) string { return "play(" + q(s.Animation) + ")" }},
+	"stopAnimation": {mob: true, java: func(Step) string { return "stopPlaying()" }},
 
 	"set":      {needs: "number", lo: -30000, hi: 30000, memory: true, java: func(s Step) string { return "event.set(" + q(s.Number) + ", " + n(s.N) + ")" }},
 	"add":      {needs: "number", lo: -30000, hi: 30000, memory: true, java: func(s Step) string { return "event.add(" + q(s.Number) + ", " + n(s.N) + ")" }},
@@ -274,6 +278,9 @@ func (s *Store) eventProblems(m Mod, e Element, all []Element, add func(Element,
 				}
 				gone(e, st.Item)
 				gone(e, st.Block)
+				if mob, ours := strings.CutPrefix(st.ID, m.ModID+":"); ours && st.Is == "summon" && !slices.ContainsFunc(all, func(o Element) bool { return o.Kind == "mob" && o.ID == mob }) {
+					add(e, "gone", mob)
+				}
 				g, piece, _ := strings.Cut(st.Slot, "/")
 				for _, id := range []string{st.Gui, g} {
 					if id == "" {
@@ -297,11 +304,17 @@ func (s *Store) hasPiece(mod string, e Element, piece string) bool {
 }
 
 // followNames gives the events and links of a mod the new names of pieces that were renamed in the GUI library since
-// the project took its copy. It changes all, and the files of those it changed.
+// the project took its copy, and of animations renamed in the model library. It changes all, and the files of those it changed.
 func (s *Store) followNames(id string, all []Element) error {
 	renamed := map[string]map[string]guis.Piece{} // element → old name → the piece now
 	shown := map[string]bool{}                    // element/old name of the bars and switches whose number something else uses too
+	animations := map[string]map[string]string{}  // mob → old name → new name
 	for _, e := range all {
+		if e.Kind == "mob" {
+			if r := s.renamedAnimations(id, e.Model); len(r) > 0 {
+				animations[e.ID] = r
+			}
+		}
 		if e.Kind != "gui" {
 			continue
 		}
@@ -321,11 +334,11 @@ func (s *Store) followNames(id string, all []Element) error {
 			}
 		}
 	}
-	if len(renamed) == 0 {
+	if len(renamed)+len(animations) == 0 {
 		return nil
 	}
 	for i := range all {
-		if all[i].follow(renamed, shown) {
+		if all[i].follow(renamed, shown, animations[all[i].ID]) {
 			if err := writeJSON(s.elementFile(id, all[i].ID), all[i]); err != nil {
 				return err
 			}
@@ -337,13 +350,23 @@ func (s *Store) followNames(id string, all []Element) error {
 				return err
 			}
 		}
+		if animations[e.ID] != nil {
+			if _, err := s.model(id, e.Model); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
 
 // follow changes the names in one element, and reports whether it had any.
-func (e *Element) follow(renamed map[string]map[string]guis.Piece, shown map[string]bool) bool {
+func (e *Element) follow(renamed map[string]map[string]guis.Piece, shown map[string]bool, animations map[string]string) bool {
 	own, changed := renamed[e.ID], false
+	for state, a := range e.Mob.Plays {
+		if now := animations[a]; now != "" {
+			e.Mob.Plays[state], changed = now, true
+		}
+	}
 	var texts []string // {name} of a text box in a message
 	if own != nil {
 		// A bar or switch goes on showing the number it showed: events fill that one, and worlds have it stored.
@@ -379,6 +402,9 @@ func (e *Element) follow(renamed map[string]map[string]guis.Piece, shown map[str
 				gui, piece, _ := strings.Cut(st.Slot, "/")
 				if p, ok := renamed[gui][piece]; ok {
 					st.Slot, changed = gui+"/"+p.Name, true
+				}
+				if now := animations[st.Animation]; now != "" {
+					st.Animation, changed = now, true
 				}
 				if st.Is == "message" {
 					st.Text = strings.NewReplacer(texts...).Replace(st.Text)
@@ -423,9 +449,12 @@ func (s *Store) usesNumber(id string, all []Element, g guis.GUI, number string) 
 
 // ── Code ──
 
-// when writes one event as Java: its conditions around its actions. did is run first when they hold.
-func when(ev Event, indent, did string) string {
+// asks writes what must hold for an event, with first before it; "" for nothing.
+func asks(ev Event, first string) string {
 	var ifs []string
+	if first != "" {
+		ifs = append(ifs, first)
+	}
 	for _, s := range ev.If {
 		c := conditions[s.Is].java(s)
 		if s.Not {
@@ -436,17 +465,7 @@ func when(ev Event, indent, did string) string {
 		}
 		ifs = append(ifs, c)
 	}
-	if len(ifs) == 0 {
-		return did2(did, indent) + run(ev.Do, indent)
-	}
-	return indent + "if (" + strings.Join(ifs, " && ") + ") {\n" + did2(did, indent+"\t") + run(ev.Do, indent+"\t") + indent + "}\n"
-}
-
-func did2(did, indent string) string {
-	if did == "" {
-		return ""
-	}
-	return indent + did + "\n"
+	return strings.Join(ifs, " && ")
 }
 
 // run writes actions in order. What comes after a wait goes inside it.
@@ -464,14 +483,39 @@ func run(steps []Step, indent string) string {
 	return out
 }
 
+// whenAll writes the events of one happening as Java: each one's conditions around its actions. did is run first when they hold.
 func whenAll(events []Event, on, indent, did string) string {
-	out := ""
-	for _, ev := range events {
-		if ev.On == on {
-			out += when(ev, indent, did)
+	return whenEach(events, on, indent, did, func(Event) string { return "" })
+}
+
+// whenEach is the same for a happening that is only some of its events', such as one button's; only says which.
+// All are asked before the first one runs: what it does may change what the next one asks.
+func whenEach(events []Event, on, indent, did string, only func(Event) string) string {
+	events = slices.DeleteFunc(slices.Clone(events), func(ev Event) bool { return ev.On != on })
+	if did != "" {
+		did += "\n"
+	}
+	first, out := "", ""
+	for i, ev := range events {
+		cond, in := asks(ev, only(ev)), indent
+		if cond != "" && len(events) > 1 {
+			name := "when" + strconv.Itoa(i+1)
+			first += indent + "boolean " + name + " = " + cond + ";\n"
+			cond = name
+		}
+		if cond != "" {
+			in += "\t"
+			out += indent + "if (" + cond + ") {\n"
+		}
+		if did != "" {
+			out += in + did
+		}
+		out += run(ev.Do, in)
+		if cond != "" {
+			out += indent + "}\n"
 		}
 	}
-	return out
+	return first + out
 }
 
 func has(events []Event, on ...string) bool {
@@ -604,12 +648,7 @@ func (g *generator) blockEvents(e Element, large bool) (imports []string, body s
 	}
 `
 	if has(events, "timer") {
-		code := ""
-		for _, ev := range events {
-			if ev.On == "timer" {
-				code += "\t\tif (event.level.getGameTime() % " + strconv.Itoa(ev.Seconds*20) + " == 0) {\n" + when(ev, in, "") + "\t\t}\n"
-			}
-		}
+		code := whenEach(events, "timer", "\t\t", "", func(ev Event) string { return "event.level.getGameTime() % " + strconv.Itoa(ev.Seconds*20) + " == 0" })
 		body += "\n\t@Override\n\tpublic void everyTick(Event event) {\n" + code + "\t}\n"
 	}
 	code := barCode(events)
@@ -623,23 +662,36 @@ func (g *generator) blockEvents(e Element, large bool) (imports []string, body s
 }
 
 func barCode(events []Event) string {
-	code := ""
-	for _, ev := range events {
-		if ev.On == "full" {
-			code += "\t\tif (bar.equals(" + q(ev.Number) + ")) {\n" + when(ev, "\t\t\t", "") + "\t\t}\n"
-		}
-	}
-	return code
+	return whenEach(events, "full", "\t\t", "", func(ev Event) string { return "bar.equals(" + q(ev.Number) + ")" })
 }
 
 // itemEvents writes an item's events as the game's own methods.
 func (g *generator) itemEvents(e Element) (imports []string, body string) {
-	events := e.live()
+	events := slices.Clone(e.live())
 	if len(events) == 0 {
 		return nil, ""
 	}
+	// Where the player is, particles go in front of the eyes: at the feet, where the event is, nobody sees their own.
+	for i, ev := range events {
+		if slices.Contains([]string{"use", "eaten", "held"}, ev.On) {
+			events[i].Do = slices.Clone(ev.Do)
+			for k := range ev.Do {
+				if ev.Do[k].Is == "particles" {
+					events[i].Do[k].Where = "eyes"
+				}
+			}
+		}
+	}
 	mc := "net.minecraft."
 	imports = []string{g.m.Package + ".event.Event", mc + "server.level.ServerLevel"}
+	// An ordinary item that wears out does so once for each click that did something, and with each hit (see item). Tools do as the game's.
+	did, before, wear := "", "", func(stack, player, hand string) string { return "" }
+	if e.wears() {
+		did, before = "did = true;", "\t\t\tboolean did = false;\n"
+		wear = func(stack, player, hand string) string {
+			return "\t\t\tif (did) " + stack + ".hurtAndBreak(1, " + player + ", " + hand + ");\n"
+		}
+	}
 	const in = "\t\t\t"
 	at := func(pos, player, other string) string {
 		return "\t\tif (level instanceof ServerLevel server) {\n\t\t\tEvent event = Event.at(server, " + pos + ", " + player + ", " + other + ");\n"
@@ -654,13 +706,18 @@ func (g *generator) itemEvents(e Element) (imports []string, body string) {
 		if e.Food > 0 {
 			after = "\t\treturn super.use(level, player, hand);\n" // it is still food
 		}
-		add(methods["item"]["use"], at("player.blockPosition()", "player", "null"), whenAll(events, "use", in, ""), after, level, player, hand, result)
+		held := "" // what was used, also when an event puts something else in the hand
+		if did != "" {
+			held = "\t\tItemStack stack = player.getItemInHand(hand);\n"
+			imports = append(imports, stack)
+		}
+		add(methods["item"]["use"], held+at("player.blockPosition()", "player", "null")+before, whenAll(events, "use", in, did)+wear("stack", "player", "hand"), after, level, player, hand, result)
 	}
 	if has(events, "useBlock") {
-		add(methods["item"]["useBlock"], "\t\tLevel level = context.getLevel();\n"+at("context.getClickedPos()", "context.getPlayer()", "null"), whenAll(events, "useBlock", in, ""), "\t\treturn InteractionResult.SUCCESS;\n", level, result, mc+"world.item.context.UseOnContext")
+		add(methods["item"]["useBlock"], "\t\tLevel level = context.getLevel();\n"+at("context.getClickedPos()", "context.getPlayer()", "null")+before, whenAll(events, "useBlock", in, did)+wear("context.getItemInHand()", "context.getPlayer()", "context.getHand()"), "\t\treturn InteractionResult.SUCCESS;\n", level, result, mc+"world.item.context.UseOnContext")
 	}
 	if has(events, "useMob") {
-		add(methods["item"]["useMob"], "\t\tLevel level = player.level();\n"+at("target.blockPosition()", "player", "target"), whenAll(events, "useMob", in, ""), "\t\treturn InteractionResult.SUCCESS;\n", level, player, hand, result, living, stack)
+		add(methods["item"]["useMob"], "\t\tLevel level = player.level();\n"+at("target.blockPosition()", "player", "target")+before, whenAll(events, "useMob", in, did)+wear("stack", "player", "hand"), "\t\treturn InteractionResult.SUCCESS;\n", level, player, hand, result, living, stack)
 	}
 	if has(events, "hit") {
 		add(methods["item"]["hit"], "\t\tsuper.hurtEnemy(stack, target, attacker);\n\t\tLevel level = target.level();\n"+at("target.blockPosition()", "attacker instanceof Player player ? player : null", "target"), whenAll(events, "hit", in, ""), "", level, player, living, stack)
@@ -669,12 +726,7 @@ func (g *generator) itemEvents(e Element) (imports []string, body string) {
 		add(methods["item"]["eaten"], at("eater.blockPosition()", "eater instanceof Player player ? player : null", "null"), whenAll(events, "eaten", in, ""), "\t\treturn super.finishUsingItem(stack, level, eater);\n", level, player, living, stack)
 	}
 	if has(events, "held") {
-		code := ""
-		for _, ev := range events {
-			if ev.On == "held" {
-				code += in + "if (level.getGameTime() % " + strconv.Itoa(ev.Seconds*20) + " == 0) {\n" + when(ev, in+"\t", "") + in + "}\n"
-			}
-		}
+		code := whenEach(events, "held", in, "", func(ev Event) string { return "level.getGameTime() % " + strconv.Itoa(ev.Seconds*20) + " == 0" })
 		add(methods["item"]["held"], "\t\tsuper.inventoryTick(stack, level, owner, slot);\n\t\tif (slot == EquipmentSlot.MAINHAND && owner instanceof Player player) {\n\t\t\tEvent event = Event.at(level, player.blockPosition(), player, null);\n", code, "", player, stack, mc+"world.entity.Entity", mc+"world.entity.EquipmentSlot")
 	}
 	return imports, body
@@ -736,17 +788,12 @@ func (g *generator) gui(e Element) error {
 		if !has(events, on) {
 			return
 		}
-		out := ""
-		for _, ev := range events {
-			if ev.On != on {
-				continue
-			}
+		out := whenEach(events, on, "\t\t", "", func(ev Event) string {
 			if piece == "" {
-				out += when(ev, "\t\t", "")
-			} else {
-				out += "\t\tif (" + piece + ".equals(" + q(ev.Piece) + ")) {\n" + when(ev, "\t\t\t", "") + "\t\t}\n"
+				return ""
 			}
-		}
+			return piece + ".equals(" + q(ev.Piece) + ")"
+		})
 		body += "\n\t@Override\n\t" + methods["gui"][on] + " {\n" + out + "\t}\n"
 	}
 	hook("opened", "")

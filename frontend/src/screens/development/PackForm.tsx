@@ -53,7 +53,7 @@ export default function PackForm({ pack, from, onClose, onDone }: { pack?: Textu
     </>}>
       <div className="flex flex-col gap-4" onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && ready) submit() }}>
         {from && <p className="m-0 text-muted"><b className="text-text">{fmt(f.from, { name: from.name, n: from.textures })}</b><br />{f.fromHint}</p>}
-        <div><Label htmlFor="pack-name">{f.name}</Label><Input id="pack-name" autoFocus maxLength={48} value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div><Label htmlFor="pack-name">{f.name}</Label><Input id="pack-name" autoFocus maxLength={48} value={name} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} /></div>
         <div><Label htmlFor="pack-desc">{f.description}</Label><Input id="pack-desc" maxLength={120} placeholder={f.descriptionHint} value={description} onChange={(e) => setDescription(e.target.value)} /></div>
         {!pack && (
           <div>

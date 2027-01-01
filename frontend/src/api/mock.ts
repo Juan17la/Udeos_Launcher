@@ -279,6 +279,7 @@ export function createMock() {
       const i = instances.findIndex((x) => x.id === id); if (i >= 0) instances.splice(i, 1)
     },
     async QuitLauncher() {},
+    async PageSaved() {},
     async CheckUpdate() { return null },
     async InstallUpdate() {},
     async CancelDownload(key: string) { canceled.add(key) },
@@ -356,6 +357,7 @@ export function createMock() {
     async PickDatapack(id: string, world: string) { await sleep(300); return backend.AddDatapack(id, world, '/home/player/terralith.zip') },
     async RemoveDatapack(id: string, world: string, name: string) { datapacks[dpKey(id, world)] = (datapacks[dpKey(id, world)] ?? []).filter((d) => d.name !== name) },
     async ListMods(id: string) { return (mods[id] ?? []).map((m) => ({ ...m })) },
+    async AddOwnMod(id: string, path: string) { return backend.AddMod(id, path) },
     async AddMod(id: string, path: string) {
       if (!/\.jar$/i.test(path)) throw new Error('mods must be .jar files')
       const e = fileOf(path); (mods[id] ??= []).unshift(e); return e

@@ -6,6 +6,7 @@ import net.minecraft.world.entity.AnimationState;
 /** What the player's side needs to draw a mob at one moment. */
 public class ModMobState extends LivingEntityRenderState {
 	public final AnimationState[] playing;
+	public boolean dying;
 
 	public ModMobState(int animations) {
 		playing = new AnimationState[animations];

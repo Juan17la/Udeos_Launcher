@@ -74,6 +74,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - With no instances yet, the Instances page says what to do first.
 - The list of instances shows their full names in every window size.
 - The help of the skin editor is no longer cut in Spanish or in a small window.
+- Opening the launcher twice shows the window that is already open. Two at once could lose an
+  instance made in one of them.
+- Closing the launcher saves what you changed just before.
+- The window's own buttons work while a dialog is open, instead of closing the dialog.
+- The suggested name is selected when you rename an instance, so you can type right away.
+- In Spanish, the numbers in Addons are written the Spanish way.
 - The faint items in the sidebar stay clear of its buttons, the launcher's own lines in a server's
   console are easier to read, and the buttons over a list of mods stay together.
 - In a custom theme, links, icons and the line around what the keyboard is on are easy to see

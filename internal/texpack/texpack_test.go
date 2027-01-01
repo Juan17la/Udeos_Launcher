@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func pic(size int, c color.Color) []byte {
@@ -301,5 +302,55 @@ net.minecraft.client.Options -> c:
 	}
 	if _, err := ParseMappings(strings.NewReader("a.B -> c:\n")); err == nil {
 		t.Error("mappings without the class must fail")
+	}
+}
+
+// A picture's address ends in Changed: painting one must not make the page load the others again.
+func TestChangedIsOfEachTexture(t *testing.T) {
+	s := newStore(t)
+	p, err := s.Create("Ana", "Pack", "", "1.21.11", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := func() map[string]int64 {
+		all, err := s.Textures(p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]int64{}
+		for _, x := range all {
+			out[x.Path] = x.Changed
+		}
+		return out
+	}
+	for _, path := range []string{stone, sword} {
+		if err := s.SaveTexture(p.ID, path, pic(16, color.Black), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(s.path(p.ID, "pack", stone), old, old); err != nil {
+		t.Fatal(err)
+	}
+	before := changed()
+	if before[fire] != 0 || before[sword] == 0 {
+		t.Errorf("the game's own has %d, the pack's %d", before[fire], before[sword])
+	}
+	if err := s.SaveTexture(p.ID, stone, pic(16, color.White), ""); err != nil {
+		t.Fatal(err)
+	}
+	after := changed()
+	if after[stone] <= before[stone] || after[sword] != before[sword] || after[fire] != 0 {
+		t.Errorf("before %v, after %v", before, after)
+	}
+}
+
+func TestSlug(t *testing.T) {
+	for name, want := range map[string]string{
+		"Casa de Mármol": "casa-de-marmol", "Ma\u0301rmol": "marmol", "¡Año Ñandú!": "ano-nandu", "Crème brûlée": "creme-brulee", "石": "", "My Pack 2": "my-pack-2",
+	} {
+		if got := Slug(name); got != want {
+			t.Errorf("Slug(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

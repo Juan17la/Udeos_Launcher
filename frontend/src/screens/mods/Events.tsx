@@ -89,6 +89,7 @@ function useWords(art: Art, kind?: string) {
   const m = t.mods.events, blank = <span className="text-error-soft">{m.choose}</span>
   const [game, setGame] = useState<GameNames | null>(null)
   useEffect(() => { let off = false; gameNames().then((n) => { if (!off) setGame(n) }).catch(() => {}); return () => { off = true } }, [])
+  const mob = (id: string) => { const own = art.elements.find((x) => x.kind === 'mob' && id === `${art.modId}:${x.id}`); return own ? nameOf(own) : game?.mobs.find((x) => x.id === id)?.name ?? id }
   const byID = (table: Record<string, string>, id: string, words: Record<string, string>) => { const k = Object.keys(table).find((x) => `minecraft:${table[x]}` === id); return k ? words[k] : id }
   const item = (id: string) => (id ? <><ItemIcon item={id} art={art} size={16} /><span className="self-baseline">{itemName(id, art)}</span></> : null)
   const gui = (id: string) => { const g = art.elements.find((x) => x.id === id); return g ? nameOf(g) : id }
@@ -96,7 +97,7 @@ function useWords(art: Art, kind?: string) {
   return { game, values: (s: ModStep): Record<string, ReactNode> => ({
     item: item(s.item) ?? (s.is === 'slotHas' || s.is === 'slotTake' ? m.anything : blank), block: item(s.block) ?? blank, text: s.text ? `"${s.text}"` : blank, number: s.number || blank, gui: s.gui ? gui(s.gui) : blank, slot: slot(s.slot) ?? blank,
     where: m.places[s.where as keyof typeof m.places] ?? blank, mode: m.modes[s.mode as keyof typeof m.modes] ?? s.mode, n: s.n, m: s.m, x: s.x, y: s.y, z: s.z, them: s.them ? (kind === 'mob' ? m.itself : m.them) : m.player, animation: s.animation ? animationWord(t.mods.mob.states, s.animation) : blank,
-    mob: s.id ? game?.mobs.find((x) => x.id === s.id)?.name ?? s.id : blank, effect: s.id ? game?.effects.find((x) => x.id === s.id)?.name ?? s.id : blank,
+    mob: s.id ? mob(s.id) : blank, effect: s.id ? game?.effects.find((x) => x.id === s.id)?.name ?? s.id : blank,
     sound: s.id ? byID(SOUNDS, s.id, m.sounds) : blank, particle: s.id ? byID(PARTICLES, s.id, m.particles) : blank,
   }) }
 }
@@ -179,7 +180,7 @@ function Fields({ step: s, kind: k, other, element, art, tools, onChange }: { st
   const one: Record<Field, () => ReactNode> = {
     item: () => <PickItem key="item" item={s.item} art={art} bad={lacks.includes('item')} label={k.optional?.includes('item') ? m.anything : m.item} onClick={() => setPicking('item')} />,
     block: () => <PickItem key="block" item={s.block} art={art} bad={lacks.includes('block')} label={m.block} onClick={() => setPicking('block')} />,
-    mob: () => choice('mob', s.id, (game?.mobs ?? []).map((x) => [x.id, x.name]), m.mob), effect: () => choice('effect', s.id, (game?.effects ?? []).map((x) => [x.id, x.name]), m.effect),
+    mob: () => choice('mob', s.id, [...art.elements.filter((e) => e.kind === 'mob').map((e): [string, string] => [`${art.modId}:${e.id}`, nameOf(e)]), ...(game?.mobs ?? []).map((x): [string, string] => [x.id, x.name])], m.mob), effect: () => choice('effect', s.id, (game?.effects ?? []).map((x) => [x.id, x.name]), m.effect),
     sound: () => choice('sound', s.id, listed(SOUNDS, m.sounds), m.sound), particle: () => choice('particle', s.id, listed(PARTICLES, m.particles), m.particle),
     text: () => <span key="text" className={`flex-1 min-w-52 ${mark('text')}`}><Input aria-label={m.text} placeholder={s.is === 'command' ? '/say hi' : m.text} title={s.is === 'message' ? m.textHint : undefined} maxLength={1000} value={s.text} onChange={(e) => set({ text: e.target.value })} /></span>,
     number: () => <span key="number" className={mark('number')}><NumberName value={s.number} suggestions={tools.numbers} onChange={(number) => set({ number })} /></span>,

@@ -32,7 +32,7 @@ export function letters(img: Image, color: [number, number, number]) {
 }
 
 /** Loads what `template` needs from the pack itself, so its own items and font show too. null until then. */
-export function useGameArt(pack: string, textures: PackTexture[] | null, template: GuiTemplate | null, wanted: boolean, stamp: string | number): GameArt | null {
+export function useGameArt(pack: string, textures: PackTexture[] | null, template: GuiTemplate | null, wanted: boolean): GameArt | null {
   const [art, setArt] = useState<GameArt | null>(null)
   useEffect(() => {
     if (!wanted || !template || !textures) return
@@ -41,9 +41,9 @@ export function useGameArt(pack: string, textures: PackTexture[] | null, templat
     const load = async () => {
       const items = new Map<string, HTMLImageElement>()
       await Promise.all(names.map(async (n) => {
-        const path = textures.find((x) => x.path.endsWith(`/textures/item/${n}.png`) || x.path.endsWith(`/textures/items/${n}.png`))?.path
+        const own = textures.find((x) => x.path.endsWith(`/textures/item/${n}.png`) || x.path.endsWith(`/textures/items/${n}.png`))
         // Items renamed over the years fall back to the launcher's own icon, or an empty slot.
-        const src = path ? textureURL(pack, path, stamp) : ICONS[n]
+        const src = own ? textureURL(pack, own.path, own.changed) : ICONS[n]
         const img = src && await loadImg(src).catch(() => null)
         if (img) items.set(n, img)
       }))
@@ -60,6 +60,6 @@ export function useGameArt(pack: string, textures: PackTexture[] | null, templat
     }
     load()
     return () => { off = true }
-  }, [pack, textures, template, wanted, stamp])
+  }, [pack, textures, template, wanted])
   return art
 }

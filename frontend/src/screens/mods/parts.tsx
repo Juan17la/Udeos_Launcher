@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { found, gameLocales } from '../../utils/words'
+import { found, gameLocales, search } from '../../utils/words'
 import { api, gameTextureURL } from '../../api/bridge'
 import Button from '../../components/atoms/Button'
 import { Input } from '../../components/atoms/Field'
@@ -41,6 +41,10 @@ export function gameItems(): Promise<GameItem[]> {
 export const nameOf = (e: ModElement) => e.names.en_us || e.id
 /** The same in a list that has things of every kind: a recipe is often called like what it makes. */
 export const nameIn = (e: ModElement, t: Dict) => (e.kind === 'recipe' ? fmt(t.mods.element.recipeOf, { name: nameOf(e) }) : nameOf(e))
+/** What a mob's spawn egg is called in the game's files. It is an item like any other, without an element of its own. */
+const EGG = '_spawn_egg'
+const eggName = (e: ModElement, groups?: Record<string, string>) => fmt(groups?.spawn_egg ?? '{name}', { name: nameOf(e) })
+const mobOfEgg = (item: string, art: Art) => art.elements.find((e) => e.kind === 'mob' && item === `${art.modId}:${e.id}${EGG}`)
 const pixel = '[image-rendering:pixelated] object-cover object-top'
 
 /** A block or item of the mod, small. */
@@ -64,7 +68,7 @@ const groupOf = (item: string) => (item.startsWith('#minecraft:') ? item.slice(1
 export function ItemIcon({ item, art, size }: { item: string; art: Art; size: number }) {
   const any = groupOf(item)
   if (any) return <span className="relative flex-none flex"><ItemIcon item={`minecraft:${GROUPS[any]}`} art={art} size={size} /><span aria-hidden className="absolute -right-1 -bottom-1 flex p-0.5 bg-panel-2 text-primary-hover"><Tiles size={Math.max(9, size / 3)} /></span></span>
-  const own = item.startsWith(art.modId + ':') && art.elements.find((e) => (e.kind === 'block' || e.kind === 'item') && e.id === item.slice(art.modId.length + 1))
+  const own = item.startsWith(art.modId + ':') && (art.elements.find((e) => (e.kind === 'block' || e.kind === 'item') && e.id === item.slice(art.modId.length + 1)) ?? mobOfEgg(item, art))
   if (own) return <ElementIcon element={own} art={art} size={size} />
   const texture = art.items?.find((i) => i.id === item)?.texture
   return texture ? <img src={gameTextureURL(texture)} alt="" className={`flex-none ${pixel}`} style={{ width: size, height: size }} /> : <span className="flex-none flex items-center justify-center text-muted" style={{ width: size, height: size }}><Package size={size * 0.7} /></span>
@@ -72,8 +76,8 @@ export function ItemIcon({ item, art, size }: { item: string; art: Art; size: nu
 export function itemName(item: string, art: Art): string {
   const any = groupOf(item)
   if (any) return art.groups?.[any] ?? item
-  const own = art.elements.find((e) => item === `${art.modId}:${e.id}`)
-  return own ? nameOf(own) : art.items?.find((i) => i.id === item)?.name ?? item
+  const own = art.elements.find((e) => item === `${art.modId}:${e.id}`), mob = mobOfEgg(item, art)
+  return mob ? eggName(mob, art.groups) : own ? nameOf(own) : art.items?.find((i) => i.id === item)?.name ?? item
 }
 
 /** As many of the game's items as are shown at once. */
@@ -88,8 +92,8 @@ export function ItemDialog({ art, mods, empty, blocks, groups, onPick, onClose }
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { let done = false; gameItems().then(setItems).catch((e) => setError(messageOf(e))).finally(() => { done = true }); return () => { if (!done) api.CancelDownload('models') } }, [])
   const words = text.trim().toLowerCase()
-  const mine = (mods ?? [{ name: m.mine, art }]).map((x) => ({ ...x, list: x.art.elements.filter((e) => (e.kind === 'block' || (e.kind === 'item' && !blocks)) && found(nameOf(e), words)) }))
-  const theirs = useMemo(() => (items ?? []).filter((i) => (!blocks || i.block) && found(`${i.name}\n${i.also ?? ''}`, words)), [items, words, blocks])
+  const mine = (mods ?? [{ name: m.mine, art }]).map((x) => ({ ...x, list: search(x.art.elements.filter((e) => e.kind === 'block' || ((e.kind === 'item' || e.kind === 'mob') && !blocks)).map((e) => (e.kind === 'mob' ? { e, id: e.id + EGG, name: eggName(e, m.groups) } : { e, id: e.id, name: nameOf(e) })), words, (y) => y.name) }))
+  const theirs = useMemo(() => search((items ?? []).filter((i) => !blocks || i.block), words, (i) => `${i.name}\n${i.also ?? ''}`), [items, words, blocks])
   const any = groups ? (Object.keys(GROUPS) as GroupName[]).filter((g) => found(m.groups[g], words)) : []
   const cell = (id: string, name: string, icon: ReactNode) => (
     <li key={id}><button type="button" title={name} onClick={() => onPick(id)} className="flex flex-col items-center gap-1.5 w-full h-full p-2 bg-panel-2 edged cursor-pointer hover:[--edge:var(--color-primary)]">{icon}<span className="w-full line-clamp-2 break-words text-center text-[11px] leading-[1.3]">{name}</span></button></li>
@@ -98,10 +102,10 @@ export function ItemDialog({ art, mods, empty, blocks, groups, onPick, onClose }
   return (
     <Dialog title={m.title} width={600} onClose={onClose} actions={<>{empty && <Button variant="idle" onClick={() => onPick('')}>{m.empty}</Button>}<Button variant="idle" onClick={onClose}>{t.common.cancel}</Button></>}>
       <div className="flex flex-col gap-3">
-        <Input autoFocus icon={<Search />} aria-label={m.search} placeholder={m.search} value={text} onChange={(e) => setText(e.target.value)} />
+        <Input autoFocus role="searchbox" icon={<Search />} aria-label={m.search} placeholder={m.search} value={text} onChange={(e) => setText(e.target.value)} />
         {error && <ErrorMessage message={error} />}
         <div className="h-80 overflow-y-auto flex flex-col gap-2">
-          {mine.map((x) => x.list.length > 0 && <Fragment key={x.art.modId}><h5 className="m-0 px-1">{x.name}</h5><ul className={grid}>{x.list.map((e) => cell(`${x.art.modId}:${e.id}`, nameOf(e), <ElementIcon element={e} art={x.art} size={32} />))}</ul></Fragment>)}
+          {mine.map((x) => x.list.length > 0 && <Fragment key={x.art.modId}><h5 className="m-0 px-1">{x.name}</h5><ul className={grid}>{x.list.map((y) => cell(`${x.art.modId}:${y.id}`, y.name, <ElementIcon element={y.e} art={x.art} size={32} />))}</ul></Fragment>)}
           {any.length > 0 && <><h5 className="m-0 px-1">{m.any}</h5><ul className={grid}>{any.map((g) => cell(`#minecraft:${g}`, m.groups[g], <ItemIcon item={`#minecraft:${g}`} art={{ ...art, items }} size={32} />))}</ul></>}
           <h5 className="m-0 px-1">{m.game}</h5>
           {!items && !error ? <p className="m-0 px-1 flex items-center gap-2 text-muted"><Spinner />{m.loading}</p> : theirs.length ? <><ul className={grid}>{theirs.slice(0, MOST).map((i) => cell(i.id, i.name, i.texture ? <img loading="lazy" src={gameTextureURL(i.texture)} alt="" className={`w-8 h-8 ${pixel}`} /> : <Package size={28} />))}</ul>{theirs.length > MOST && <p className="m-0 px-1 pb-1 text-center text-muted">{m.more}</p>}</> : <p className="m-0 px-1 text-muted">{m.none}</p>}

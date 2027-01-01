@@ -3,13 +3,16 @@ package modmaker
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
+	"math"
+	"os"
+	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"udeos/launcher/internal/models"
@@ -110,6 +113,55 @@ func (m Mob) plays(shape *models.Mob, state string) string {
 	return name
 }
 
+// animation is one as the editor keeps it, in the shape. ID stays when the name changes.
+type animation struct {
+	ID   int                                `json:"id"`
+	Name string                             `json:"name"`
+	Keys map[string]map[string][]models.Key `json:"keys"`
+}
+
+// same tells whether a was made from was. The editor gives the number of the last one, when that is deleted, to the next: nothing in it moves the same.
+func (a animation) same(was animation) bool {
+	moves := false
+	for group, channels := range was.Keys {
+		for channel, keys := range channels {
+			for _, k := range keys {
+				if k.V == [3]float64{} || k.V == [3]float64{1, 1, 1} { // at rest, as at the start and end of most
+					continue
+				}
+				if moves = true; slices.Contains(a.Keys[group][channel], k) {
+					return true
+				}
+			}
+		}
+	}
+	return !moves
+}
+
+// renamedAnimations tells which animations of a model have another name in the library than in the project's copy: the old name of each and the new one.
+func (s *Store) renamedAnimations(id, model string) map[string]string {
+	now, err := s.Models.Get(model)
+	if err != nil { // the copy is all there is
+		return nil
+	}
+	raw, err := os.ReadFile(filepath.Join(s.Dir(id), "models", model+".json"))
+	var was models.Model
+	if err != nil || json.Unmarshal(raw, &was) != nil {
+		return nil
+	}
+	var a, b struct{ Animations []animation }
+	if json.Unmarshal(was.Shape, &a) != nil || json.Unmarshal(now.Shape, &b) != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, o := range a.Animations {
+		if i := slices.IndexFunc(b.Animations, func(n animation) bool { return n.ID == o.ID }); i >= 0 && b.Animations[i].Name != o.Name && now.Baked.Mob.Has(b.Animations[i].Name) && b.Animations[i].same(o) {
+			out[o.Name] = b.Animations[i].Name
+		}
+	}
+	return out
+}
+
 func (s *Store) mobProblems(id string, e Element, add func(Element, string, string), gone func(Element, string)) {
 	if e.Model != "" {
 		if m, err := s.model(id, e.Model); err == nil && m.Baked.Kind == "mob" {
@@ -118,10 +170,10 @@ func (s *Store) mobProblems(id string, e Element, add func(Element, string, stri
 					add(e, "animation", a)
 				}
 			}
-			for i, ev := range e.live() {
+			for _, ev := range e.live() {
 				for _, st := range ev.Do {
 					if st.Is == "animate" && st.Animation != "" && !m.Baked.Mob.Has(st.Animation) {
-						add(e, "eventAnimation", strconv.Itoa(i+1))
+						add(e, "eventAnimation", st.Animation)
 					}
 				}
 			}
@@ -269,6 +321,8 @@ func (g *generator) mob(e Element) error {
 			when = append(when, q(state), q(a))
 		}
 	}
+	// On the ground a mob goes 44 × speed² blocks a second. What it gains each tick lasts 5 times as long in the air and 2.3 times in water
+	// (0.91 and 0.8 of it stay, against 0.546), so there it gets that much less: 0.198 and 0.44. Then a speed is as fast everywhere.
 	control := ""
 	switch m.Moves {
 	case "fly":
@@ -276,7 +330,7 @@ func (g *generator) mob(e Element) error {
 		control = "\t\tmoveControl = new FlyingMoveControl<>(this, 20, true);\n"
 	case "swim":
 		imports = append(imports, mc+"world.entity.ai.control.SmoothSwimmingMoveControl", mc+"world.entity.ai.control.SmoothSwimmingLookControl")
-		control = "\t\tmoveControl = new SmoothSwimmingMoveControl<>(this, 85, 10, 0.1F, 0.1F, true);\n\t\tlookControl = new SmoothSwimmingLookControl(this, 10);\n"
+		control = "\t\tmoveControl = new SmoothSwimmingMoveControl<>(this, 85, 30, 0.44F, 0.1F, false);\n\t\tlookControl = new SmoothSwimmingLookControl(this, 10);\n"
 	}
 	xp := 2
 	if m.does("attack") {
@@ -284,7 +338,7 @@ func (g *generator) mob(e Element) error {
 	}
 	body := fmt.Sprintf("\n\tprotected %sBase(EntityType<? extends %sBase> type, Level level) {\n\t\tsuper(type, level, List.of(%s), Map.of(%s));\n%s\t\txpReward = %d;\n\t}\n", className(e), className(e), strings.Join(names, ", "), strings.Join(when, ", "), control, xp)
 	body += fmt.Sprintf("\n\tpublic static AttributeSupplier.Builder attributes() {\n\t\treturn createMobAttributes().add(Attributes.MAX_HEALTH, %s).add(Attributes.MOVEMENT_SPEED, %s).add(Attributes.ATTACK_DAMAGE, %s).add(Attributes.ARMOR, %s)\n\t\t\t.add(Attributes.FLYING_SPEED, %s).add(Attributes.TEMPT_RANGE, 10);\n\t}\n",
-		number(m.Health), number(m.Speed), number(m.Damage), number(m.Armor), number(m.Speed*2))
+		number(m.Health), number(m.Speed), number(m.Damage), number(m.Armor), number(m.Speed))
 	goalImports, goals := mobGoals(m)
 	imports = append(imports, goalImports...)
 	body += "\n\t@Override\n\tprotected void registerGoals() {\n" + goals + "\t}\n"
@@ -299,7 +353,7 @@ func (g *generator) mob(e Element) error {
 
 	@Override
 	public void travel(Vec3 input) {
-		travelFlying(input, getSpeed());
+		travelFlying(input, getSpeed() * 0.198F);
 	}
 
 	@Override
@@ -317,7 +371,7 @@ func (g *generator) mob(e Element) error {
 
 	@Override
 	public void travel(Vec3 input) {
-		if (isInWater()) travelFlying(input, getSpeed());
+		if (isInWater()) travelFlying(input, getSpeed(), getSpeed(), getSpeed());
 		else super.travel(input);
 	}
 
@@ -336,6 +390,9 @@ func (g *generator) mob(e Element) error {
 		return level.isUnobstructed(this);
 	}
 `
+	}
+	if i := slices.IndexFunc(shape.Animations, func(a models.Animation) bool { return a.Name == m.plays(shape, "death") }); i >= 0 {
+		body += fmt.Sprintf("\n\t@Override\n\tprotected int deathTicks() {\n\t\treturn %d;\n\t}\n", int(math.Ceil(shape.Animations[i].Seconds*20)))
 	}
 	if m.Voice != "" {
 		imports = append(imports, mc+"sounds.SoundEvent", mc+"world.damagesource.DamageSource")
@@ -365,13 +422,48 @@ func (g *generator) mobEvents(e Element) (imports []string, body string) {
 		imports = append(imports, more...)
 		body += "\n\t@Override\n\t" + methods["mob"][on] + " {\n" + before + "\t\tif (" + cond + ") {\n" + in + "Event event = Event.at(server, blockPosition(), " + who + ", this);\n" + whenAll(events, on, in, "") + "\t\t}\n" + after + "\t}\n"
 	}
+	if has(events, "use") {
+		imports = append(imports, player, mc+"world.InteractionHand", mc+"world.InteractionResult")
+		const pass = "super.mobInteract(player, hand);\n"
+		body += "\n\t@Override\n\t" + methods["mob"]["use"] + " {\n\t\tif (level() instanceof ServerLevel server) {\n" + in + "Event event = Event.at(server, blockPosition(), player, this);\n" + in + "boolean did = false;\n" +
+			whenAll(events, "use", in, "did = true;") + in + "return did ? InteractionResult.SUCCESS : " + pass + "\t\t}\n"
+		if can := mayRun(events); can != "" {
+			body += "\t\t// The player's own game only knows this much. What the mob does not use, the item in the hand can be used for.\n\t\tif (!(" + can + ")) return " + pass
+		}
+		body += "\t\treturn InteractionResult.SUCCESS;\n\t}\n"
+	}
 	const attacker = "source.getEntity() instanceof Player player ? player : null"
-	add("use", "", "level() instanceof ServerLevel server", "player", "\t\treturn InteractionResult.SUCCESS;\n", player, mc+"world.InteractionHand", mc+"world.InteractionResult")
 	add("hurt", "\t\tboolean hurt = super.hurtServer(server, source, amount);\n", "hurt && isAlive()", attacker, "\t\treturn hurt;\n", player, source)
 	add("dies", "\t\tsuper.die(source);\n", "level() instanceof ServerLevel server", attacker, "", player, source)
 	add("appears", "\t\tsuper.appeared();\n", "level() instanceof ServerLevel server", "null", "")
 	add("attacks", "\t\tboolean hit = super.doHurtTarget(server, target);\n", "hit", "target instanceof Player player ? player : null", "\t\treturn hit;\n", player, mc+"world.entity.Entity")
 	return
+}
+
+// mayRun is when one of the right-click events could run, as far as a player's own game knows before the server answers; "" for always.
+func mayRun(events []Event) string {
+	var some []string
+	for _, ev := range events {
+		if ev.On != "use" {
+			continue
+		}
+		var all []string
+		for _, s := range ev.If {
+			c := map[string]string{"holding": "player.isHolding(Event.item(" + q(s.Item) + "))", "sneaking": "player.isShiftKeyDown()"}[s.Is]
+			if c == "" {
+				continue
+			}
+			if s.Not {
+				c = "!" + c
+			}
+			all = append(all, c)
+		}
+		if len(all) == 0 {
+			return ""
+		}
+		some = append(some, strings.Join(all, " && "))
+	}
+	return strings.Join(some, " || ")
 }
 
 // mobRegistry writes the classes that tell the game about every mob: what it is, and how the players see it.
@@ -426,7 +518,11 @@ func (g *generator) mobRegistry(mobs []Element) error {
 				looks += ", " + q(b.Name)
 			}
 		}
-		client += fmt.Sprintf("\t\tModMobRenderer.register(ModMobs.%s, %q, %s, %sModel::createBodyLayer, %sModel.ANIMATIONS, %s, %s%s);\n", field, e.ID, float(min(1, w/2)), pascal(e.ID), pascal(e.ID), q(m.plays(shape, "idle")), q(m.plays(shape, "walk")), looks)
+		clear, err := seeThrough(model.PNG)
+		if err != nil {
+			return err
+		}
+		client += fmt.Sprintf("\t\tModMobRenderer.register(ModMobs.%s, %q, %s%s, %sModel::createBodyLayer, %sModel.ANIMATIONS, %s, %s%s);\n", field, e.ID, map[bool]string{true: "true, "}[clear], float(min(1, w/2)), pascal(e.ID), pascal(e.ID), q(m.plays(shape, "idle")), q(m.plays(shape, "walk")), looks)
 	}
 	if spawns != "" {
 		imports += "import net.fabricmc.fabric.api.biome.v1.BiomeModifications;\nimport net.fabricmc.fabric.api.biome.v1.BiomeSelectors;\nimport net.fabricmc.fabric.api.tag.convention.v2.ConventionalBiomeTags;\n"
@@ -473,6 +569,22 @@ public final class ModMobs {
 `, body, g.m.ModID, g.m.ModID, spawns))
 	g.java(pkg+".mob", "MobClient", "import net.fabricmc.api.ClientModInitializer;\n\nimport "+pkg+".ModMobs;\n\n/** The player's side of the mobs starts here. */\npublic final class MobClient implements ClientModInitializer {\n\t@Override\n\tpublic void onInitializeClient() {\n"+client+"\t}\n}\n")
 	return nil
+}
+
+// seeThrough tells whether a picture has half-transparent pixels, as the launcher shows them: less than a tenth is a gap.
+func seeThrough(picture string) (bool, error) {
+	img, err := png.Decode(base64.NewDecoder(base64.StdEncoding, strings.NewReader(picture)))
+	if err != nil {
+		return false, err
+	}
+	for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
+		for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
+			if _, _, _, a := img.At(x, y).RGBA(); a>>8 >= 26 && a>>8 < 250 {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // eggPicture draws a spawn egg in the two colours a mob has most of.

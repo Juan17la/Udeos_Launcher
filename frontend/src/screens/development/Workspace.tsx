@@ -38,8 +38,8 @@ type Tab = 'tool' | 'layers' | 'texture'
 /** The open texture. One place for each question: which tool (left), what can
  *  be done with it (the options on the right, which fold away), and how to look
  *  at the picture (around it). */
-export default function Workspace({ pack, textures, tex, painter, stamps, browser, browsing, onBrowse, onOpen, onSize, onReset, onError }: {
-  pack: TexturePack; textures: PackTexture[]; tex: OpenTexture; painter: Painter; stamps: Record<string, number>; browser: ReactNode; browsing: boolean
+export default function Workspace({ pack, textures, tex, painter, browser, browsing, onBrowse, onOpen, onSize, onReset, onError }: {
+  pack: TexturePack; textures: PackTexture[]; tex: OpenTexture; painter: Painter; browser: ReactNode; browsing: boolean
   onBrowse: () => void; onOpen: (path: string) => void; onSize: () => void; onReset: () => void; onError: (m: string) => void
 }) {
   const { t } = useApp()
@@ -60,8 +60,8 @@ export default function Workspace({ pack, textures, tex, painter, stamps, browse
   const [hover] = useState(() => signal<Point | null>(null))
   const canvas = useRef<CanvasControls | null>(null)
   // The open texture's own saves change nothing for the pictures around it.
-  const stamp = useMemo(() => Math.max(0, ...Object.entries(stamps).filter(([p]) => p !== path).map(([, at]) => at)) || pack.createdAt, [stamps, path, pack.createdAt])
-  const art = useGameArt(pack.id, textures, template, game, stamp)
+  const stamp = useMemo(() => textures.filter((x) => x.changed && x.path !== path).map((x) => x.path + x.changed).join(), [textures, path])
+  const art = useGameArt(pack.id, textures, template, game)
   const strips = textures.filter((x) => x.animated).map((x) => x.path).join('\n'), animated = useMemo(() => new Set(strips.split('\n')), [strips])
   useEffect(() => { let off = false; api.TextureModels(pack.id, path).then((m) => { if (!off) setModels(m) }).catch(() => {}); return () => { off = true } }, [pack.id, path])
   useEffect(() => { hover.set(null) }, [path, hover])

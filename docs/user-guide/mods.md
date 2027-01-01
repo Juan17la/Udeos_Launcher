@@ -97,6 +97,9 @@ Easy for it.
 Its animations are found by their names. If yours have others, say which one goes with each
 moment under **Animations**.
 
+An animation that an event plays ends by itself. One that goes over and over stops with the action
+*Stop the animation*.
+
 ## Make things happen
 
 Turn on **Interactable** in a block, an item or a mob, and press **Add event**. An event reads as

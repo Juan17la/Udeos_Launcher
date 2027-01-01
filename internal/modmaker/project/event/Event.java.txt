@@ -110,8 +110,10 @@ public final class Event {
 		return level.getRandom().nextDouble() * 100 < percent;
 	}
 
+	/** From dawn to dusk by the clock, which is when it is light with a clear sky: a thunderstorm makes no night. Never where the sun stands still. */
 	public boolean day() {
-		return level.isBrightOutside();
+		long time = level.getDefaultClockTime() % 24000;
+		return !level.dimensionType().hasFixedTime() && (time < 12523 || time > 23477);
 	}
 
 	public boolean powered() {

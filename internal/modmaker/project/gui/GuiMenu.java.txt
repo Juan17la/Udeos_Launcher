@@ -38,6 +38,7 @@ public final class GuiMenu extends AbstractContainerMenu {
 		this.pos = pos;
 		this.player = inventory.player;
 		items = memory.items(gui.name(), gui.size());
+		for (Gui.TextBox box : gui.textBoxes) texts.put(box.name(), ""); // nothing yet, which is not the same as no text box
 		for (Gui.Slots s : gui.slots) for (int i = 0; i < s.cols() * s.rows(); i++) {
 			addSlot(new Slot(items, s.first() + i, s.x() + i % s.cols() * 18, s.y() + i / s.cols() * 18) {
 				@Override

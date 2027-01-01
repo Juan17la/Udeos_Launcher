@@ -1001,6 +1001,10 @@ func (g *generator) item(e Element) error {
 	}
 	if e.Durability > 0 { // after the gear, whose material has another
 		props += fmt.Sprintf("\n\t\t\t.durability(%d)", e.Durability)
+		if e.wears() { // by 1 with each hit
+			imports = append(imports, "net.minecraft.core.component.DataComponents", "net.minecraft.world.item.component.Weapon")
+			props += "\n\t\t\t.component(DataComponents.WEAPON, new Weapon(1))"
+		}
 	} else {
 		props += fmt.Sprintf("\n\t\t\t.stacksTo(%d)", e.Stack)
 	}

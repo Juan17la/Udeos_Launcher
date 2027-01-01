@@ -71,7 +71,7 @@ export default function ModelForm({ model, file, called, only, onClose, onDone }
               <p className="m-0 mt-2 text-xs text-muted">{f.detailHint}</p>
             </div>
           </> : <div className="flex flex-col gap-2">
-            <Input icon={<Search />} aria-label={f.search} placeholder={f.search} value={text} onChange={(x) => setText(x.target.value)} />
+            <Input role="searchbox" icon={<Search />} aria-label={f.search} placeholder={f.search} value={text} onChange={(x) => setText(x.target.value)} />
             <ul className="m-0 p-1 h-44 overflow-y-auto list-none well flex flex-col" aria-label={f.game}>
               {!games ? !error && <li className="flex items-center gap-2 p-2 text-muted"><Spinner />{f.loading}</li> : list.length ? list.map((m) => (
                 <li key={m.id}><button type="button" aria-pressed={chosen === m.id} onClick={() => { setChosen(m.id); setKind(m.item ? 'item' : 'block') }} className={`flex justify-between w-full px-2 py-1.5 text-left cursor-pointer ${chosen === m.id ? 'selected' : 'bg-transparent hover:bg-idle'}`}>{m.name}<span className="text-xs text-muted">{t.models.kinds[m.item ? 'item' : 'block']}</span></button></li>

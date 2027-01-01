@@ -224,8 +224,8 @@ export type ProjectDetail = {
 
 /** A texture pack being made (internal/texpack). scale: pixels per game pixel a texture opened for the first time gets. edited: its textures' paths. */
 export type TexturePack = { id: string; name: string; description: string; version: string; scale: number; createdAt: string; updatedAt: string; instanceId?: string; edited: string[] }
-/** path is inside the pack: assets/minecraft/textures/block/stone.png, or pack.png. animated: a strip of frames, top to bottom. */
-export type PackTexture = { path: string; w: number; h: number; edited: boolean; animated?: boolean }
+/** path is inside the pack: assets/minecraft/textures/block/stone.png, or pack.png. animated: a strip of frames, top to bottom. changed: when the pack's own was saved, for its picture's address. */
+export type PackTexture = { path: string; w: number; h: number; edited: boolean; animated?: boolean; changed?: number }
 /** png is base64; layers the editor's own JSON, '' when the picture is flat. */
 export type TextureFile = { png: string; layers: string; edited: boolean }
 export type PackImport = { path: string; name: string; description: string; format: number; textures: number }

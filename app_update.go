@@ -115,7 +115,8 @@ func (a *App) InstallUpdate() error {
 		return err
 	}
 
-	restart := runtime.GOOS == "linux"
+	a.installing.Store(true)
+	defer a.installing.Store(false)
 	switch {
 	case strings.HasSuffix(file, ".exe"):
 		// Through the shell (ShellExecute), not CreateProcess: the installer
@@ -133,11 +134,7 @@ func (a *App) InstallUpdate() error {
 	if err != nil {
 		return err
 	}
-	if restart {
-		if err := exec.Command(exe).Start(); err != nil {
-			return err
-		}
-	}
+	a.restart.Store(runtime.GOOS == "linux")
 	go a.QuitLauncher() // after this call has answered the UI
 	return nil
 }

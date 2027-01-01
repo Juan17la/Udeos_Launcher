@@ -191,7 +191,7 @@ type AnswerProps = {
 
 /** One answer: what was understood, the advisor's explanation, then the picks by need. */
 function AnswerView({ answer, busy, hasInstance, addedTo, stateOf, onAdd, onDetails, onSeeAll, onFollowUp }: AnswerProps) {
-  const { t } = useApp()
+  const { t, language } = useApp()
   const a = t.ai.page
   const empty = !answer.question && answer.groups.length === 0
   return (
@@ -208,7 +208,7 @@ function AnswerView({ answer, busy, hasInstance, addedTo, stateOf, onAdd, onDeta
               <h5 className="m-0">{g.label}</h5>
               {g.intro && <p className="m-0 text-sm text-muted">{g.intro}</p>}
             </div>
-            {g.total > g.picks.length && <Button variant="ghost" size="sm" onClick={() => onSeeAll(g)}>{fmt(a.seeAll, { n: g.total.toLocaleString() })}</Button>}
+            {g.total > g.picks.length && <Button variant="ghost" size="sm" onClick={() => onSeeAll(g)}>{fmt(a.seeAll, { n: g.total.toLocaleString(language) })}</Button>}
           </div>
           {g.picks.map(({ result, reason }) => (
             <PickCard key={result.id} result={result} reason={reason} state={stateOf(result)} where={hasInstance ? '' : addedTo[result.id]}

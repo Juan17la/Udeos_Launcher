@@ -37,6 +37,7 @@ type Texture struct {
 	W        int    `json:"w"`
 	H        int    `json:"h"`
 	Edited   bool   `json:"edited"`             // the pack has its own
+	Changed  int64  `json:"changed,omitempty"`  // when that was saved, in milliseconds
 	Animated bool   `json:"animated,omitempty"` // a strip of frames (it has an .mcmeta with an animation)
 }
 

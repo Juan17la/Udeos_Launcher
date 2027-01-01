@@ -4,6 +4,8 @@ package content
 
 import (
 	"archive/zip"
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -371,6 +374,92 @@ func AddMod(gameDir, src, loader string) (FileEntry, error) {
 		return FileEntry{}, err
 	}
 	return entryOf(dst)
+}
+
+var (
+	tomlModID = regexp.MustCompile(`(?m)^\s*modId\s*=\s*["']([^"']+)["']`)
+	jsonModID = regexp.MustCompile(`"modid"\s*:\s*"([^"]+)"`)
+)
+
+// ModID is the id a mod .jar declares for the loader; "" when it cannot be
+// read. Two files with one id are the same mod, wherever they came from, and
+// the game refuses to start with both.
+func ModID(path, loader string) string {
+	r, err := zip.OpenReader(path)
+	if err != nil {
+		return ""
+	}
+	defer r.Close()
+	for _, marker := range modMarkers[loader] {
+		f, err := r.Open(marker)
+		if err != nil {
+			continue
+		}
+		raw, err := io.ReadAll(io.LimitReader(f, 1<<20))
+		f.Close()
+		if err != nil {
+			continue
+		}
+		id := ""
+		switch filepath.Ext(marker) {
+		case ".toml":
+			_, mods, _ := strings.Cut(string(raw), "[[mods]]") // [[dependencies]] tables have a modId too
+			if m := tomlModID.FindStringSubmatch(mods); m != nil {
+				id = m[1]
+			}
+		case ".info":
+			if m := jsonModID.FindSubmatch(raw); m != nil {
+				id = string(m[1])
+			}
+		default:
+			var meta struct {
+				ID    string `json:"id"`
+				Quilt struct {
+					ID string `json:"id"`
+				} `json:"quilt_loader"`
+			}
+			_ = json.Unmarshal(raw, &meta)
+			id = cmp.Or(meta.ID, meta.Quilt.ID)
+		}
+		if id != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+// ModIDs maps the id of every mod in the instance to its file name.
+func ModIDs(gameDir, loader string) map[string]string {
+	out := map[string]string{}
+	files, _ := ListFiles(gameDir, "mods", ".jar")
+	for _, f := range files {
+		if id := ModID(filepath.Join(gameDir, "mods", f.Name), loader); id != "" {
+			out[id] = f.Name
+		}
+	}
+	return out
+}
+
+// AddOwnMod adds a mod made in the launcher, in the place of the version of it
+// that is there: the game does not start with two.
+func AddOwnMod(gameDir, src, loader string) (FileEntry, error) {
+	id, old := ModID(src, loader), []string{}
+	files, _ := ListFiles(gameDir, "mods", ".jar")
+	for _, f := range files {
+		if id != "" && ModID(filepath.Join(gameDir, "mods", f.Name), loader) == id {
+			old = append(old, f.Name)
+		}
+	}
+	added, err := AddMod(gameDir, src, loader)
+	if err != nil {
+		return added, err
+	}
+	for _, name := range old {
+		if name != added.Name {
+			err = errors.Join(err, Remove(gameDir, "mods", name))
+		}
+	}
+	return added, err
 }
 
 func entryOf(path string) (FileEntry, error) {

@@ -17,7 +17,7 @@ import type { Painter } from './usePainter'
  *  turns it, the wheel zooms. A side with another texture opens that one. */
 export default memo(function ModelView({ pack, path, w: width, shown, models, animated, painter, grid, hover, onOther, stamp }: {
   pack: string; path: string; /** The texture's width. */ w: number; shown: Signal<Doc | null>; models: PackModel[]; animated: ReadonlySet<string>; painter: { current: Painter }; grid: boolean
-  hover: Signal<Point | null>; onOther: (path: string) => void; stamp: string | number
+  hover: Signal<Point | null>; onOther: (path: string) => void; /** Changes when one of the pack's other pictures does. */ stamp: string
 }) {
   const { t } = useApp()
   const e = t.dev.editor

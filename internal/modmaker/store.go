@@ -126,6 +126,9 @@ type Element struct {
 	Events       []Event `json:"events"`
 }
 
+// wears tells whether it is an ordinary item that wears out. Tools, weapons and armor do so by the game's own rules.
+func (e Element) wears() bool { return e.Kind == "item" && e.Durability > 0 && e.Gear.What == "" }
+
 // Facing is how a block turns when it is placed: "" for always the same way, or one of facings.
 type Facing string
 

@@ -5,8 +5,7 @@ cycle takes from here and writes here. Bigger plans are in the [plan](README.md)
 
 ## Bugs
 
-- Exporting a mod again and adding it to the same instance leaves both versions of its jar there, and the game probably does not start (from reading the code).
-- When this branch meets the CurseForge work in the main checkout: `content.ModIDs` there and `hasFabricMod` in `internal/core/testmod.go` do the same; keep one.
+- A name in Español (España) does not reach players with Español (México), who see the English one. French spawn eggs read "de Anguille" instead of "d'Anguille".
 - Deleting a block leaves the stairs and recipes made from it broken, to delete one by one. Deleting and making a piece again leaves two recipes.
 - A name of 64 letters gives all pieces of a set the same name.
 - Code in `src/main` that uses the old name of a renamed GUI piece has to be corrected by hand; nothing warns about it.
@@ -38,6 +37,10 @@ What people look for in a mod maker, the most needed first.
 - **Bows and other things that shoot.**
 - **An own sound**, from a file.
 - **A block that needs its wall**: *On a wall* stays in the air when the wall is broken, unlike a ladder.
+- **Otherwise** in an event: what happens when the conditions are not met.
+- **Wear out, use up or cool down** the item in the hand, as actions.
+- **Where the player is looking** as a place for actions.
+- **One worn picture for a whole set of armor**: now each piece is painted by itself.
 - **Words in a GUI that change**, such as "No fuel", and *Show a message* from a timer.
 - **Fuel that lasts as long as it burns**, and a condition "there is room in the slot".
 - **While worn**: events for armor, such as speed from a full set.
@@ -53,7 +56,10 @@ What people look for in a mod maker, the most needed first.
 
 ## To check
 
-- How see-through blocks, tinted armor and mobs look in the real game: nobody has seen them in an open window yet.
+- See-through mobs, a mob's own death animation and particles in front of the eyes: fixed on 31 December 2026 and tested where a test can, but not looked at in the real game since.
+- Texture packs: that painting and scrolling no longer take more and more memory. The cause is fixed; it was not measured again.
+- One launcher at a time, and saving on close, on Windows and macOS. On Linux both were tried in the real program.
+- Mobs moving, particles and sounds in the real game. Still pictures of blocks, the building set, armor, items, a mob and a GUI were looked at on 31 December 2026 and are as the editor shows them.
 - A block with storage after closing and starting the game (loading its chunk again works).
 - An exported mod in an ordinary Fabric instance.
 
@@ -64,6 +70,9 @@ What people look for in a mod maker, the most needed first.
 - 31 December 2026: **Direction** of a block, eight ways instead of yes or no.
 - 31 December 2026: **In the ground**, so a block can be an ore.
 
+- 31 December 2026: one launcher at a time, work saved on close, window buttons that work with a dialog open.
+- 31 December 2026: mobs are as fast in the air and in water as on the ground, animations of events end, ordinary items wear out, events of one moment are all asked before the first runs, a mod's own mobs and eggs can be used in it, renamed animations are followed. Flying and swimming mobs of mods made before move differently once rebuilt.
+- 31 December 2026: a mod exported again takes the place of its old version in an instance.
 - 31 December 2026: **Minecraft's items by their Spanish names**, in both of the game's translations. Not yet: textures and models, whose names are those of their files.
 - 31 December 2026: the building set is right in light, blast, tools and map colors, recipes show in the recipe book, *Somebody steps on it* works on plates, and projects of the first version build as before.
 - 31 December 2026: a beginner gets from nothing to an exported mod in 16 clicks instead of 21, and a new block no longer starts with an error.
@@ -81,9 +90,11 @@ What people look for in a mod maker, the most needed first.
 - 31 December 2026: **Cozy Home**. Marble and its ore, a glass lamp, a wardrobe with storage, a mug, a sword, a chestplate and a cat. It builds and works; 12 findings.
 - 31 December 2026: **Ruby Works**. Two ores, a crusher, a pipe, a wall lamp, a warning light, all tools and armor, a golem. It builds and works; 14 findings.
 - 31 December 2026: **Marble Town**. Two marbles with their sets, a statue, ice, sand and a lantern, 145 elements. And three projects made by earlier versions. All build and work; 15 findings.
+- 31 December 2026: **Wild Magic**. Four animated mobs, a wand, a staff, food, armor, altars with a GUI, looked at in the real game. It builds and works; 14 findings.
 
 ## Screens reviewed
 
+- 31 December 2026: the real launcher in WebKitGTK with its real backend, from the welcome screen to an exported mod. Not yet there: servers, skins, mobs and events, native Wayland, Windows and macOS.
 - 31 December 2026: Play, next to how it was in 3.5.0, and a beginner's first hour in Develop (21 clicks from nothing to an exported mod with a block and its stairs).
 - 31 December 2026: Mods, Models, GUIs.
 - 31 December 2026: Texture packs, painting, dragging, the custom theme, keyboard only (one mod with a block and a recipe).

@@ -7,18 +7,27 @@ import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.KeyframeAnimation;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 /** Puts a mob's parts where its animations say. */
 public class ModMobModel extends EntityModel<ModMobState> {
 	private final List<ModelPart> looking;
 	private final List<KeyframeAnimation> animations;
+	/** How long each lasts, in milliseconds; those that repeat have no end. */
+	private final List<Float> lengths;
 	private final KeyframeAnimation idle, walk;
 
 	/** looks are the parts that turn to what the mob looks at. idle and walk are names of animations, or "" for none. */
 	public ModMobModel(ModelPart root, Map<String, AnimationDefinition> animations, String idle, String walk, String... looks) {
-		super(root);
+		this(root, false, animations, idle, walk, looks);
+	}
+
+	/** seeThrough: its picture has colors that can be seen through. Like in the launcher, no side is seen from behind: through a gap is what is behind the mob. */
+	public ModMobModel(ModelPart root, boolean seeThrough, Map<String, AnimationDefinition> animations, String idle, String walk, String... looks) {
+		super(root, seeThrough ? RenderTypes::entityTranslucentCull : RenderTypes::entityCutoutCull);
 		this.looking = List.of(looks).stream().map(root::getChild).toList();
 		this.animations = animations.values().stream().map(a -> a.bake(root)).toList();
+		lengths = animations.values().stream().map(a -> a.looping() ? Float.POSITIVE_INFINITY : a.lengthInSeconds() * 1000).toList();
 		List<String> names = List.copyOf(animations.keySet());
 		this.idle = idle.isEmpty() ? null : this.animations.get(names.indexOf(idle));
 		this.walk = walk.isEmpty() ? null : this.animations.get(names.indexOf(walk));
@@ -33,6 +42,7 @@ public class ModMobModel extends EntityModel<ModMobState> {
 		}
 		if (idle != null) idle.apply((long) (state.ageInTicks * 50), 1);
 		if (walk != null) walk.applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2, 2.5F);
-		for (int i = 0; i < animations.size(); i++) animations.get(i).apply(state.playing[i], state.ageInTicks);
+		// One that ended gives way to idle and walking. Only while it dies its last pose stays.
+		for (int i = 0; i < animations.size(); i++) if (state.dying || state.playing[i].getTimeInMillis(state.ageInTicks) <= lengths.get(i)) animations.get(i).apply(state.playing[i], state.ageInTicks);
 	}
 }

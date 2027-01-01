@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"time"
 	"udeos/launcher/internal/sysinfo"
 
 	wailsrt "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -28,7 +29,11 @@ const (
 	EventGame            = "game:state"
 	EventModProgress     = "mod:progress" // {id, step, percent}
 	EventCloseRequest    = "app:close"    // {running}: servers run, the UI asks before QuitLauncher
+	EventSave            = "app:save"     // the launcher closes: the UI saves what it still holds, then calls PageSaved
 )
+
+// saveWait is how long a closing launcher waits for PageSaved: a page that hangs must not keep it open.
+const saveWait = 2 * time.Second
 
 // App is the single struct bound to the frontend. Every exported method becomes
 // a JS function under window.go.main.App. The methods live in app_*.go, one
@@ -37,12 +42,17 @@ type App struct {
 	ctx      context.Context
 	launcher *core.Launcher
 	ai       *ai.Manager
-	quitting atomic.Bool // the player confirmed closing with servers running
-	jobs     sync.Map    // download key → context.CancelFunc, for CancelDownload
+	jobs     sync.Map // download key → context.CancelFunc, for CancelDownload
+
+	closing    atomic.Bool   // QuitLauncher has begun
+	saved      chan struct{} // PageSaved was called
+	quitting   atomic.Bool   // everything is saved and stopped: the window may close
+	restart    atomic.Bool   // start the launcher again when this one is gone (main)
+	installing atomic.Bool   // the system installs an update, and would lose its way if the launcher closed
 }
 
 func NewApp() *App {
-	return &App{}
+	return &App{saved: make(chan struct{}, 1)}
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -73,22 +83,72 @@ func (a *App) startup(ctx context.Context) {
 	}
 }
 
-// beforeClose keeps the window open while servers run and asks the UI to
-// confirm; QuitLauncher then closes for real.
+// startedAgain answers a second start of the launcher: it shows this one's window, or
+// starts again after this one when it is already closing.
+func (a *App) startedAgain() {
+	if a.closing.Load() {
+		a.restart.Store(true)
+		return
+	}
+	if a.ctx == nil {
+		return // still starting: its window is on its way
+	}
+	if wailsrt.WindowIsMinimised(a.ctx) {
+		wailsrt.WindowUnminimise(a.ctx)
+	} else if runtime.GOOS == "linux" {
+		// KWin and others let no window push itself before the one in use, only one that has just appeared.
+		wailsrt.WindowHide(a.ctx)
+	}
+	wailsrt.WindowShow(a.ctx)
+}
+
+// beforeClose keeps the window open until the page has saved its work, and while servers
+// run asks the UI to confirm; QuitLauncher then closes for real. It never waits itself: on
+// Windows it runs on the thread the page needs to answer.
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
-	n := a.launcher.RunningServers()
-	if n == 0 || a.quitting.Load() {
+	if a.quitting.Load() || a.launcher == nil {
 		return false
 	}
-	wailsrt.EventsEmit(ctx, EventCloseRequest, map[string]int{"running": n})
+	if a.closing.Load() || a.installing.Load() {
+		return true
+	}
+	if n := a.launcher.RunningServers(); n > 0 {
+		wailsrt.EventsEmit(ctx, EventCloseRequest, map[string]int{"running": n})
+		return true
+	}
+	go a.QuitLauncher()
 	return true
 }
 
-// QuitLauncher saves and stops every server, then closes the launcher.
+// QuitLauncher has the page save its work, saves and stops every server, then closes the launcher.
 func (a *App) QuitLauncher() {
-	a.quitting.Store(true)
+	if a.closing.Swap(true) {
+		return
+	}
+	a.askToSave(func() { wailsrt.EventsEmit(a.ctx, EventSave) }, saveWait)
 	a.launcher.StopServers()
+	// Hidden and not closed yet: ending Gradle takes seconds, and until then a second start must find somebody to ask.
+	wailsrt.WindowHide(a.ctx)
+	a.launcher.Gradle.Stop()
+	a.quitting.Store(true)
 	wailsrt.Quit(a.ctx)
+}
+
+// askToSave asks the page and waits for PageSaved, never longer than limit.
+func (a *App) askToSave(ask func(), limit time.Duration) {
+	ask()
+	select {
+	case <-a.saved:
+	case <-time.After(limit):
+	}
+}
+
+// PageSaved is the page's answer to EventSave.
+func (a *App) PageSaved() {
+	select {
+	case a.saved <- struct{}{}:
+	default:
+	}
 }
 
 // shutdown lets running servers save their worlds before the launcher exits

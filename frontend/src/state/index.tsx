@@ -8,6 +8,7 @@ import { useLaunchController, LaunchController } from './useLaunchController'
 import { useContentQueue, ContentQueue } from './useContentQueue'
 import { forgetPlace, keepPlace, readPlace, visit } from '../utils/modes'
 import { applyTheme, DEFAULT_COLORS, isDark, Theme } from '../utils/theme'
+import { saveOnClose } from '../utils/unsaved'
 
 export type { LaunchState } from './useLaunchController'
 export type { ContentJob } from './useContentQueue'
@@ -190,8 +191,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setTheme = (t: Theme) => { setThemeState(t); persistPrefs({ theme: t }) }
   const setLanguage = (l: Language) => { setLanguageState(l); persistPrefs({ language: l }) }
   // A colour picker fires on every drag: show each at once, save once it settles.
-  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const setColors = (c: CustomColors) => { setColorsState(c); clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => persistPrefs({ colors: c }), 400) }
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined), saveColors = useRef<(() => unknown) | null>(null)
+  const settle = () => { clearTimeout(saveTimer.current); const save = saveColors.current; saveColors.current = null; return save?.() }
+  const setColors = (c: CustomColors) => { setColorsState(c); saveColors.current = () => persistPrefs({ colors: c }); clearTimeout(saveTimer.current); saveTimer.current = setTimeout(settle, 400) }
+  useEffect(() => saveOnClose(settle), []) // eslint-disable-line react-hooks/exhaustive-deps -- it reads refs only
   const preview = (p: { language?: Language; theme?: Theme; colors?: CustomColors }) => {
     if (p.language) setLanguageState(p.language)
     if (p.theme) setThemeState(p.theme)

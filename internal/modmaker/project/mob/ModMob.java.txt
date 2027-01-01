@@ -26,6 +26,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 public abstract class ModMob extends PathfinderMob {
 	/** The game's own messages about an entity have lower numbers. */
 	private static final int FIRST = 100;
+	/** After those of its animations, of which there are 20 at most: everything that was started stops. */
+	private static final int STOP = FIRST + 20;
 
 	private final List<String> names;
 	private final Map<String, String> when;
@@ -48,6 +50,11 @@ public abstract class ModMob extends PathfinderMob {
 		if (i >= 0 && !level().isClientSide()) level().broadcastEntityEvent(this, (byte) (FIRST + i));
 	}
 
+	/** Stops every animation that was started. Idle and walking go on. */
+	public void stopPlaying() {
+		if (!level().isClientSide()) level().broadcastEntityEvent(this, (byte) STOP);
+	}
+
 	private void playFor(String what) {
 		if (when.containsKey(what)) play(when.get(what));
 	}
@@ -55,6 +62,7 @@ public abstract class ModMob extends PathfinderMob {
 	@Override
 	public void handleEntityEvent(byte event) {
 		if (event >= FIRST && event < FIRST + playing.length) playing[event - FIRST].start(tickCount);
+		else if (event == STOP) for (AnimationState one : playing) one.stop();
 		else super.handleEntityEvent(event);
 	}
 
@@ -73,8 +81,27 @@ public abstract class ModMob extends PathfinderMob {
 
 	@Override
 	public void die(DamageSource source) {
+		stopPlaying();
 		playFor("death");
 		super.die(source);
+	}
+
+	/** How many ticks it stays when it dies, for its own animation. With 0 it dies like the game's: it falls on its side and is gone after a second. */
+	protected int deathTicks() {
+		return 0;
+	}
+
+	@Override
+	protected void tickDeath() {
+		int stays = deathTicks();
+		if (stays > 0) {
+			if (deathTime + 1 < stays) {
+				deathTime++;
+				return;
+			}
+			deathTime = 19; // the next is the game's last
+		}
+		super.tickDeath();
 	}
 
 	@Override

@@ -1,12 +1,10 @@
 package core
 
 import (
-	"archive/zip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -94,31 +92,14 @@ func (l *Launcher) TestMod(ctx context.Context, id, jar string) (string, error) 
 
 // AddFabricAPI installs Fabric API in an instance that lacks it.
 func (l *Launcher) AddFabricAPI(ctx context.Context, inst instance.Instance) error {
-	if hasFabricMod(l.Dirs.GameDir(inst.ID), "fabric-api") {
+	// The player may have put it there by hand, and the game does not start with two of the same.
+	if content.ModIDs(l.Dirs.GameDir(inst.ID), inst.Loader)["fabric-api"] != "" {
 		return nil
 	}
 	if _, err := l.Content.Add(ctx, inst, fabricAPI, modsearch.TypeMod); err != nil {
 		return fmt.Errorf("Fabric API: %w", err)
 	}
 	return nil
-}
-
-// hasFabricMod looks inside the jars: the player may have put the mod there by
-// hand, and the game does not start with two of the same.
-func hasFabricMod(gameDir, id string) bool {
-	files, _ := content.ListFiles(gameDir, "mods", ".jar")
-	return slices.ContainsFunc(files, func(f content.FileEntry) bool {
-		r, err := zip.OpenReader(filepath.Join(gameDir, "mods", f.Name))
-		if err != nil {
-			return false
-		}
-		defer r.Close()
-		raw, err := fs.ReadFile(r, "fabric.mod.json")
-		var mod struct {
-			ID string `json:"id"`
-		}
-		return err == nil && json.Unmarshal(raw, &mod) == nil && mod.ID == id
-	})
 }
 
 // prepareModTest gives a mod's test instance its world and puts the mod's

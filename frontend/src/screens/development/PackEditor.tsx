@@ -38,7 +38,6 @@ export default function PackEditor({ id, texture }: { id: string; texture?: stri
   const [pack, setPack] = useState<TexturePack>()
   const [textures, setTextures] = useState<PackTexture[] | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
-  const [stamps, setStamps] = useState<Record<string, number>>({})
   const [filter, setFilter] = useState<Filter>({ group: 'item', text: '', changed: false })
   const [browsing, setBrowsing] = useState(() => window.innerWidth >= WIDE)
   const [dialog, setDialog] = useState<Dialogs>(null)
@@ -47,8 +46,8 @@ export default function PackEditor({ id, texture }: { id: string; texture?: stri
   const [busy, setBusy] = useState<'play' | 'update' | 'export' | null>(null)
 
   const tex = useTexture(pack, useCallback((path, edited, size) => {
-    setStamps((s) => ({ ...s, [path]: Date.now() }))
-    setTextures((all) => all && (all.some((x) => x.path === path) ? all.map((x) => (x.path === path ? { ...x, edited, w: size.w, h: size.h } : x)) : [...all, { path, edited, ...size }]))
+    const now = { edited, w: size.w, h: size.h, changed: Date.now() }
+    setTextures((all) => all && (all.some((x) => x.path === path) ? all.map((x) => (x.path === path ? { ...x, ...now } : x)) : [...all, { path, ...now }]))
   }, []))
 
   // The tool, colors and options stay when another texture opens; a selection belongs to its picture.
@@ -126,10 +125,11 @@ export default function PackEditor({ id, texture }: { id: string; texture?: stri
   }
   return (
     <main className="flex flex-col gap-3 pl-6 pr-6 pb-5 overflow-hidden!">
-      <header className="flex items-center gap-3 min-w-0">
-        <BackButton inner="px-0! pl-2! max-[1099px]:[&_.truncate]:max-w-44" />
+      {/* Its own width decides what fits: the sidebar takes 68 or 232 pixels of the window's. */}
+      <header className="@container flex items-center gap-3 min-w-0">
+        <BackButton inner="px-0! pl-2! @max-[1039px]:[&_.truncate]:max-w-44" />
         <button type="button" title={d.settings} onClick={() => setDialog('settings')} className="min-w-0 flex items-center gap-2 bg-transparent cursor-pointer hover:text-primary-hover"><span className="font-display text-xl truncate">{pack.name}</span></button>
-        <span className="hidden min-[1100px]:block"><VersionTag versions={[pack.version]} /></span>
+        <span className="hidden @min-[1040px]:block"><VersionTag versions={[pack.version]} /></span>
         <span className="flex-1" />
         <Button variant="ghost" size="sm" onClick={async () => { await tex.flush(); setDialog('versions') }}><History size={14} />{d.versions.title}</Button>
         <Button variant="secondary" size="sm" title={d.downloadHint} loading={busy === 'export'} disabled={!!busy} onClick={download}><span className="flex text-primary-hover"><Download size={13} /></span>{d.download}</Button>
@@ -140,23 +140,23 @@ export default function PackEditor({ id, texture }: { id: string; texture?: stri
       {(error ?? tex.error) && <ErrorMessage message={(error ?? tex.error)!} onDismiss={() => { setError(null); tex.setError(null) }} />}
 
       {texture && tex.path && tex.doc
-        ? <Workspace pack={pack} textures={textures} tex={tex} painter={painter} stamps={stamps} onOpen={openTexture} onSize={() => setDialog('size')} onReset={() => setDialog('reset')} browsing={browsing} onBrowse={() => setBrowsing(!browsing)}
-            browser={browsing && <TextureBrowser column pack={pack} textures={textures} stamps={stamps} filter={filter} onFilter={setFilter} open={tex.path} onOpen={openFromList} />} onError={setError} />
+        ? <Workspace pack={pack} textures={textures} tex={tex} painter={painter} onOpen={openTexture} onSize={() => setDialog('size')} onReset={() => setDialog('reset')} browsing={browsing} onBrowse={() => setBrowsing(!browsing)}
+            browser={browsing && <TextureBrowser column pack={pack} textures={textures} filter={filter} onFilter={setFilter} open={tex.path} onOpen={openFromList} />} onError={setError} />
         : <div className="flex-1 min-h-0 flex flex-col gap-3 px-2">
             <div className="flex items-center justify-between gap-4">
               <h3 className="m-0">{d.pickTitle}</h3>
-              <Button variant="ghost" size="sm" onClick={() => openTexture('pack.png')}><img src={textureURL(id, 'pack.png', stamps['pack.png'] ?? pack.updatedAt)} alt="" className="w-5 h-5 object-contain [image-rendering:pixelated]" onError={(x) => { x.currentTarget.style.display = 'none' }} />{d.icon}</Button>
+              <Button variant="ghost" size="sm" onClick={() => openTexture('pack.png')}><img src={textureURL(id, 'pack.png', textures.find((x) => x.path === 'pack.png')?.changed)} alt="" className="w-5 h-5 object-contain [image-rendering:pixelated]" onError={(x) => { x.currentTarget.style.display = 'none' }} />{d.icon}</Button>
             </div>
-            <div className="flex-1 min-h-0 grid"><TextureBrowser pack={pack} textures={textures} stamps={stamps} filter={filter} onFilter={setFilter} open={last.current} onOpen={openTexture} /></div>
+            <div className="flex-1 min-h-0 grid"><TextureBrowser pack={pack} textures={textures} filter={filter} onFilter={setFilter} open={last.current} onOpen={openTexture} /></div>
           </div>}
 
       {/* Over the picture while one is open: beside it are the options, and under it the zoom. */}
       {note && <StatusMessage kind="success" className={`fixed z-60 w-88 ${texture ? 'bottom-20 right-72 min-[1100px]:right-82' : 'bottom-5 right-8'}`} headline={note.headline} detail={note.action && <span className="block mt-2">{note.action}</span>} onDismiss={() => setNote(null)} />}
-      {dialog === 'versions' && <VersionsDialog pack={pack} onClose={() => setDialog(null)} onRestored={async () => { setDialog(null); setNote({ headline: d.versions.restored }); setStamps({}); await load(); if (tex.path) tex.open(tex.path) }} />}
+      {dialog === 'versions' && <VersionsDialog pack={pack} onClose={() => setDialog(null)} onRestored={async () => { setDialog(null); setNote({ headline: d.versions.restored }); await load(); if (tex.path) tex.open(tex.path) }} />}
       {dialog === 'settings' && <PackForm pack={pack} onClose={() => setDialog(null)} onDone={(p) => { setPack(p); setDialog(null) }} />}
       {dialog === 'size' && tex.path && tex.doc && <SizeDialog pack={id} path={tex.path} w={tex.doc.w} h={tex.doc.h} onClose={() => setDialog(null)} onPick={(w, h) => { tex.commit(resizeDoc(tex.base()!, w, h)); setDialog(null) }} />}
       {dialog === 'reset' && tex.path && <ConfirmDialog danger title={e.resetTitle} body={fmt(e.resetBody, { name: pretty(tex.path) })} confirmLabel={e.resetConfirm} onClose={() => setDialog(null)}
-        onConfirm={async () => { const path = tex.path!; setDialog(null); await tex.flush(); try { await api.ResetTexture(id, path); setTextures(await api.OpenTexturePack(id)); setStamps((s) => ({ ...s, [path]: Date.now() })); await tex.open(path) } catch (x) { setError(messageOf(x)) } }} />}
+        onConfirm={async () => { const path = tex.path!; setDialog(null); await tex.flush(); try { await api.ResetTexture(id, path); setTextures(await api.OpenTexturePack(id)); await tex.open(path) } catch (x) { setError(messageOf(x)) } }} />}
     </main>
   )
 }

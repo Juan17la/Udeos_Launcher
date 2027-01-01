@@ -41,7 +41,7 @@ export default function EditInstanceDialog({ inst, onClose }: { inst: Instance; 
       <div className="flex flex-col gap-4">
         <div>
           <Label htmlFor="edit-name">{t.create.name}</Label>
-          <Input id="edit-name" type="text" value={name} maxLength={INSTANCE_NAME.maxLength} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save() }} />
+          <Input id="edit-name" type="text" value={name} maxLength={INSTANCE_NAME.maxLength} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save() }} />
         </div>
         <div>
           <Label>{t.create.icon}</Label>

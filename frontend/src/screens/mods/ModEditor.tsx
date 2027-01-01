@@ -20,6 +20,7 @@ import { craftedFrom, madeFrom, SHAPES, type ShapeKind } from '../../utils/shape
 import { encodeAway } from '../../utils/encodeAway'
 import { overPainted, readPicture, toPNG } from '../../utils/picture'
 import { intoView } from '../../utils/scroll'
+import { saveOnClose } from '../../utils/unsaved'
 import type { EditorList, GameItem, Instance, MadeGui, MadeModel, ModBuild, ModElement, ModElementKind, ModInfo, ModProblem, ModProject, ModSpot } from '../../api/types'
 import { lastSave } from '../development/useTexture'
 import { build, building, cancelBuild, outcome } from '../../state/modBuild'
@@ -35,6 +36,9 @@ const KINDS: ModElementKind[] = ['block', 'item', 'mob', 'gui', 'recipe']
 const CODE = '#code'
 /** What was open in each mod, so coming back from a model lands on the block it is for. */
 const lastOpen = new Map<string, string>()
+
+/** In the order the backend lists them in, so nothing moves when the mod is read again. */
+const byId = (elements: ModElement[]) => elements.sort((a, b) => (a.id < b.id ? -1 : 1))
 
 /** A picture from the player's device, brought down to what the game shows. */
 async function smallPNG(url: string, max: number): Promise<string> {
@@ -114,7 +118,7 @@ export default function ModEditor({ id }: { id: string }) {
     })
     return chain.current
   }, [id, refresh])
-  useEffect(() => () => { flush() }, [flush])
+  useEffect(() => { const off = saveOnClose(flush); return () => { off(); flush() } }, [flush])
   const change = (e: ModElement) => {
     setMod((cur) => cur && { ...cur, elements: cur.elements.map((x) => (x.id === e.id ? e : x)) })
     pending.current.set(e.id, e); clearTimeout(timer.current); timer.current = setTimeout(flush, 500)
@@ -126,7 +130,7 @@ export default function ModEditor({ id }: { id: string }) {
       const el = freeId(idFrom(name) || 'gui', mod!.elements.map((e) => e.id))
       const e = { ...await api.AddModElement(id, 'gui', el, name), gui }
       await api.SaveModElement(id, e)
-      setMod((cur) => cur && { ...cur, elements: [...cur.elements, e] }); setGuiLibrary(await api.ListGuis())
+      setMod((cur) => cur && { ...cur, elements: byId([...cur.elements, e]) }); setGuiLibrary(await api.ListGuis())
       return el
     } catch (x) { setError(messageOf(x)); return null }
   }
@@ -144,7 +148,7 @@ export default function ModEditor({ id }: { id: string }) {
         if (recipes) await add('recipe', el, name, () => ({ recipe: craftedFrom(`${mod!.modId}:${of.id}`, k, `${mod!.modId}:${el}`) }))
       }
     } catch (x) { setError(messageOf(x)) }
-    setMod((cur) => cur && { ...cur, elements: [...cur.elements, ...made] }); await refresh()
+    setMod((cur) => cur && { ...cur, elements: byId([...cur.elements, ...made]) }); await refresh()
   }
   const element = mod?.elements.find((e) => e.id === open) ?? null
 
@@ -202,13 +206,14 @@ export default function ModEditor({ id }: { id: string }) {
   )
   return (
     <main className="flex flex-col gap-3 pl-6 pr-6 pb-5 overflow-hidden!">
-      <header className="flex items-center gap-3 min-w-0">
+      {/* Its own width decides what fits: the sidebar takes 68 or 232 pixels of the window's. */}
+      <header className="@container flex items-center gap-3 min-w-0">
         <BackButton inner="px-0! pl-2!" />
         <button type="button" title={m.info.title} onClick={() => setDialog('info')} className="min-w-0 bg-transparent cursor-pointer hover:text-primary-hover"><span className="block font-display text-xl truncate">{mod.name}</span></button>
-        <span className="hidden min-[1100px]:inline-flex tag bg-tag-gray">{fmt(m.platform, { version: mod.minecraft })}</span>
+        <span className="hidden @min-[880px]:inline-flex tag bg-tag-gray">{fmt(m.platform, { version: mod.minecraft })}</span>
         <span className="flex-1" />
-        <Button variant="ghost" size="sm" disabled={!mod.trusted} title={m.code.openAll} onClick={() => openCode()}><Code size={14} /><span className="max-[1099px]:hidden">{m.code.openAll}</span></Button>
-        <Button variant="ghost" size="sm" title={m.folder} onClick={() => api.OpenModFolder(id)}><Folder size={13} /><span className="max-[1099px]:hidden">{m.folder}</span></Button>
+        <Button variant="ghost" size="sm" disabled={!mod.trusted} title={m.code.openAll} onClick={() => openCode()}><Code size={14} /><span className="hidden @min-[1040px]:inline">{m.code.openAll}</span></Button>
+        <Button variant="ghost" size="sm" title={m.folder} onClick={() => api.OpenModFolder(id)}><Folder size={13} /><span className="hidden @min-[1040px]:inline">{m.folder}</span></Button>
         {mine ? <span className="flex items-center gap-3" role="status"><span className="w-52 flex flex-col gap-1.5"><span className="flex justify-between text-xs"><span>{m.steps[mine.step]}…</span>{mine.percent >= 0 && <span className="font-mono">{mine.percent}%</span>}</span><ProgressBar value={mine.percent >= 0 ? mine.percent : undefined} label={m.steps[mine.step]} /></span><Button variant="idle" size="sm" onClick={cancelBuild}>{t.common.cancel}</Button></span>
           : launching ? <LaunchStrip id={inst.id} compact className="w-56" /> : <>
             <span className="flex" title={off}><Button variant="secondary" size="sm" disabled={!!busy || !mod.trusted} title={off} onClick={() => { flush(); setDialog('export') }}><span className="flex text-primary-hover"><Download size={13} /></span>{m.export}</Button></span>
@@ -273,7 +278,7 @@ function Exported({ path, version, onAdded, onError }: { path: string; version: 
   const add = async (i: Instance) => {
     setAdding(i.id)
     try {
-      await api.AddMod(i.id, path)
+      await api.AddOwnMod(i.id, path)
       const has = await api.AddFabricAPI(i.id).then(() => true, () => false)
       await refreshInstances(); onAdded(i.name, has)
     } catch (e) { onError(messageOf(e)) } finally { setAdding('') }

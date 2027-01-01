@@ -45,7 +45,7 @@ let saved: Saved | null = null
  *  instance shows as Added. Either way nothing is fetched per card: the
  *  compatibility check happens once, when Add is actually clicked. */
 export default function Search({ instanceId, type: initialType, prefill }: Props) {
-  const { t, go, instances, servers, cameBack } = useApp()
+  const { t, language, go, instances, servers, cameBack } = useApp()
   const [init] = useState(() => (cameBack && saved?.instanceId === instanceId ? saved : null))
   // Where the filters start: what the player left (Back), else the AI page's search ("See all"), else nothing.
   const seed = init ?? (prefill ? { type: prefill.type, text: prefill.query, gameVersion: prefill.gameVersion, loader: prefill.loader, sortBy: prefill.sort, categories: prefill.categories } : null)
@@ -181,7 +181,7 @@ export default function Search({ instanceId, type: initialType, prefill }: Props
           "Searching" in the count line (a loader block above the grid pushed it down and back up). The line always holds its row. */}
       <div className="flex items-center justify-between gap-4">
         <p className="m-0 flex items-center gap-2 text-[13px] text-muted" role="status" aria-live="polite">
-          {skeletons ? null : slow ? <><Spinner />{t.search.searching}</> : page && page.total > 0 && fmt(t.search.showing, { from: (pageIndex * PAGE_SIZE + 1).toLocaleString(), to: Math.min((pageIndex + 1) * PAGE_SIZE, page.total).toLocaleString(), total: page.total.toLocaleString() })}
+          {skeletons ? null : slow ? <><Spinner />{t.search.searching}</> : page && page.total > 0 && fmt(t.search.showing, { from: (pageIndex * PAGE_SIZE + 1).toLocaleString(language), to: Math.min((pageIndex + 1) * PAGE_SIZE, page.total).toLocaleString(language), total: page.total.toLocaleString(language) })}
         </p>
         <Select className="w-48 flex-none" aria-label={t.search.sortBy} title={t.search.sortBy} value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
           {SORTS.map((k) => <option key={k} value={k}>{t.search.sort[k]}</option>)}

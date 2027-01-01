@@ -24,9 +24,14 @@ public class ModMobRenderer<T extends ModMob> extends MobRenderer<T, ModMobState
 
 	/** Once for each mob, when the game starts. */
 	public static <T extends ModMob> void register(EntityType<T> type, String name, float shadow, ModelLayerRegistry.TexturedLayerDefinitionProvider shape, Map<String, AnimationDefinition> animations, String idle, String walk, String... looks) {
+		register(type, name, false, shadow, shape, animations, idle, walk, looks);
+	}
+
+	/** seeThrough: its picture has colors that can be seen through. */
+	public static <T extends ModMob> void register(EntityType<T> type, String name, boolean seeThrough, float shadow, ModelLayerRegistry.TexturedLayerDefinitionProvider shape, Map<String, AnimationDefinition> animations, String idle, String walk, String... looks) {
 		ModelLayerLocation layer = new ModelLayerLocation(Identifier.fromNamespaceAndPath("MODID", name), "main");
 		ModelLayerRegistry.registerModelLayer(layer, shape);
-		EntityRendererRegistry.register(type, context -> new ModMobRenderer<T>(context, new ModMobModel(context.bakeLayer(layer), animations, idle, walk, looks), shadow, Identifier.fromNamespaceAndPath("MODID", "textures/entity/" + name + ".png"), animations.size()));
+		EntityRendererRegistry.register(type, context -> new ModMobRenderer<T>(context, new ModMobModel(context.bakeLayer(layer), seeThrough, animations, idle, walk, looks), shadow, Identifier.fromNamespaceAndPath("MODID", "textures/entity/" + name + ".png"), animations.size()));
 	}
 
 	@Override
@@ -38,6 +43,8 @@ public class ModMobRenderer<T extends ModMob> extends MobRenderer<T, ModMobState
 	public void extractRenderState(T mob, ModMobState state, float partialTick) {
 		super.extractRenderState(mob, state, partialTick);
 		for (int i = 0; i < state.playing.length; i++) state.playing[i].copyFrom(mob.playing[i]);
+		state.dying = mob.isDeadOrDying();
+		if (mob.deathTicks() > 0) state.deathTime = 0; // its animation shows it, in the place of the game's fall on its side
 	}
 
 	@Override

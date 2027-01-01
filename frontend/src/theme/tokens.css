@@ -216,10 +216,11 @@ code, kbd, samp, pre { font-family: var(--font-mono); font-size: 0.92em; }
 input, textarea { caret-color: var(--color-primary); }
 .tnum, .tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* Scrollbars wear the palette: a thin square thumb, only visible on its track. */
-@layer base { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-text) 22%, transparent) transparent; } }
+/* Scrollbars wear the palette: a thin square thumb, only visible on its track. Never with
+   scrollbar-width or scrollbar-color (but none): they turn these rules off, and WebKitGTK then lays its own
+   bar over the content, where it takes the presses meant for the last 20px of a slider or a row. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-text) 20%, transparent); border: 3px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-text) 34%, transparent); background-clip: content-box; border: 3px solid transparent; }
 

@@ -30,7 +30,7 @@ export default function GameTextureDialog({ blocks, onPick, onFile, onClose }: {
       <div className="flex flex-col gap-3">
         <p className="m-0 text-xs text-muted">{onFile ? e.texture.hint : e.gameHint}</p>
         <div className="flex gap-2.5">
-          <div className="flex-1 min-w-0"><Input autoFocus icon={<Search />} aria-label={e.gameSearch} placeholder={e.gameSearch} value={text} onChange={(x) => setText(x.target.value)} /></div>
+          <div className="flex-1 min-w-0"><Input autoFocus role="searchbox" icon={<Search />} aria-label={e.gameSearch} placeholder={e.gameSearch} value={text} onChange={(x) => setText(x.target.value)} /></div>
           {onFile && <Button variant="secondary" className="flex-none" onClick={onFile}><ImageIcon size={15} />{e.texture.file}</Button>}
         </div>
         {error && <ErrorMessage message={error} />}

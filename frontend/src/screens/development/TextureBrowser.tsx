@@ -18,8 +18,8 @@ export const groupOf = (path: string): Group => {
 }
 
 /** Every texture of the game as the pack has it. It fills whatever it is given: the whole page before a texture is open, a column beside the canvas after. */
-export default memo(function TextureBrowser({ pack, textures, stamps, filter, onFilter, open, onOpen, column }: {
-  pack: TexturePack; textures: PackTexture[]; stamps: Record<string, number>; filter: Filter; onFilter: (f: Filter) => void
+export default memo(function TextureBrowser({ pack, textures, filter, onFilter, open, onOpen, column }: {
+  pack: TexturePack; textures: PackTexture[]; filter: Filter; onFilter: (f: Filter) => void
   open: string | null; onOpen: (path: string) => void; column?: boolean
 }) {
   const { t } = useApp()
@@ -49,7 +49,7 @@ export default memo(function TextureBrowser({ pack, textures, stamps, filter, on
               <button type="button" title={x.path.split('/textures/')[1] ?? x.path} aria-current={x.path === open || undefined} onClick={() => onOpen(x.path)}
                 // content-visibility cuts off what is outside the cell, so the focus ring lies on the tile's own line.
                 className={`relative flex flex-col items-center gap-1.5 w-full p-2 focus-visible:outline-offset-0! edged cursor-pointer transition-colors ${x.path === open ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}>
-                <img src={textureURL(pack.id, x.path, stamps[x.path] ?? pack.updatedAt)} alt="" loading="lazy" decoding="async"
+                <img src={textureURL(pack.id, x.path, x.changed)} alt="" loading="lazy" decoding="async"
                   className={`${column ? 'w-10 h-10' : 'w-16 h-16'} [image-rendering:pixelated] ${x.animated ? 'object-cover object-top' : 'object-contain'}`} />
                 <span className={`w-full truncate text-center text-[11px] ${x.path === open ? '' : 'text-muted'}`}>{x.name}</span>
                 {x.edited && <span className="absolute top-1 right-1 w-2 h-2 bg-gold" title={d.onlyChanged} />}

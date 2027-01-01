@@ -167,7 +167,9 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 	one.Interactable, one.Events = true, []Event{open,
 		{On: "redstoneOn", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}, {On: "redstoneOff", Do: []Step{{Is: "add", Number: "pulses", N: 10}}},
 		{On: "timer", Seconds: 1, If: []Step{{Is: "number", Number: "seconds", Mode: "less", N: 3}, {Is: "number", Number: "is_on", Mode: "same", N: 1, Not: true}}, Do: []Step{{Is: "add", Number: "seconds", N: 1}}},
-		{On: "step", Do: []Step{{Is: "add", Number: "steps", N: 1}, {Is: "hurt", Them: true, N: 1}}}}
+		{On: "step", Do: []Step{{Is: "add", Number: "steps", N: 1}, {Is: "hurt", Them: true, N: 1}}},
+		{On: "attack", If: []Step{{Is: "number", Number: "mana", Mode: "more", N: 19}}, Do: []Step{{Is: "add", Number: "mana", N: -20}}},
+		{On: "attack", If: []Step{{Is: "number", Number: "mana", Mode: "more", N: 19, Not: true}}, Do: []Step{{Is: "add", Number: "poor", N: 1}}}}
 	if err := s.SaveElement(m.ID, one); err != nil {
 		t.Fatal(err)
 	}
@@ -287,6 +289,10 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		}
 		e.Events = append(e.Events, Event{On: "use", Do: []Step{{Is: "openGui", Gui: "press"}}}, Event{On: "hit", Do: []Step{{Is: "effect", Them: true, ID: "minecraft:glowing", N: 5, M: 1}}})
 	})
+	add("item", "staff", func(e *Element) {
+		e.Picture, e.Durability, e.Stack, e.Interactable = "assets/minecraft/textures/item/stick.png", 3, 1, true
+		e.Events = []Event{{On: "use", If: []Step{{Is: "sneaking", Not: true}}, Do: []Step{{Is: "particles", ID: "minecraft:heart", N: 5}}}, {On: "useBlock", Do: []Step{{Is: "particles", ID: "minecraft:heart", N: 5}}}, {On: "useMob", Do: []Step{{Is: "heal", Them: true, N: 1}}}}
+	})
 	// The mob of the editor's own test (frontend/tests/mob.test.ts), as one that fights, one that flies and one that swims.
 	shape, fixture := work("mob"), probe(t)
 	shape.Baked.Mob = &fixture.Mob
@@ -303,12 +309,21 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		tell := func(on string, n float64) Event {
 			return Event{On: on, Do: []Step{{Is: "setBlock", Block: "minecraft:gold_block", Where: "below"}, {Is: "animate", Animation: "attack"}, {Is: "drop", Item: "minecraft:stick", N: n}}}
 		}
-		e.Events = []Event{tell("use", 1), tell("hurt", 2), tell("dies", 3), tell("appears", 4), tell("attacks", 5), {On: "use", Do: []Step{{Is: "wait", N: 1}, {Is: "effect", ID: "minecraft:glowing", Them: true, N: 5, M: 1}, {Is: "animate", Animation: "walk"}}}}
+		e.Events = []Event{tell("use", 1), tell("hurt", 2), tell("dies", 3), tell("appears", 4), tell("attacks", 5), {On: "use", Do: []Step{{Is: "wait", N: 1}, {Is: "effect", ID: "minecraft:glowing", Them: true, N: 5, M: 1}, {Is: "animate", Animation: "walk"}, {Is: "wait", N: 1}, {Is: "stopAnimation"}}}}
 	})
 	mob("wisp", func(e *Element) {
 		e.Mob.Moves, e.Mob.Light, e.Mob.Width, e.Mob.Biomes = "fly", "day", 0.5, []string{"plains"}
 	})
 	mob("carp", func(e *Element) { e.Mob.Moves, e.Tab, e.Mob.Does = "swim", "spawn_eggs", []string{"wander", "defend"} })
+	mob("pike", func(e *Element) { e.Mob.Moves, e.Mob.Does = "swim", []string{"attack"} })
+	// One that can be seen through, takes two seconds to die, and only answers to who has a golden apple.
+	shape.PNG, shape.Baked.Mob = picOf(100), &models.Mob{Sheet: fixture.Mob.Sheet, Width: fixture.Mob.Width, Height: fixture.Mob.Height, Bones: fixture.Mob.Bones, Animations: append(slices.Clone(fixture.Mob.Animations), models.Animation{Name: "death", Seconds: 2})}
+	if made, err = lib.Create("New", "Ghost", shape); err != nil {
+		t.Fatal(err)
+	}
+	mob("ghost", func(e *Element) {
+		e.Interactable, e.Events = true, []Event{{On: "use", If: []Step{{Is: "holding", Item: "minecraft:golden_apple"}, {Is: "chance", N: 100}}, Do: []Step{{Is: "summon", ID: "ruby_mod:wisp", Where: "above"}, {Is: "give", Item: "ruby_mod:wisp_spawn_egg", N: 1}}}}
+	})
 	for what, k := range gears {
 		item("ruby_"+what, func(e *Element) {
 			e.Picture, e.Durability, e.Stack, e.Tab = "assets/minecraft/textures/item/iron_ingot.png", 321, 1, "combat"
@@ -926,6 +941,114 @@ func TestRenamedPieces(t *testing.T) {
 	}
 }
 
+// What plays an animation goes on with it when it is called something else in the library, and says once which one it misses.
+func TestRenamedAnimations(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	find := func() Element {
+		all, err := s.Elements(m.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all[slices.IndexFunc(all, func(e Element) bool { return e.ID == "golem" })]
+	}
+	// As the editor keeps them: those on the list have this number and turn a group this much.
+	save := func(all ...animation) {
+		t.Helper()
+		lib, err := s.Models.Get(find().Model)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mob := *lib.Baked.Mob
+		mob.Animations = []models.Animation{{Name: "walk", Seconds: 1, Loop: true}}
+		for _, a := range all {
+			mob.Animations = append(mob.Animations, models.Animation{Name: a.Name, Seconds: 1})
+		}
+		lib.Shape, _ = json.Marshal(map[string]any{"animations": all})
+		lib.Baked.Mob = &mob
+		if err := s.Models.Save(lib.ID, lib.Work); err != nil {
+			t.Fatal(err)
+		}
+	}
+	named := func(id int, name string, turn float64) animation {
+		return animation{ID: id, Name: name, Keys: map[string]map[string][]models.Key{"1": {"turn": {{T: 0, V: [3]float64{turn}}, {T: 1}}}}}
+	}
+	check := func(why string, want ...Problem) {
+		t.Helper()
+		if p, err := s.Problems(m.ID); err != nil || !slices.Equal(p, want) {
+			t.Errorf("%s: %v, %v", why, p, err)
+		}
+	}
+	save(named(1, "attack", 30), named(2, "dance", 60))
+	check("before")
+	save(named(1, "dance", 30), named(2, "bite", 60)) // one takes the name of the other
+	check("after renaming")
+	e := find()
+	if e.Events[0].Do[1].Animation != "dance" || e.Mob.Plays["hurt"] != "dance" || e.Mob.Plays["idle"] != "-" {
+		t.Errorf("%+v, %v", e.Events[0].Do[1], e.Mob.Plays)
+	}
+	generate(t, s, m)
+	// Deleted: another one that has its number now is not the same one.
+	save(named(1, "jump", 5), named(2, "bite", 60))
+	check("after deleting it", Problem{"golem", "animation", "dance"}, Problem{"golem", "eventAnimation", "dance"})
+}
+
+// The mod's own mobs can be summoned and their eggs used like any item, until they are gone.
+func TestOwnMobsInEvents(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	generate(t, s, m)
+	if err := s.DeleteElement(m.ID, "wisp"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s.Problems(m.ID); !slices.Equal(p, []Problem{{"ghost", "gone", "wisp"}, {"ghost", "gone", "wisp_spawn_egg"}}) {
+		t.Errorf("without the wisp: %v", p)
+	}
+}
+
+// What events do is in the game's own methods, and how is tried in the game (build_test.go). This is what only the player's side sees.
+func TestEventCode(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	generate(t, s, m)
+	all := files(t, filepath.Join(s.Dir(m.ID), "src", "generated", "java", "com", "_new", "ruby_mod"))
+	for name, want := range map[string]string{
+		"item/StaffItemBase.java": `execute at @s anchored eyes positioned ^ ^ ^1.5 run particle minecraft:heart`, // used in the air, in front of the eyes
+		"mob/GhostMobBase.java":   `if (!(player.isHolding(Event.item("minecraft:golden_apple")))) return super.mobInteract(player, hand);`,
+		"mob/GolemMobBase.java":   "\t\t}\n\t\treturn InteractionResult.SUCCESS;", // always answers
+		"mob/MobClient.java":      `register(ModMobs.GHOST, "ghost", true, `,
+	} {
+		if !strings.Contains(all[name], want) {
+			t.Errorf("%s has no %s:\n%s", name, want, all[name])
+		}
+	}
+	if staff := all["item/StaffItemBase.java"]; !strings.Contains(staff, `"particle minecraft:heart ~ ~0.5 ~`) {
+		t.Errorf("used on a block, particles are at the block:\n%s", staff)
+	}
+	if strings.Contains(all["mob/MobClient.java"], `"golem", true`) {
+		t.Error("the golem's picture is solid")
+	}
+	// One button's events, another's between them: all are asked before the first one runs.
+	more := func(not bool) []Step { return []Step{{Is: "number", Number: "mana", Mode: "more", N: 19, Not: not}} }
+	got := whenEach([]Event{{On: "pressed", Piece: "a", If: more(false), Do: []Step{{Is: "set", Number: "mana"}}}, {On: "opened"}, {On: "pressed", Piece: "b", Do: []Step{{Is: "closeGui"}}}, {On: "pressed", Piece: "a", If: more(true), Do: []Step{{Is: "wait", N: 1}, {Is: "closeGui"}}}},
+		"pressed", "", "", func(ev Event) string { return "button.equals(" + q(ev.Piece) + ")" })
+	want := `boolean when1 = button.equals("a") && event.number("mana") > 19;
+boolean when2 = button.equals("b");
+boolean when3 = button.equals("a") && !(event.number("mana") > 19);
+if (when1) {
+	event.set("mana", 0);
+}
+if (when2) {
+	event.closeGui();
+}
+if (when3) {
+	event.later(20, () -> {
+		event.closeGui();
+	});
+}
+`
+	if got != want {
+		t.Errorf("got\n%s", got)
+	}
+}
+
 // Every GUI has pictures of its own, whatever the others are called.
 func TestGuiPictures(t *testing.T) {
 	s, m := sample(t, t.TempDir())
@@ -1070,6 +1193,7 @@ func TestMobsAndGear(t *testing.T) {
 	// What a mob and armor still need.
 	golem, wisp, helmet := find("golem"), find("wisp"), find("ruby_boots")
 	golem.Mob.Plays["attack"], golem.Mob.Follow, golem.Mob.Drops[1].Item, golem.Events[0].Do[1].Animation = "gone", "", "", "gone"
+	golem.Events[1].Do[1].Animation = "gone" // twice, and told once
 	block, _ := s.Models.Create("New", "Block", work("block", models.Part{}))
 	wisp.Model, helmet.Gear.Worn = block.ID, "own"
 	for _, e := range []Element{golem, wisp, helmet} {
@@ -1081,7 +1205,7 @@ func TestMobsAndGear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []Problem{{"golem", "animation", "gone"}, {"golem", "follow", ""}, {"golem", "drop", ""}, {"golem", "eventAnimation", "1"}, {"wisp", "modelKind", "Block"}, {"ruby_boots", "worn", ""}} {
+	for _, want := range []Problem{{"golem", "animation", "gone"}, {"golem", "follow", ""}, {"golem", "drop", ""}, {"golem", "eventAnimation", "gone"}, {"wisp", "modelKind", "Block"}, {"ruby_boots", "worn", ""}} {
 		if !slices.Contains(got, want) {
 			t.Errorf("no %v in %v", want, got)
 		}
