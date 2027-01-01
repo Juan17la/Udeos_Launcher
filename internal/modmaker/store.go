@@ -19,6 +19,8 @@ import (
 	"sync"
 	"time"
 
+	"udeos/launcher/internal/guis"
+	"udeos/launcher/internal/library"
 	"udeos/launcher/internal/models"
 	"udeos/launcher/internal/texpack"
 )
@@ -38,8 +40,9 @@ const (
 //	<id>/udeos.json      this
 //	<id>/elements/       one file per block, item and recipe
 //	<id>/pictures/       flat pictures of items, and the editor's layers
-//	<id>/models/         the last copy of each model it uses
+//	<id>/models/, guis/  the last copy of each model and GUI it uses
 //	<id>/src/generated/  written on every build
+//	<id>/generated.json  what was written there, to notice changes made by hand
 //	<id>/src/main/       the creator's: a file is made once and never touched again
 type Project struct {
 	Name        string    `json:"name"`
@@ -72,10 +75,10 @@ type Mod struct {
 	Local
 }
 
-// Element is a block, an item or a recipe. Only the fields of its kind are used.
+// Element is a block, an item, a mob, a recipe or a GUI. Only the fields of its kind are used.
 type Element struct {
 	ID    string            `json:"id"`   // its name in the game's files, such as ruby_crate
-	Kind  string            `json:"kind"` // block | item | recipe
+	Kind  string            `json:"kind"` // block | item | mob | recipe | gui
 	Names map[string]string `json:"names"`
 	Tab   string            `json:"tab"` // creative tab: one of the game's, "own" or "" for none
 
@@ -101,8 +104,19 @@ type Element struct {
 	Saturation float64 `json:"saturation"`
 	AlwaysEat  bool    `json:"alwaysEat"`
 	Fuel       int     `json:"fuel"` // seconds it burns, 0 = does not
+	Gear       Gear    `json:"gear"`
+
+	Mob Mob `json:"mob"`
 
 	Recipe Recipe `json:"recipe"`
+
+	// GUIs. Gui is the id in the GUI library; Links says which stored number a bar or switch shows, when it is not its own name.
+	Gui   string            `json:"gui"`
+	Links map[string]string `json:"links"`
+
+	// Events run while the element is Interactable (a GUI always is).
+	Interactable bool    `json:"interactable"`
+	Events       []Event `json:"events"`
 }
 
 // Drop is what a block leaves behind.
@@ -128,16 +142,18 @@ type Store struct {
 	dir string
 	// Models is the player's model library.
 	Models *models.Store
-	mu     sync.Mutex
-	local  map[string]Local
+	// Guis is the player's GUI library.
+	Guis  *guis.Store
+	mu    sync.Mutex
+	local map[string]Local
 }
 
 // ErrNotFound is returned for unknown ids.
 var ErrNotFound = errors.New("mod not found")
 
 // Open reads what is known about every project.
-func Open(dir string, lib *models.Store) (*Store, error) {
-	s := &Store{dir: dir, Models: lib, local: map[string]Local{}}
+func Open(dir string, lib *models.Store, screens *guis.Store) (*Store, error) {
+	s := &Store{dir: dir, Models: lib, Guis: screens, local: map[string]Local{}}
 	raw, err := os.ReadFile(s.localFile())
 	if errors.Is(err, fs.ErrNotExist) {
 		return s, nil
@@ -377,6 +393,8 @@ var (
 	idRe      = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
 	packageRe = regexp.MustCompile(`^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){1,4}$`)
 	versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9]+)?([-+][0-9A-Za-z.]+)?$`)
+	numberRe  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,30}$`)
+	slotRe    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}/[a-z][a-z0-9_]{0,30}$`)
 	refRe     = regexp.MustCompile(`^[a-z0-9_.-]+:[a-z0-9_./-]+$`)
 	localeRe  = regexp.MustCompile(`^[a-z]{2,3}_[a-z]{2,4}$`)
 )
@@ -455,7 +473,7 @@ func (s *Store) Elements(id string) ([]Element, error) {
 // AddElement puts a new block, item or recipe in the mod, with sensible values.
 func (s *Store) AddElement(id, kind, el, name string) (Element, error) {
 	e := Element{ID: el, Kind: kind, Names: map[string]string{"en_us": strings.TrimSpace(name)}, Tab: "own", Hardness: 1.5, Blast: 6, Sound: "stone", Stack: 64, Rarity: "common",
-		Drop: Drop{What: "self", Min: 1, Max: 1}, Recipe: Recipe{Type: "shaped", Grid: make([]string, 9), Count: 1, Seconds: 10}}
+		Drop: Drop{What: "self", Min: 1, Max: 1}, Recipe: Recipe{Type: "shaped", Grid: make([]string, 9), Count: 1, Seconds: 10}, Mob: newMob()}
 	if err := e.check(); err != nil {
 		return e, err
 	}
@@ -472,6 +490,9 @@ func (s *Store) AddElement(id, kind, el, name string) (Element, error) {
 		// Without _ too: ruby_ore and rubyore would be files that differ only in capitals, which Windows and macOS mix up.
 		if strings.ReplaceAll(o.ID, "_", "") == strings.ReplaceAll(el, "_", "") {
 			return e, fmt.Errorf("this mod already has %s", o.ID)
+		}
+		if kind == "mob" && o.ID == eggID(e) || o.Kind == "mob" && el == eggID(o) {
+			return e, fmt.Errorf("%s would be the name of a mob's egg too", eggID(e))
 		}
 	}
 	return e, s.touch(id, writeJSON(s.elementFile(id, el), e))
@@ -526,6 +547,15 @@ func (s *Store) DeleteElement(id, el string) error {
 	if i < 0 {
 		return ErrNotFound
 	}
+	code, err := s.code(m, all)
+	if err != nil {
+		return err
+	}
+	for _, at := range append(code.Changed, code.Locked...) {
+		if at.Element == el {
+			return fmt.Errorf("you changed %s by hand. Restore it first", at.File)
+		}
+	}
 	if file, stub := creatorClass(m.Project, all[i]); file != "" {
 		have, err := os.ReadFile(filepath.Join(s.Dir(id), filepath.FromSlash(file)))
 		if err == nil && !bytes.Equal(have, stub) {
@@ -533,8 +563,10 @@ func (s *Store) DeleteElement(id, el string) error {
 		}
 		_ = os.Remove(filepath.Join(s.Dir(id), filepath.FromSlash(file)))
 	}
-	_ = os.Remove(s.picture(id, el))
-	_ = os.Remove(s.layers(id, el))
+	for _, name := range []string{el, wornName(el)} {
+		_ = os.Remove(s.picture(id, name))
+		_ = os.Remove(s.layers(id, name))
+	}
 	return s.touch(id, os.Remove(s.elementFile(id, el)))
 }
 
@@ -550,12 +582,18 @@ func (s *Store) layers(id, el string) string {
 // IconName is the picture of the mod itself. No element can have it: names have no dash.
 const IconName = "mod-icon"
 
-func pictureName(el string) bool { return el == IconName || idRe.MatchString(el) }
+func pictureName(el string) bool {
+	return el == IconName || idRe.MatchString(strings.TrimSuffix(el, wornName("")))
+}
 
-// Picture returns an item's own picture and the editor's layers; os.ErrNotExist when it has none.
+// Picture returns an item's own picture (or, as <id>-worn, how armor looks when worn) and the editor's layers; os.ErrNotExist when it has none.
 func (s *Store) Picture(id, el string) (raw []byte, layers string, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.pictureOf(id, el)
+}
+
+func (s *Store) pictureOf(id, el string) (raw []byte, layers string, err error) {
 	if _, ok := s.local[id]; !ok || !pictureName(el) {
 		return nil, "", ErrNotFound
 	}
@@ -608,6 +646,37 @@ func (s *Store) model(id, model string) (models.Model, error) {
 		return m, err
 	}
 	return m, m.Work.Check()
+}
+
+// gui is the same for a GUI.
+func (s *Store) gui(id, gui string) (guis.GUI, error) {
+	copyFile := filepath.Join(s.Dir(id), "guis", gui+".json")
+	if gui == "" || gui != filepath.Base(gui) {
+		return guis.GUI{}, library.ErrNotFound
+	}
+	if g, err := s.Guis.Get(gui); err == nil {
+		g.Layers = ""
+		return g, writeJSON(copyFile, g)
+	}
+	var g guis.GUI
+	raw, err := os.ReadFile(copyFile)
+	if err != nil {
+		return g, library.ErrNotFound
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		return g, err
+	}
+	return g, g.Work.Check()
+}
+
+// Gui returns a GUI as this mod will use it.
+func (s *Store) Gui(id, gui string) (guis.GUI, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.local[id]; !ok {
+		return guis.GUI{}, ErrNotFound
+	}
+	return s.gui(id, gui)
 }
 
 // Model returns a model as this mod will use it.

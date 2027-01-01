@@ -1,0 +1,14 @@
+package PACKAGE.mob;
+
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.AnimationState;
+
+/** What the player's side needs to draw a mob at one moment. */
+public class ModMobState extends LivingEntityRenderState {
+	public final AnimationState[] playing;
+
+	public ModMobState(int animations) {
+		playing = new AnimationState[animations];
+		for (int i = 0; i < animations; i++) playing[i] = new AnimationState();
+	}
+}

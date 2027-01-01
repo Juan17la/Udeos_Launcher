@@ -14,11 +14,12 @@ import (
 	"udeos/launcher/internal/texpack"
 )
 
-// ModView is a mod for its card: what is in it and which models it uses.
+// ModView is a mod for its card: what is in it and which models and GUIs it uses.
 type ModView struct {
 	modmaker.Mod
 	Elements int      `json:"elements"`
 	Models   []string `json:"models"`
+	Guis     []string `json:"guis"`
 }
 
 // ListModProjects returns the active profile's mods, the last changed first.
@@ -29,12 +30,15 @@ func (a *App) ListModProjects() ([]ModView, error) {
 	}
 	out := []ModView{}
 	for _, m := range a.launcher.Mods.List(p.Nickname) {
-		v := ModView{Mod: m, Models: []string{}}
+		v := ModView{Mod: m, Models: []string{}, Guis: []string{}}
 		all, _ := a.launcher.Mods.Elements(m.ID) // a damaged one says so when it is opened
 		v.Elements = len(all)
 		for _, e := range all {
 			if e.Model != "" {
 				v.Models = append(v.Models, e.Model)
+			}
+			if e.Gui != "" {
+				v.Guis = append(v.Guis, e.Gui)
 			}
 		}
 		out = append(out, v)
@@ -91,6 +95,8 @@ type ModProject struct {
 	Problems []modmaker.Problem `json:"problems"`
 	// ToolsReady: the tools builds need are downloaded.
 	ToolsReady bool `json:"toolsReady"`
+	// Code is what was written by hand.
+	Code modmaker.Code `json:"code"`
 }
 
 // OpenMod returns a mod with everything in it and what is still missing.
@@ -104,7 +110,11 @@ func (a *App) OpenMod(id string) (ModProject, error) {
 		return ModProject{}, err
 	}
 	problems, err := a.launcher.Mods.Problems(id)
-	return ModProject{m, all, problems, a.launcher.Gradle.Ready()}, err
+	if err != nil {
+		return ModProject{}, err
+	}
+	code, err := a.launcher.Mods.Code(id)
+	return ModProject{m, all, problems, a.launcher.Gradle.Ready(), code}, err
 }
 
 // AddModElement puts a new block, item or recipe in a mod. id is its name in the game's files.

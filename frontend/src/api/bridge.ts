@@ -3,7 +3,7 @@
 // `window.runtime` (events, dialogs). When the page runs outside Wails
 // (`vite dev` in a browser), an in-memory mock stands in so the UI can be
 // worked on without building the desktop app.
-import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, GameItem, MadeModel, Mod, ModBuild, ModCard, ModElement, ModElementKind, ModInfo, ModProgress, ModProject, ModelFile, ModelWork, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
+import type { JoinExport, JoinInfo, AIAnswer, AITurn, AIProvider, AIStatus, Alternatives, AppInfo, Update, ContentEntry, ContentPlan, FileEntry, GalleryPage, GameEvent, Instance, LaunchSettings, Loader, LoaderOption, PlayerList, ProfileState, Profile, ProjectDetail, ProjectType, Progress, SearchCategory, SearchGameVersion, SearchPage, Server, ServerPlayers, Side, StartProgress, Skin, SkinFile, SkinLibrary, SkinModel, SortBy, GameItem, GameNames, GuiWork, MadeGui, MadeModel, Mod, ModBuild, ModCard, ModElement, ModElementKind, ModInfo, ModProgress, ModProject, ModSpot, EditorList, ModelFile, ModelWork, PackImport, PackModel, PackTexture, PackUpdate, PackVersion, TextureFile, TexturePack, VersionChoice, VersionList, World } from './types'
 import { ICONS } from '../assets'
 
 type Backend = {
@@ -214,12 +214,35 @@ type Backend = {
   SaveModElement(mod: string, e: ModElement): Promise<void>
   /** Rejects when the creator wrote code in its class. */
   DeleteModElement(mod: string, id: string): Promise<void>
+  ListEditors(): Promise<EditorList>
+  /** Chooses one of the editors that were found. */
+  SetEditor(path: string): Promise<void>
+  /** Chooses any program; '' when cancelled. */
+  PickEditor(): Promise<string>
+  /** Opens the project in the chosen editor; file '' for no file of it. */
+  OpenModCode(id: string, file: string, line: number): Promise<void>
+  /** Puts the method for an event into the creator's class, unless it is there. */
+  WriteModEvent(mod: string, element: string, on: string): Promise<ModSpot>
+  /** A file of the launcher's that was changed by hand stays so, or is written anew. */
+  KeepModFile(mod: string, file: string): Promise<void>
+  RestoreModFile(mod: string, file: string): Promise<void>
   /** An item's own picture, or the mod's with 'mod-icon'; png '' when there is none. */
   GetModPicture(mod: string, id: string): Promise<TextureFile>
   SaveModPicture(mod: string, id: string, png: string, layers: string): Promise<void>
   /** A model as the mod will use it: the library's, or the copy the project keeps. */
   ModModel(mod: string, id: string): Promise<MadeModel>
   GameItems(): Promise<GameItem[]>
+  /** The game's mobs and effects. */
+  GameNames(): Promise<GameNames>
+  /** The active profile's GUIs, the last changed first, without their layers. */
+  ListGuis(): Promise<MadeGui[]>
+  GetGui(id: string): Promise<MadeGui>
+  CreateGui(name: string, work: GuiWork): Promise<MadeGui>
+  SaveGui(id: string, work: GuiWork): Promise<void>
+  RenameGui(id: string, name: string): Promise<void>
+  DeleteGui(id: string): Promise<void>
+  /** A GUI as the mod will use it: the library's, or the copy the project keeps. */
+  ModGui(mod: string, id: string): Promise<MadeGui>
   /** Builds and puts it in its test instance, for LaunchInstance; 'mod:progress', CancelDownload('mod:<id>'). */
   TestMod(id: string): Promise<ModBuild>
   /** Builds and puts the jar into Downloads. */

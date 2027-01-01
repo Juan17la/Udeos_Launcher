@@ -21,6 +21,7 @@ export default function BackButton({ inner = '' }: { inner?: string }) {
       case 'development': return t.dev.packs
       case 'models': return t.nav.models
       case 'mods': return t.nav.mods
+      case 'guis': return t.nav.guis
       case 'modEditor': return t.mods.thisMod
       case 'packEditor': return !previous.texture ? t.dev.textures : previous.texture === 'pack.png' ? t.dev.icon : pretty(previous.texture)
       case 'server': return servers.find((s) => s.id === previous.id)?.name ?? t.nav.servers

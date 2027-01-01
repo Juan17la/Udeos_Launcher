@@ -17,7 +17,7 @@ var (
 	tools    = strings.Fields("pickaxe axe shovel hoe")
 	levels   = strings.Fields("stone iron diamond")
 	rarities = strings.Fields("common uncommon rare epic")
-	tabs     = strings.Fields("own building_blocks colored_blocks natural_blocks functional_blocks redstone_blocks tools_and_utilities combat food_and_drinks ingredients")
+	tabs     = strings.Fields("own building_blocks colored_blocks natural_blocks functional_blocks redstone_blocks tools_and_utilities combat food_and_drinks ingredients spawn_eggs")
 	recipes  = strings.Fields("shaped shapeless smelting stonecutting")
 )
 
@@ -49,7 +49,17 @@ func (e Element) check() error {
 	if !in(tabs, e.Tab) {
 		return errors.New("unknown creative tab")
 	}
+	if err := e.checkEvents(); err != nil {
+		return err
+	}
 	switch e.Kind {
+	case "gui":
+		for piece, number := range e.Links {
+			if !numberRe.MatchString(piece) || !numberRe.MatchString(number) {
+				return errors.New("a number's name has only small letters, digits and _")
+			}
+		}
+		return nil
 	case "block":
 		if e.Sound == "" || !in(sounds, e.Sound) || !in(tools, e.Tool) || !in(levels, e.Level) || !slices.Contains([]string{"self", "none", "item"}, e.Drop.What) {
 			return errors.New("unknown block setting")
@@ -71,8 +81,13 @@ func (e Element) check() error {
 		if e.Picture != "" && e.Picture != "own" && !texpack.ValidTexture(e.Picture) {
 			return errors.New("not a texture: " + e.Picture)
 		}
-		return errors.Join(between("the stack", float64(e.Stack), 1, 99), between("durability", float64(e.Durability), 0, 100000), between("food", float64(e.Food), 0, 20),
+		return errors.Join(e.checkGear(), between("the stack", float64(e.Stack), 1, 99), between("durability", float64(e.Durability), 0, 100000), between("food", float64(e.Food), 0, 20),
 			between("saturation", e.Saturation, 0, 10), between("fuel", float64(e.Fuel), 0, 100000))
+	case "mob":
+		if slices.Contains([]string{"mod", "mob", "mod_mob"}, e.ID) {
+			return errors.New("a mob cannot be called " + e.ID + ": the mod has a class of that name")
+		}
+		return e.Mob.check()
 	case "recipe":
 		r := e.Recipe
 		if !slices.Contains(recipes, r.Type) || len(r.Grid) != 9 {
@@ -106,15 +121,22 @@ func (s *Store) Problems(id string) ([]Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.problems(m, all), nil
+	code, err := s.code(m, all)
+	if err != nil {
+		return nil, err
+	}
+	return s.problems(m, all, code), nil
 }
 
-func (s *Store) problems(m Mod, all []Element) []Problem {
+func (s *Store) problems(m Mod, all []Element, code Code) []Problem {
 	out := []Problem{}
+	for _, at := range code.Changed {
+		out = append(out, Problem{at.Element, "changed", strings.TrimPrefix(at.File, generated)})
+	}
 	add := func(e Element, code, detail string) { out = append(out, Problem{e.ID, code, detail}) }
 	own := map[string]bool{}
 	for _, e := range all {
-		own[m.ModID+":"+e.ID] = e.Kind != "recipe"
+		own[m.ModID+":"+e.ID] = e.Kind == "block" || e.Kind == "item"
 	}
 	// An item of this mod that is not there (any more).
 	gone := func(e Element, item string) {
@@ -126,7 +148,14 @@ func (s *Store) problems(m Mod, all []Element) []Problem {
 		if e.Kind != "recipe" && strings.TrimSpace(e.Names["en_us"]) == "" {
 			add(e, "name", "")
 		}
+		s.eventProblems(m, e, all, add, gone)
 		switch e.Kind {
+		case "gui":
+			if e.Gui == "" {
+				add(e, "gui", "")
+			} else if _, err := s.gui(m.ID, e.Gui); err != nil {
+				add(e, "guiGone", "")
+			}
 		case "block":
 			if e.Model == "" {
 				add(e, "model", "")
@@ -139,7 +168,18 @@ func (s *Store) problems(m Mod, all []Element) []Problem {
 				}
 				gone(e, e.Drop.Item)
 			}
+		case "mob":
+			if e.Model == "" {
+				add(e, "model", "")
+			} else {
+				s.checkModel(m.ID, e, add)
+			}
+			s.mobProblems(m.ID, e, add, gone)
 		case "item":
+			gone(e, e.Gear.Repair)
+			if e.Gear.What != "" && gears[e.Gear.What].armor != "" && e.Gear.Worn == "own" && !exists(s.picture(m.ID, wornName(e.ID))) {
+				add(e, "worn", "")
+			}
 			switch {
 			case e.Model != "":
 				s.checkModel(m.ID, e, add)
@@ -182,7 +222,7 @@ func (s *Store) checkModel(id string, e Element, add func(Element, string, strin
 		add(e, "modelGone", "")
 		return
 	}
-	if e.Kind == "block" && m.Baked.Kind != "block" {
+	if e.Kind != "item" && m.Baked.Kind != e.Kind || e.Kind == "item" && m.Baked.Kind == "mob" {
 		add(e, "modelKind", m.Name)
 		return
 	}

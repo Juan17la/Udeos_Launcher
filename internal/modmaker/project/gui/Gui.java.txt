@@ -1,0 +1,146 @@
+package PACKAGE.gui;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
+
+import PACKAGE.event.Event;
+import PACKAGE.event.Memory;
+import PACKAGE.MAIN;
+
+/** A screen: the pieces on it, and what happens when they are used. GuiMenu runs it and GuiScreen draws it. */
+public abstract class Gui {
+	public enum Role { STORAGE, INPUT, OUTPUT, FUEL }
+	public enum Align { LEFT, CENTER, RIGHT }
+	public enum Way { RIGHT, LEFT, UP, DOWN }
+
+	/** first is the number of its first slot. accepts is empty for any item. */
+	public record Slots(String name, int first, int x, int y, int cols, int rows, Role role, List<String> accepts) {}
+	/** numbers fill the %1$s, %2$s of the text. */
+	public record Label(int x, int y, int color, Align align, String text, List<String> numbers) {}
+	/** A button. With a number it is a switch, which turns that number between 0 and 1. */
+	public record Press(String name, int x, int y, int w, int h, String text, String number) {}
+	public record Bar(int x, int y, int w, int h, Way way, int max, String number) {}
+	public record TextBox(String name, int x, int y, int w, int h) {}
+	public record Tip(int x, int y, int w, int h, String text) {}
+
+	private final String name;
+	public final int width, height;
+	public final List<Slots> slots = new ArrayList<>();
+	public final List<Label> labels = new ArrayList<>();
+	public final List<Press> presses = new ArrayList<>();
+	public final List<Bar> bars = new ArrayList<>();
+	public final List<TextBox> textBoxes = new ArrayList<>();
+	public final List<Tip> tips = new ArrayList<>();
+	/** The stored numbers the screen shows, which the game sends to it. */
+	public final List<String> numbers = new ArrayList<>();
+	/** Where the player's own slots are, or null. */
+	public int[] inventory;
+	private int size;
+	private MenuType<GuiMenu> type;
+
+	protected Gui(String name, int width, int height) {
+		this.name = name;
+		this.width = width;
+		this.height = height;
+	}
+
+	// ── Pieces ──
+
+	protected final void slots(String name, int x, int y, int cols, int rows, Role role, String... accepts) {
+		slots.add(new Slots(name, size, x, y, cols, rows, role, List.of(accepts)));
+		size += cols * rows;
+	}
+
+	protected final void inventory(int x, int y) {
+		inventory = new int[] {x, y};
+	}
+
+	protected final void label(int x, int y, int color, Align align, String text, String... numbers) {
+		labels.add(new Label(x, y, color, align, text, List.of(numbers)));
+		for (String n : numbers) show(n);
+	}
+
+	protected final void button(String name, int x, int y, int w, int h, String text) {
+		presses.add(new Press(name, x, y, w, h, text, null));
+	}
+
+	protected final void onOff(String name, int x, int y, int w, int h, String number) {
+		presses.add(new Press(name, x, y, w, h, "", number));
+		show(number);
+	}
+
+	protected final void bar(int x, int y, int w, int h, Way way, int max, String number) {
+		bars.add(new Bar(x, y, w, h, way, max, number));
+		show(number);
+	}
+
+	protected final void textBox(String name, int x, int y, int w, int h) {
+		textBoxes.add(new TextBox(name, x, y, w, h));
+	}
+
+	protected final void tip(int x, int y, int w, int h, String text) {
+		tips.add(new Tip(x, y, w, h, text));
+	}
+
+	private void show(String number) {
+		if (!numbers.contains(number)) numbers.add(number);
+	}
+
+	// ── What happens ──
+
+	protected void opened(Event event) {}
+
+	protected void closed(Event event) {}
+
+	protected void pressed(Event event, String button) {}
+
+	/** The player put items in, or took them out. */
+	protected void itemPut(Event event, String slots, ItemStack item) {}
+
+	protected void itemTaken(Event event, String slots, ItemStack item) {}
+
+	/** A bar has filled, also while nobody has the screen open. */
+	public void barFull(Event event, String bar) {}
+
+	// ── For the menu and the screen ──
+
+	public final String name() {
+		return name;
+	}
+
+	public final int size() {
+		return size;
+	}
+
+	public final MenuType<GuiMenu> type() {
+		return type;
+	}
+
+	/** The numbers of the slots called this. */
+	public final int[] slotsOf(String name) {
+		for (Slots s : slots) if (s.name.equals(name)) return java.util.stream.IntStream.range(s.first, s.first + s.cols * s.rows).toArray();
+		return new int[0];
+	}
+
+	/** Once, when the mod starts. */
+	public final Gui register() {
+		type = Registry.register(BuiltInRegistries.MENU, MAIN.id(name), new MenuType<>((id, inventory) -> new GuiMenu(this, id, inventory, new Memory(() -> {}), null), FeatureFlags.VANILLA_SET));
+		return this;
+	}
+
+	/** pos is the block it belongs to, or null when it belongs to none: then its items go back to the player. */
+	public final void open(Player player, Memory memory, BlockPos pos) {
+		player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new GuiMenu(this, id, inventory, memory, pos), Component.translatable("gui." + MAIN.MOD_ID + "." + name)));
+		if (player.containerMenu instanceof GuiMenu menu && menu.gui == this) opened(Event.in(menu, player));
+	}
+}

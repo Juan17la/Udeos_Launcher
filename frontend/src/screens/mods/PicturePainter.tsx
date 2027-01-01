@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, onFileDrop } from '../../api/bridge'
+import { api, gameTextureURL, onFileDrop } from '../../api/bridge'
 import Button from '../../components/atoms/Button'
 import { Redo, Undo } from '../../components/atoms/icons'
 import ErrorMessage from '../../components/molecules/ErrorMessage'
@@ -18,18 +18,18 @@ import ToolPanel from '../development/ToolPanel'
 import { usePainter, type Tool } from '../development/usePainter'
 import { useTexture, type TextureHome } from '../development/useTexture'
 
-/** Where items' pictures are kept: in the mod's project. A new one is an empty 16×16. */
-const PICTURE: TextureHome = {
-  read: async (mod, id) => { const f = await api.GetModPicture(mod, id); return f.png ? f : { ...f, png: toPNG({ w: 16, h: 16, px: blank(16, 16) }) } },
+/** Where items' pictures are kept: in the mod's project. A new one is an empty 16×16, or the picture it starts from (without it, one as large as armor's). */
+const picture = (start?: string): TextureHome => ({
+  read: async (mod, id) => { const f = await api.GetModPicture(mod, id); return f.png ? f : { ...f, png: toPNG(start ? await readPicture(gameTextureURL(start)).catch(() => ({ w: 64, h: 32, px: blank(64, 32) })) : { w: 16, h: 16, px: blank(16, 16) }) } },
   save: (mod, id, _doc, png, layers) => api.SaveModPicture(mod, id, png, layers),
-}
+})
 
 /** Paints an item's flat picture with the texture editor's tools. */
-export default function PicturePainter({ mod, id, name, onDone }: { mod: string; id: string; name: string; onDone: () => void }) {
+export default function PicturePainter({ mod, id, name, start, onDone }: { mod: string; id: string; name: string; /** One of the game's textures to start from. */ start?: string; onDone: () => void }) {
   const { t } = useApp()
   const e = t.dev.editor
-  const home = useMemo(() => ({ id: mod, scale: 1 }), [mod]), saved = useRef(() => {})
-  const tex = useTexture(home, saved.current, PICTURE), painter = usePainter(tex, e.image)
+  const home = useMemo(() => ({ id: mod, scale: 1 }), [mod]), where = useMemo(() => picture(start), [start]), saved = useRef(() => {})
+  const tex = useTexture(home, saved.current, where), painter = usePainter(tex, e.image)
   const [tab, setTab] = useState<'tool' | 'layers'>('tool')
   const [error, setError] = useState<string | null>(null)
   const [hover] = useState(() => signal<Point | null>(null))

@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"udeos/launcher/internal/guis"
 	"udeos/launcher/internal/models"
 	"udeos/launcher/internal/texpack"
 )
@@ -58,6 +59,10 @@ func scaffold(dir string, p Project) error {
 func (s *Store) Generate(id string) ([]Problem, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.generate(id)
+}
+
+func (s *Store) generate(id string) ([]Problem, error) {
 	m, err := s.get(id)
 	if err != nil {
 		return nil, err
@@ -66,10 +71,14 @@ func (s *Store) Generate(id string) ([]Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p := s.problems(m, all); len(p) > 0 {
+	code, err := s.code(m, all)
+	if err != nil {
+		return nil, err
+	}
+	if p := s.problems(m, all, code); len(p) > 0 {
 		return p, nil
 	}
-	g := &generator{s: s, m: m, all: all, files: map[string][]byte{}, lang: map[string]map[string]string{}, tags: map[string][]string{}}
+	g := &generator{s: s, m: m, all: all, code: code, owner: map[string]string{}, files: map[string][]byte{}, lang: map[string]map[string]string{}, tags: map[string][]string{}}
 	if err := g.run(); err != nil {
 		return nil, err
 	}
@@ -82,12 +91,23 @@ func (s *Store) Generate(id string) ([]Problem, error) {
 			}
 		}
 	}
-	return nil, errors.Join(replace(filepath.Join(dir, "src", "generated"), g.files), setVersion(filepath.Join(dir, "gradle.properties"), m.Version))
+	w := written{Files: map[string]wrote{}, Kept: []string{}}
+	for _, at := range code.Locked {
+		w.Kept = append(w.Kept, strings.TrimPrefix(at.File, generated))
+		w.Files[strings.TrimPrefix(at.File, generated)] = wrote{Element: at.Element}
+	}
+	for rel, raw := range g.files {
+		w.Files[rel] = wrote{Sum: sum(raw), Element: g.owner[rel]}
+	}
+	return nil, errors.Join(replace(filepath.Join(dir, "src", "generated"), g.files, w.Kept), writeJSON(s.writtenFile(id), w), setVersion(filepath.Join(dir, "gradle.properties"), m.Version))
 }
 
-// replace makes dir hold exactly files, leaving alone those that did not change so Gradle has less to do.
-func replace(dir string, files map[string][]byte) error {
+// replace makes dir hold exactly files, leaving alone those that did not change so Gradle has less to do, and those in kept.
+func replace(dir string, files map[string][]byte, kept []string) error {
 	for rel, raw := range files {
+		if slices.Contains(kept, rel) {
+			continue
+		}
 		dst := filepath.Join(dir, filepath.FromSlash(rel))
 		if have, err := os.ReadFile(dst); err == nil && bytes.Equal(have, raw) {
 			continue
@@ -97,11 +117,11 @@ func replace(dir string, files map[string][]byte) error {
 		}
 	}
 	return filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), ".") { // an editor's or the system's
 			return err
 		}
 		rel, _ := filepath.Rel(dir, file)
-		if _, ok := files[filepath.ToSlash(rel)]; !ok {
+		if _, ok := files[filepath.ToSlash(rel)]; !ok && !slices.Contains(kept, filepath.ToSlash(rel)) {
 			return os.Remove(file)
 		}
 		return nil
@@ -141,7 +161,7 @@ func className(e Element) string { return pascal(e.ID) + pascal(e.Kind) }
 
 func mainClass(p Project) string {
 	switch n := pascal(p.ModID); n {
-	case "ModBlocks", "ModItems", "ModTabs":
+	case "ModBlocks", "ModItems", "ModTabs", "ModGuis", "ModMobs":
 		return n + "Main"
 	default:
 		return n
@@ -158,6 +178,9 @@ func creatorClass(p Project, e Element) (file string, stub []byte) {
 		return "", nil
 	}
 	pkg, c := p.Package+"."+e.Kind, className(e)
+	if e.Kind == "mob" { // the game makes each one, with these
+		return "src/main/" + javaPath(pkg, c), []byte(fmt.Sprintf("package %s;\n\nimport net.minecraft.world.entity.EntityType;\nimport net.minecraft.world.level.Level;\n\npublic class %s extends %sBase {\n\tpublic %s(EntityType<? extends %s> type, Level level) {\n\t\tsuper(type, level);\n\t}\n\n\t// Your code goes here.\n}\n", pkg, c, c, c, c))
+	}
 	return "src/main/" + javaPath(pkg, c), []byte(fmt.Sprintf("package %s;\n\npublic class %s extends %sBase {\n\t// Your code goes here.\n}\n", pkg, c, c))
 }
 
@@ -167,7 +190,9 @@ type generator struct {
 	s     *Store
 	m     Mod
 	all   []Element
+	code  Code
 	files map[string][]byte
+	owner map[string]string // file → the element it is about
 	lang  map[string]map[string]string
 	tags  map[string][]string // file → values
 }
@@ -202,22 +227,49 @@ func (g *generator) run() error {
 			err = g.item(e)
 		case "recipe":
 			g.recipe(e)
+		case "gui":
+			err = g.gui(e)
+		case "mob":
+			err = g.mob(e)
 		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", e.ID, err)
 		}
+		base, shape := javaPath(g.m.Package+"."+e.Kind, className(e)+"Base"), javaPath(g.m.Package+".mob", pascal(e.ID)+"Model")
+		for rel := range g.files {
+			if g.owner[rel] == "" && (rel == base || e.Kind == "mob" && rel == shape || strings.HasPrefix(rel, res)) { // other classes are shared
+				g.owner[rel] = e.ID
+			}
+		}
 	}
-	g.registries()
+	events := g.eventClasses()
+	mobs := slices.DeleteFunc(slices.Clone(g.all), func(e Element) bool { return e.Kind != "mob" })
+	if len(mobs) > 0 {
+		if err := g.mobRegistry(mobs); err != nil {
+			return err
+		}
+	}
+	g.registries(events)
 	for locale, names := range g.lang {
 		g.json("assets/"+id+"/lang/"+locale+".json", names)
 	}
 	for file, values := range g.tags {
-		g.json("data/minecraft/tags/block/"+file+".json", obj{"values": values})
+		g.json("data/minecraft/tags/"+file+".json", obj{"values": values})
 	}
 	meta := obj{
 		"id": id, "version": g.m.Version, "name": g.m.Name, "description": g.m.Description, "license": g.m.License, "environment": "*",
 		"entrypoints": obj{"main": []string{g.m.Package + "." + mainClass(g.m.Project)}},
 		"depends":     obj{"fabricloader": ">=" + LoaderVersion, "minecraft": "~" + g.m.Minecraft, "java": ">=25", "fabric-api": "*"},
+	}
+	client := []string{}
+	if events {
+		client = append(client, g.m.Package+".gui.GuiClient")
+	}
+	if len(mobs) > 0 {
+		client = append(client, g.m.Package+".mob.MobClient")
+	}
+	if len(client) > 0 {
+		meta["entrypoints"].(obj)["client"] = client
 	}
 	if g.m.Author != "" {
 		meta["authors"] = []string{g.m.Author}
@@ -232,13 +284,15 @@ func (g *generator) run() error {
 	return nil
 }
 
-func (g *generator) name(prefix string, e Element) {
-	for locale, n := range e.Names {
+func (g *generator) name(prefix string, e Element) { g.nameAs(prefix+"."+g.m.ModID+"."+e.ID, e.Names) }
+
+func (g *generator) nameAs(key string, names map[string]string) {
+	for locale, n := range names {
 		if n = strings.TrimSpace(n); n != "" {
 			if g.lang[locale] == nil {
 				g.lang[locale] = map[string]string{}
 			}
-			g.lang[locale][prefix+"."+g.m.ModID+"."+e.ID] = n
+			g.lang[locale][key] = n
 		}
 	}
 }
@@ -340,9 +394,9 @@ func (g *generator) block(e Element) error {
 		g.json("data/"+g.m.ModID+"/loot_table/blocks/"+e.ID+".json", obj{"type": "minecraft:block", "pools": []any{pool}, "random_sequence": g.key("blocks/" + e.ID)})
 	}
 	if e.Tool != "" {
-		g.tags["mineable/"+e.Tool] = append(g.tags["mineable/"+e.Tool], g.key(e.ID))
+		g.tags["block/mineable/"+e.Tool] = append(g.tags["block/mineable/"+e.Tool], g.key(e.ID))
 		if e.Level != "" {
-			g.tags["needs_"+e.Level+"_tool"] = append(g.tags["needs_"+e.Level+"_tool"], g.key(e.ID))
+			g.tags["block/needs_"+e.Level+"_tool"] = append(g.tags["block/needs_"+e.Level+"_tool"], g.key(e.ID))
 		}
 	}
 
@@ -454,7 +508,12 @@ func (g *generator) block(e Element) error {
 	if large {
 		g.files[javaPath(g.m.Package+".block", "LargeBlock")] = bytes.ReplaceAll(template("LargeBlock.java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
 	}
-	g.class(e, imports, extends, body)
+	more, events := g.blockEvents(e, large)
+	imports = append(imports, more...)
+	if g.remembers(e) {
+		extends += " implements EntityBlock, EventBlock"
+	}
+	g.class(e, imports, extends, body+events)
 	return nil
 }
 
@@ -495,6 +554,9 @@ func (g *generator) shapes(parts []models.Part) string {
 
 // class writes an element's base class.
 func (g *generator) class(e Element, imports []string, extends, body string) {
+	if strings.Contains(body, "ModGuis.") {
+		imports = append(imports, g.m.Package+".ModGuis")
+	}
 	slices.Sort(imports)
 	b := ""
 	for _, i := range slices.Compact(imports) {
@@ -554,6 +616,18 @@ func (g *generator) small(m models.Model, id string) {
 	}
 	_ = json.Unmarshal(g.files[res+"assets/"+g.m.ModID+"/models/block/"+id+".json"], &main)
 	g.json("assets/"+g.m.ModID+"/models/item/"+id+".json", obj{"parent": "minecraft:block/block", "textures": main.Textures, "elements": elements})
+}
+
+// pictures puts a GUI's pictures in the mod.
+func (g *generator) pictures(d guis.GUI, id string) error {
+	for name, data := range map[string]string{id: d.Background, id + "_filled": d.Filled} {
+		raw, err := base64.StdEncoding.DecodeString(data)
+		if err != nil {
+			return err
+		}
+		g.files[res+"assets/"+g.m.ModID+"/textures/gui/"+name+".png"] = raw
+	}
+	return nil
 }
 
 func sign(n float64) float64 {
@@ -624,7 +698,7 @@ func (g *generator) item(e Element) error {
 			layer = ns + ":" + strings.TrimSuffix(ref, ".png")
 		}
 		parent := "minecraft:item/generated"
-		if e.Durability > 0 {
+		if e.Durability > 0 && gears[e.Gear.What].armor == "" {
 			parent = "minecraft:item/handheld"
 		}
 		g.json(base+"models/item/"+e.ID+".json", obj{"parent": parent, "textures": obj{"layer0": layer}})
@@ -634,7 +708,14 @@ func (g *generator) item(e Element) error {
 
 	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.ITEM, %s.id(%q)))", mainClass(g.m.Project), e.ID)
 	imports := []string{g.m.Package + "." + mainClass(g.m.Project), "net.minecraft.core.registries.Registries", "net.minecraft.resources.ResourceKey", "net.minecraft.world.item.Item"}
-	if e.Durability > 0 {
+	if e.Gear.What != "" {
+		more, gear, err := g.gear(e)
+		if err != nil {
+			return err
+		}
+		imports, props = append(imports, more...), props+gear
+	}
+	if e.Durability > 0 { // after the gear, whose material has another
 		props += fmt.Sprintf("\n\t\t\t.durability(%d)", e.Durability)
 	} else {
 		props += fmt.Sprintf("\n\t\t\t.stacksTo(%d)", e.Stack)
@@ -657,7 +738,8 @@ func (g *generator) item(e Element) error {
 		g.json("data/"+g.m.ModID+"/context_int_provider/cooking/"+e.ID+".json", obj{"type": "minecraft:div", "left": e.Fuel * 20, "right": obj{
 			"type": "minecraft:conditional", "condition": "minecraft:block/fast_cooking", "on_true": "minecraft:cooking/fast_burn_time_reduction_factor", "on_false": "minecraft:cooking/normal_burn_time_reduction_factor"}})
 	}
-	g.class(e, imports, "Item", g.constructor(e, props, ""))
+	more, events := g.itemEvents(e)
+	g.class(e, append(imports, more...), "Item", g.constructor(e, props, "")+events)
 	return nil
 }
 
@@ -706,14 +788,18 @@ func (g *generator) recipe(e Element) {
 }
 
 // registries writes the classes that tell the game about everything.
-func (g *generator) registries() {
+func (g *generator) registries(events bool) {
 	pkg, main := g.m.Package, mainClass(g.m.Project)
 	kinds := map[string][]Element{}
 	inTab := map[string][]string{}
 	for _, e := range g.all {
 		kinds[e.Kind] = append(kinds[e.Kind], e)
-		if e.Kind != "recipe" && e.Tab != "" {
-			inTab[e.Tab] = append(inTab[e.Tab], map[string]string{"block": "ModBlocks.", "item": "ModItems."}[e.Kind]+strings.ToUpper(e.ID))
+		if in := map[string]string{"block": "ModBlocks.", "item": "ModItems.", "mob": "ModMobs."}[e.Kind]; in != "" && e.Tab != "" {
+			id := e.ID
+			if e.Kind == "mob" {
+				id = eggID(e)
+			}
+			inTab[e.Tab] = append(inTab[e.Tab], in+strings.ToUpper(id))
 		}
 	}
 	fields := func(kind, class string) (imports, body string) {
@@ -724,6 +810,16 @@ func (g *generator) registries() {
 		return
 	}
 	imports, body := fields("block", "Block")
+	if events {
+		var remember []string
+		for _, e := range kinds["block"] {
+			if g.remembers(e) {
+				remember = append(remember, strings.ToUpper(e.ID))
+			}
+		}
+		imports += "import " + pkg + ".event.ModBlockEntity;\nimport net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;\nimport net.minecraft.world.level.block.entity.BlockEntityType;\n"
+		body += fmt.Sprintf("\n\t/** What gives the blocks that need it a memory. */\n\tpublic static final BlockEntityType<ModBlockEntity> MEMORY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, %s.id(\"memory\"),\n\t\tFabricBlockEntityTypeBuilder.create(%s).build());\n", main, strings.Join(append([]string{"ModBlockEntity::new"}, remember...), ", "))
+	}
 	g.java(pkg, "ModBlocks", imports+fmt.Sprintf(`import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -795,7 +891,25 @@ public final class ModItems {
 	}
 	g.java(pkg, "ModTabs", imports+fmt.Sprintf("/** Where things are in the creative inventory. */\npublic final class ModTabs {\n\tprivate ModTabs() {}\n\n\tstatic void register() {\n%s\t}\n}\n", body))
 
-	g.java(pkg, main, fmt.Sprintf(`import net.fabricmc.api.ModInitializer;
+	start := ""
+	if events {
+		imports, body = "", ""
+		var names []string
+		for _, e := range kinds["gui"] {
+			names = append(names, strings.ToUpper(e.ID))
+			imports += "import " + pkg + ".gui." + className(e) + ";\n"
+			body += fmt.Sprintf("\tpublic static final Gui %s = new %s().register();\n", strings.ToUpper(e.ID), className(e))
+		}
+		g.java(pkg, "ModGuis", "import java.util.List;\n\nimport "+pkg+".gui.Gui;\n"+imports+"\n/** Every GUI of the mod. */\npublic final class ModGuis {\n"+body+"\n\tpublic static final List<Gui> ALL = List.of("+strings.Join(names, ", ")+");\n\n\tprivate ModGuis() {}\n\n\t/** Reading this class registers everything above. */\n\tstatic void register() {}\n}\n")
+		start = "\t\tModGuis.register();\n\t\tEvent.register();\n\t\tGuiText.register();\n"
+		imports = "import " + pkg + ".event.Event;\nimport " + pkg + ".gui.GuiText;\n"
+	} else {
+		imports = ""
+	}
+	if len(kinds["mob"]) > 0 {
+		start = "\t\tModMobs.register();\n" + start
+	}
+	g.java(pkg, main, imports+fmt.Sprintf(`import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
 /** The mod starts here. */
@@ -811,8 +925,8 @@ public final class %s implements ModInitializer {
 	public void onInitialize() {
 		ModBlocks.register();
 		ModItems.register();
-		ModTabs.register();
+%s		ModTabs.register();
 	}
 }
-`, main, g.m.ModID, g.m.ModID))
+`, main, g.m.ModID, g.m.ModID, start))
 }

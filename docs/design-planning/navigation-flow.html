@@ -34,7 +34,7 @@
   Solid arrows are forward navigation, dashed gold arrows are Back with context
   restored, the dashed box holds the layer of dialogs that can open over any page.</p>
   <div class="panel">
-    <div class="flow"><svg id="flow" viewBox="0 0 1340 1110" role="img" aria-label="Screen map of Udeos Launcher"></svg></div>
+    <div class="flow"><svg id="flow" viewBox="0 0 1340 1220" role="img" aria-label="Screen map of Udeos Launcher"></svg></div>
     <div class="legend">
       <span><i style="border-color:var(--primary-hover)"></i>Sidebar, always available</span>
       <span><i style="border-color:color-mix(in srgb,var(--text) 40%,transparent)"></i>Forward (go)</span>
@@ -59,6 +59,7 @@
       <tr><td>Addons, addon details, Ask AI</td><td>Addons</td><td>New Instance</td><td>details, locked Addons, Ask AI</td></tr>
       <tr><td>Texture packs, pack editor (Develop)</td><td>Texture packs</td><td>New texture pack</td><td>editor only, in its own header</td></tr>
       <tr><td>Models, model editor (Develop)</td><td>Models</td><td>New model</td><td>editor only, in its own header</td></tr>
+      <tr><td>GUIs, GUI editor (Develop)</td><td>GUIs</td><td>New GUI</td><td>editor only, in its own header</td></tr>
       <tr><td>Mods, mod editor (Develop)</td><td>Mods</td><td>New mod</td><td>editor only, in its own header</td></tr>
     </tbody>
   </table></div>
@@ -185,6 +186,8 @@ const N = {
   packs:    { x: 270,  y: 780, t: 'Texture packs', s: 'in Develop', k: 'root' },
   models:   { x: 270,  y: 890, t: 'Models', s: 'in Develop', k: 'root' },
   mods:     { x: 270,  y: 1000, t: 'Mods', s: 'in Develop', k: 'root' },
+  guis:     { x: 270,  y: 1110, t: 'GUIs', s: 'in Develop', k: 'root' },
+  guiEdit:  { x: 560,  y: 1110, t: 'GUI editor', s: 'pieces, paint, preview', k: 'plain' },
   modEdit:  { x: 560,  y: 1000, t: 'Mod editor', s: 'blocks, items, recipes', k: 'plain' },
   modelEdit:{ x: 560,  y: 890, t: 'Model editor', s: 'build and paint', k: 'plain' },
   packEdit: { x: 560,  y: 780, t: 'Pack editor', s: 'paint flat or in 3D', k: 'plain' },
@@ -201,7 +204,7 @@ const E = [
   ['setup', 'dash', 'start'],
   ['dash', 'create', 'New Instance'], ['dash', 'inst', 'card'],
   ['create', 'inst', 'created'], ['servers', 'create', 'New Server'], ['create', 'server', 'created (server)', 'right'],
-  ['servers', 'server', 'card'], ['skins', 'editor', 'New skin · Edit'], ['packs', 'packEdit', 'New · card'], ['models', 'modelEdit', 'New · card'], ['mods', 'modEdit', 'New · card'], ['modEdit', 'modelEdit', 'Edit model'],
+  ['servers', 'server', 'card'], ['skins', 'editor', 'New skin · Edit'], ['packs', 'packEdit', 'New · card'], ['models', 'modelEdit', 'New · card'], ['mods', 'modEdit', 'New · card'], ['modEdit', 'modelEdit', 'Edit model'], ['guis', 'guiEdit', 'New · card'], ['modEdit', 'guiEdit', 'Edit GUI'],
   ['addons', 'ai', 'Ask AI'], ['addons', 'detail', 'card', 'bottom'],
   ['inst', 'locked', 'Add resources'], ['server', 'locked', 'Mods tab'], ['inst', 'ai', 'Ask AI'],
   ['locked', 'detail', 'card'], ['ai', 'detail', 'Details'],
@@ -218,7 +221,7 @@ for (const [id, color] of [['a', 'color-mix(in srgb, var(--text) 40%, transparen
 }
 
 // The sidebar group
-add('rect', { class: 'group', x: 250, y: 30, width: W + 40, height: 1050, rx: 18 })
+add('rect', { class: 'group', x: 250, y: 30, width: W + 40, height: 1160, rx: 18 })
 const gl = add('text', { class: 'glabel', x: 262, y: 22 }); gl.textContent = 'SIDEBAR · ALWAYS AVAILABLE'
 
 function anchor(a, b) {

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Button from '../../components/atoms/Button'
-import { Label, Select } from '../../components/atoms/Field'
+import { Checkbox, Label, Select } from '../../components/atoms/Field'
 import { Cube as CubeIcon, Eye, EyeOff, Folder, Lock, Unlock } from '../../components/atoms/icons'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
@@ -18,10 +18,10 @@ export default function BuildPanel({ model, picked, onPick, onChange, onGame }: 
       <div className="flex items-baseline justify-between"><h4 className="m-0 text-[15px]!">{e.cubes}</h4><span className="text-xs text-muted">{model.cubes.length}</span></div>
       <Tree model={model} picked={picked} onPick={onPick} onChange={onChange} />
       {locked ? <p className="m-0 text-xs text-muted">{e.locked}</p>
-        : group ? <Numbers rows={[
+        : group ? <><Numbers rows={[
           [e.turn, group.turn, (v) => onChange(setTurn(model, picked, v))],
           [e.pivot, group.pivot, (v) => onChange(setGroupPivot(model, group.id, v)), e.pivotHint],
-        ]} />
+        ]} />{model.kind === 'mob' && <Checkbox className="text-[13px]!" label={e.look} title={e.lookHint} checked={!!group.look} onChange={(ev) => onChange(withGroup(model, group.id, { look: ev.target.checked || undefined }))} />}</>
         : cube ? <>
           <Numbers rows={[
             [e.position, cube.from, (v) => onChange(move(model, picked, v.map((n, i) => n - cube.from[i]) as Vec))],
@@ -29,7 +29,7 @@ export default function BuildPanel({ model, picked, onPick, onChange, onGame }: 
             [e.turn, cube.turn, (v) => onChange(setTurn(model, picked, v))],
             [e.pivot, cube.pivot, (v) => onChange(withCube(model, cube.id, (c) => withPivot(c, v))), e.pivotHint],
           ]} />
-          <Sides key={cube.id} cube={cube} onChange={(f) => onChange(withCube(model, cube.id, f))} onGame={(s) => onGame(cube.id, s)} />
+          <Sides key={cube.id} cube={cube} mob={model.kind === 'mob'} onChange={(f) => onChange(withCube(model, cube.id, f))} onGame={(s) => onGame(cube.id, s)} />
         </> : model.cubes.length > 0 && <p className="m-0 text-xs text-muted">{members.length ? fmt(e.several, { n: members.length }) : e.pick}</p>}
       {model.kind === 'block' && <Fold name="model" title={e.model}>
         <div className="flex flex-col gap-3">
@@ -46,7 +46,7 @@ export default function BuildPanel({ model, picked, onPick, onChange, onGame }: 
 }
 
 /** Groups with their cubes, then the loose ones. */
-function Tree({ model, picked, onPick, onChange }: { model: Model; picked: Picked; onPick: (p: Picked) => void; onChange: (m: Model) => boolean }) {
+export function Tree({ model, picked, onPick, onChange }: { model: Model; picked: Picked; onPick: (p: Picked) => void; onChange: (m: Model) => boolean }) {
   const { t } = useApp()
   const e = t.models.editor
   const [renaming, setRenaming] = useState<number | null>(null)
@@ -77,7 +77,7 @@ const Toggle = ({ on, label, onClick, children }: { on: boolean; label: string; 
   <button type="button" title={label} aria-label={label} aria-pressed={on} onClick={onClick} className={`flex-none flex items-center justify-center w-6 h-6 bg-transparent cursor-pointer hover:text-text ${on ? 'text-text' : 'text-muted opacity-60'}`}>{children}</button>
 )
 
-function Numbers({ rows }: { rows: [label: string, value: Vec, onChange: (v: Vec) => boolean, hint?: string][] }) {
+export function Numbers({ rows }: { rows: [label: string, value: Vec, onChange: (v: Vec) => boolean, hint?: string][] }) {
   return (
     <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-2.5 text-xs text-muted">
       <span />{['X', 'Y', 'Z'].map((a) => <span key={a} aria-hidden className="pl-1 -mb-1.5">{a}</span>)}
@@ -93,11 +93,11 @@ export function Num({ label, value, min = -9999, max = 9999, whole, onChange }: 
   const take = (from: string) => { const n = Number(from.replace(',', '.')), v = Math.max(min, Math.min(max, whole ? Math.round(n) : n)); if (from.trim() === '' || !Number.isFinite(n) || (v !== value && !onChange(v)) || v === value) setText(shown) }
   return <input aria-label={label} inputMode="decimal" value={text} onChange={(ev) => setText(ev.target.value)} onBlur={() => { if (text !== shown) take(text) }}
     onKeyDown={(ev) => { if (ev.key === 'Enter') take(text); if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); take(String(value + (ev.key === 'ArrowUp' ? 1 : -1) * (ev.shiftKey && !whole ? 0.25 : 1))) } }}
-    className="well w-full min-w-0 h-7 px-1.5 text-[12.5px] font-mono text-text" />
+    className="well w-full min-w-0 h-7 px-1.5 text-[12.5px] font-mono text-text disabled:opacity-60 disabled:cursor-not-allowed" />
 }
 
 /** What each side of a cube shows: the player's paint, one of the game's textures, or nothing. */
-function Sides({ cube, onChange, onGame }: { cube: Cube; onChange: (f: (c: Cube) => Cube) => void; onGame: (sides: readonly Side[]) => void }) {
+function Sides({ cube, mob, onChange, onGame }: { cube: Cube; /** It has only its own paint. */ mob: boolean; onChange: (f: (c: Cube) => Cube) => void; onGame: (sides: readonly Side[]) => void }) {
   const { t } = useApp()
   const e = t.models.editor
   const [side, setSide] = useState<Side | 'all'>('all')
@@ -112,7 +112,7 @@ function Sides({ cube, onChange, onGame }: { cube: Cube; onChange: (f: (c: Cube)
           {(['all', ...SIDES] as const).map((s) => <Button key={s} size="sm" variant="idle" className={`px-1! text-xs! min-w-0! ${side === s ? 'selected' : ''}`} aria-pressed={side === s} onClick={() => setSide(s)}>{s === 'all' ? e.allSides : e.side[s]}</Button>)}
         </div>
         <Select aria-label={e.sideTexture} value={same ? what(first) : ''} onChange={(ev) => pick(ev.target.value)}>
-          {!same && <option value="" disabled>…</option>}<option value="own">{e.own}</option><option value="game">{e.game}</option><option value="off">{e.off}</option>
+          {!same && <option value="" disabled>…</option>}<option value="own">{e.own}</option>{!mob && <option value="game">{e.game}</option>}<option value="off">{e.off}</option>
         </Select>
         {same && first.tex && !first.off && <div className="flex items-center justify-between gap-2 text-[13px]"><span className="truncate">{pretty(first.tex)}</span><Button size="sm" variant="idle" onClick={() => onGame(sides)}>{e.change}</Button></div>}
         <p className="m-0 text-xs text-muted">{e.offHint}</p>

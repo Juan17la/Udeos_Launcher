@@ -1,7 +1,8 @@
 # Developer mode: plan
 
-Status: the Play and Develop modes (phase 1), block and item models (phase 2) and
-the first mods (phase 3) are built, the rest is planned. The
+Status: the Play and Develop modes (phase 1), block and item models (phase 2),
+the first mods (phase 3), GUIs and events (phase 4), custom code (phase 5) and mobs, tools and armor (phase 6) are built.
+What each phase left out, and the other loaders, are planned. The
 texture pack maker it builds on is done and merged. Phase 0 is done except for one check on Windows and
 macOS: see its [results](phase-0.md) and the
 [mockups](../design-planning/developer-mode.html).
@@ -114,12 +115,12 @@ Two words that are easy to mix up:
 | [UC-17](../product/use-cases.md#uc-17-switch-between-play-and-develop) | Switch between Play and Develop (built) | Player | Must |
 | [UC-18](../product/use-cases.md#uc-18-make-a-block-or-item-model) | Make a block or item model (built) | Creator | Must |
 | UC-19 | Make a large block | Creator | Must |
-| UC-20 | Make and animate a mob model | Creator | Should |
+| [UC-20](../product/use-cases.md#uc-20-make-and-animate-a-mob-model) | Make and animate a mob model (built) | Creator | Should |
 | [UC-21](../product/use-cases.md#uc-21-create-a-mod) | Create a mod (built) | Creator | Must |
 | [UC-22](../product/use-cases.md#uc-22-add-a-block-with-a-model-from-models) | Add a block with a model from Models (built) | Creator | Must |
-| UC-23 | Make a block react to the player | Creator | Must |
-| UC-24 | Make a GUI and use it in a mod | Creator | Must |
-| UC-25 | Add behaviour by hand | Modder | Must |
+| [UC-23](../product/use-cases.md#uc-23-make-a-block-react-to-the-player) | Make a block react to the player (built) | Creator | Must |
+| [UC-24](../product/use-cases.md#uc-24-make-a-gui-and-use-it-in-a-mod) | Make a GUI and use it in a mod (built) | Creator | Must |
+| [UC-25](../product/use-cases.md#uc-25-add-behaviour-by-hand) | Add behaviour by hand (built) | Modder | Must |
 | [UC-26](../product/use-cases.md#uc-26-test-the-mod-in-minecraft) | Test the mod in Minecraft (built) | Creator | Must |
 | [UC-27](../product/use-cases.md#uc-27-export-the-finished-mod) | Export the finished mod (built) | Creator | Must |
 
@@ -136,66 +137,6 @@ Requirements: FR-12.10 to FR-12.12, FR-14.6
 
 - 4a. There is no room: nothing is placed, like a bed against a wall.
 
-### UC-20 Make and animate a mob model
-
-Requirements: FR-12.13 to FR-12.16, FR-14.7
-
-1. The creator starts from a body type: two legs, four legs, flying, fish or empty.
-2. They shape the parts, which are already grouped with their pivot points.
-3. They add an animation (idle, walk, attack), move the timeline, pose the parts
-   and press Play to see it.
-4. In a mod they add a mob, pick the model and choose which animation goes with
-   which state.
-
-### UC-23 Make a block react to the player
-
-Requirements: FR-15
-
-1. In the block, the creator turns on **Interactable**. The Events section opens.
-2. They press **Add event** and choose **Right-click**.
-3. They choose an action, for example **Open a GUI**, and pick one of theirs.
-4. If they want, they add a condition ("only when holding a Ruby Key") or a second
-   action ("and play a sound").
-
-- 3a. The GUI has slots: the launcher gives the block storage by itself and says so.
-- 3b. No action fits: **Write it in code** goes to UC-25 with the right place
-  already prepared.
-
-### UC-24 Make a GUI and use it in a mod
-
-Requirements: FR-16
-
-1. In **GUIs**, the creator presses **New GUI** and chooses **With slots** (chest,
-   machine) or **Without slots** (book, menu, settings).
-2. They choose a background: the game's look, their own image or one painted here.
-3. They drag slots, labels, buttons, progress bars and images onto it. Pieces snap
-   to Minecraft's 18-pixel slot grid.
-4. **Preview** shows it at the game's size with sample items.
-5. In a mod it appears in the list of **Open a GUI**. There the creator links each
-   button to an action and each bar to a value.
-
-- 5a. The GUI is deleted while a mod uses it: the launcher names those mods and
-  asks first. They keep their last copy.
-
-### UC-25 Add behaviour by hand
-
-Requirements: FR-17
-
-1. The creator presses **Open in editor**. VS Code, IntelliJ IDEA or the editor
-   they chose opens the whole mod project.
-2. They write a right-click of their own in the block's file and save.
-3. Back in the launcher, the Right-click row of that block says **Custom**, with
-   the file and line, and an Open button.
-4. The other options of the block still work from the launcher.
-
-- 2a. They delete their code: the row goes back to what was chosen in the launcher.
-- 2b. They add files the launcher does not know: those are listed under **Custom
-  code** and are part of the build.
-- 2c. They change a file that the launcher writes: it is not overwritten. The
-  launcher asks to keep the change (the element becomes **Locked**) or to restore
-  the file.
-- 1a. No editor is found: the launcher offers to choose one or open the folder.
-
 ## 5. Functional requirements
 
 Must: the feature does not work without it. Should: important, but it can come
@@ -206,26 +147,20 @@ FR-11 (the two modes) is built: see the
 
 ### FR-12 Model maker (F-36, F-37)
 
-Block and item models are built: see the
+Block, item and mob models are built: see the
 [functional requirements](../product/functional-requirements.md#fr-12-model-maker).
 Left to do:
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-12.1 | The system shall also create mob models. | Must |
 | FR-12.6 | Moving a side's place on the texture by hand shall be possible. | Must |
 | FR-12.9 | The editor shall set how the model looks in the hand, in the inventory, on the ground and in an item frame. Until then it looks like any block of the game. | Should |
-| FR-12.13 | Mob models shall start from body types whose groups and pivot points are ready. | Should |
-| FR-12.14 | The editor shall animate groups with keyframes for position, rotation and size, on a timeline with playback and looping. | Should |
-| FR-12.15 | The editor shall suggest the animation names the mod maker knows: idle, walk, attack, hurt. | Should |
-| FR-12.16 | The editor shall play an animation without opening the game. | Should |
-| FR-12.18 | The system shall export mob models as `.java`. | Should |
 | FR-12.20 | The system shall import Blockbench `.bbmodel` files. | Could |
 
 ### FR-13 Mod projects and FR-14 Mod elements (F-38)
 
-Creating, opening, building and exporting Fabric mods with blocks, items and
-recipes is built: see the
+Creating, opening, building and exporting Fabric mods with blocks, items, mobs, tools,
+armor and recipes is built: see the
 [functional requirements](../product/functional-requirements.md#fr-13-mod-projects).
 Left to do:
 
@@ -233,70 +168,21 @@ Left to do:
 |----|-------------|----------|
 | FR-13.6 | The system shall keep versions of a project and go back to one, as texture packs do. | Should |
 | FR-13.7 | Later: the system shall create mods for NeoForge, Forge and Quilt, and copy a mod to another loader or version, listing what will not carry over. | Could |
-| FR-14.7 | The system shall add mobs: model, animations, health, speed, damage, behaviours from a list, drops, sounds, where it appears, spawn egg. | Should |
-| FR-14.9 | The system shall add tools, weapons and armor. | Should |
 
 ### FR-15 Events and actions (F-39)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-15.1 | An element shall have an Interactable switch that shows its events. | Must |
-| FR-15.2 | Each event shall run one or more actions in order, each with optional conditions. | Must |
-| FR-15.3 | Only events and actions that work on that element shall be offered. | Must |
-| FR-15.4 | Each event shall read as a sentence: "When right-clicked, if holding Ruby Key, open Crate Screen". | Must |
-| FR-15.5 | An event or action that is missing something shall say what, before building. | Must |
-| FR-15.6 | Every event shall offer Write it in code (FR-17). | Must |
-
-The first lists:
-
-| Element | Events |
-|---------|--------|
-| Block | Right-click, right-click with an item, left-click, step on, placed, broken, redstone changes, every so often |
-| Item | Right-click in the air, right-click a block, right-click a mob, hit a mob, eaten, while held |
-| Mob | Right-click, hurt, dies, appears, attacks |
-| GUI | Button pressed, item put in a slot, item taken out, opened, closed |
-
-| Group | Actions |
-|-------|---------|
-| Player | Open a GUI, close it, send a message, give or take an item, heal, hurt, give an effect, teleport |
-| World | Place, change or break a block, summon a mob, drop an item, explode, change the weather or time |
-| Look and sound | Play a sound, show particles, play an animation |
-| Data | Set, add to or take from a stored number; start or stop a progress bar |
-| Other | Run a command, wait, write it in code |
-
-Conditions: item in hand, sneaking, chance, time of day, block next to it, stored
-number, item in a slot, redstone on.
+Built: see the
+[functional requirements](../product/functional-requirements.md#fr-15-events-and-actions).
 
 ### FR-16 GUI maker (F-40)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-16.1 | The system shall create GUIs with slots and without slots. No mod shall be needed. | Must |
-| FR-16.2 | The editor shall place, move, resize, align and layer pieces, with snapping, undo and redo. | Must |
-| FR-16.3 | Pieces shall include: slot, slot grid, player inventory, label, button, image, progress bar, gauge, text box, on/off switch, tooltip. | Must |
-| FR-16.4 | A slot shall have a role: storage, input, output (take only) or fuel, and may accept only some items. | Must |
-| FR-16.5 | The background shall be the game's look, an image or a painting made with the texture pack maker's tools and slot looks. | Must |
-| FR-16.6 | The editor shall start from templates: chest, furnace-like machine, crafting, dialog, blank. | Should |
-| FR-16.7 | Preview shall show the GUI as the game draws it, at each GUI scale, with sample items. | Must |
-| FR-16.8 | Each piece shall have a name, and the mod shall link its button or value by that name. | Must |
-| FR-16.9 | A GUI with slots opened from a block shall keep its items when closed, and drop them when the block is broken. | Must |
-| FR-16.10 | Shift-click shall move items between the GUI and the player's inventory. | Must |
-| FR-16.11 | The library shall show every GUI as a card with the mods that use it. | Must |
+Built: see the
+[functional requirements](../product/functional-requirements.md#fr-16-gui-maker).
 
 ### FR-17 Custom code (F-41)
 
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-17.1 | Open in editor shall open the project in a detected editor or one the creator chooses. | Must |
-| FR-17.2 | Open folder shall show the project in the file manager. | Must |
-| FR-17.3 | The system shall never overwrite, move or delete a file the creator wrote. | Must |
-| FR-17.4 | When the creator's code handles an event, that event shall show as Custom with its file and line. | Must |
-| FR-17.5 | Custom shall apply to that event only. Everything else about the element shall stay editable in the launcher. | Must |
-| FR-17.6 | Removing the code shall bring back what was chosen in the launcher. | Must |
-| FR-17.7 | Write it in code shall create the method in the creator's file, with a short comment, and open it there. | Must |
-| FR-17.8 | Java files the launcher does not know shall be listed under Custom code. | Must |
-| FR-17.9 | If a file written by the launcher was changed by hand, the system shall ask to keep it (Locked) or restore it. | Must |
-| FR-17.10 | The launcher shall notice changes made outside when its window is focused again, and before a build. | Must |
+Built: see the
+[functional requirements](../product/functional-requirements.md#fr-17-custom-code).
 
 ### FR-18 Test and export (F-42)
 
@@ -349,11 +235,12 @@ themes, 960 × 640 minimum window.
 
 ```
 models/<id>/            model.json: cubes, texture and what the game takes
-guis/<id>/              gui.json, background.png
+guis/<id>/              gui.json: pieces, paint and what the game draws
 modprojects/<id>/
 ├── udeos.json          name, mod ID, loader, version, and which models and GUIs it uses
 ├── elements/           one settings file per block, item or mob
 ├── src/generated/      written by the launcher on every build; not meant to be edited
+├── generated.json      what was written there, to notice changes made by hand
 ├── src/main/           the creator's code; the launcher creates a file once and never touches it again
 └── build.gradle …      a normal Gradle project
 ```
@@ -439,8 +326,6 @@ section 1.
 ### Phase 1: Play and Develop (F-35)
 
 - [x] Add the switch to the sidebar, with both page lists and their main button.
-      GUIs says "Soon" and cannot be opened until their phase
-      gives them a `page` in `Sidebar.tsx` and `utils/modes.ts`.
 - [x] Remember the mode and page per profile.
 - [x] Move Texture packs from its own sidebar entry into Develop.
 - [x] Update Back, the glossary and the navigation page.
@@ -471,24 +356,26 @@ section 1.
 
 ### Phase 4: GUIs and events (F-39, F-40)
 
-- [ ] GUI editor, templates and preview.
-- [ ] Event rows with actions and conditions.
-- [ ] Open a GUI, with storage and shift-click.
-- [ ] Buttons and bars linked to actions and values.
+- [x] GUI editor, templates and preview.
+- [x] Event rows with actions and conditions.
+- [x] Open a GUI, with storage and shift-click.
+- [x] Buttons and bars linked to actions and values.
 
 ### Phase 5: Custom code (F-41)
 
-- [ ] Open in editor and Open folder.
-- [ ] The table of events and methods, and finding them in the code.
-- [ ] Custom rows, the Custom code list and Write it in code.
-- [ ] Locked elements.
+- [x] Open in editor and Open folder.
+- [x] The table of events and methods, and finding them in the code.
+- [x] Custom rows, the Custom code list and Write it in code.
+- [x] Locked elements.
 - [x] The test that proves creator files are never changed (NFR-48).
 
 ### Phase 6: Mobs
 
-- [ ] Mob models, body types and the animation timeline.
-- [ ] Mob element: behaviours, animations, drops, spawning, spawn egg.
-- [ ] Tools, weapons and armor.
+- [x] Mob models, body types and the animation timeline.
+- [x] Mob element: behaviours, animations, drops, spawning, spawn egg.
+- [x] Tools, weapons and armor.
+- [ ] What was left out: groups inside groups, seeing painted armor on a player before the
+      game opens, and opening Blockbench files (FR-12.20).
 
 ### Later: the other loaders
 

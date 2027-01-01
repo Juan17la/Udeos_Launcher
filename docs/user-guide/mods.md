@@ -1,6 +1,6 @@
 # Make a mod
 
-Mods, in Develop, adds your own blocks and items to Minecraft without writing code.
+Mods, in Develop, adds your own blocks, items and mobs to Minecraft without writing code.
 Mods are for Fabric on Minecraft 26.3.
 
 ## Start a mod
@@ -15,6 +15,8 @@ Mods are for Fabric on Minecraft 26.3.
 |--------|------------|
 | Add block | Choose a model from [Models](models.md), or make a new one and press Back when it is done. Then set how hard it is, its sound, its tool and what it drops |
 | Add item | Paint a picture, use an image or one of Minecraft's, or choose a 3D model. More options has food, fuel and durability |
+| Add mob | Choose a mob from Models, and say [what it is like](#mobs) |
+| Add GUI | Choose one of your [GUIs](guis.md), or make a new one. Then say what its buttons do |
 | Add recipe | Click a place in the grid and choose an item. Right-click empties it |
 
 A red mark in the list means something is still missing. Open it to read what.
@@ -25,6 +27,62 @@ as one.
 
 **In other languages** gives a block or item its name in Spanish, French and others.
 Players with another language see the English one.
+
+## Tools, weapons and armor
+
+In an item, **What it is** makes it a sword, a pickaxe, an axe, a shovel, a hoe or a piece of
+armor. Choose which of Minecraft's it is **as good as**, then change any number.
+
+For armor, **When worn** is how it looks on a player: like one of Minecraft's, in another
+color if you want, or your own picture. That one starts from iron armor, so you can see which
+part goes where.
+
+## Mobs
+
+1. Press Add mob, name it and choose its model. [Make one](models.md#mobs) if you have none.
+2. Set its health, damage and speed, and whether it walks, flies or swims.
+3. Tick **what it does**: wander, come for an item, attack, run away…
+4. Add **what it drops**, each with its chance.
+5. Choose **where it appears**. If you choose nothing, it only comes out of its spawn egg,
+   which every mob has.
+
+A mob that attacks players is a monster: it is not there in Peaceful. The test world is set to
+Easy for it.
+
+Its animations are found by their names. If yours have others, say which one goes with each
+moment under **Animations**.
+
+## Make things happen
+
+Turn on **Interactable** in a block, an item or a mob, and press **Add event**. An event reads as
+a sentence: *When right-clicked, if holding Ruby Key: open Press, then play Anvil*.
+
+| Part | What it is |
+|------|------------|
+| When | What happens: a right-click, somebody steps on it, redstone, every so often… |
+| Only if | Conditions, if you want: holding an item, sneaking, by chance… All must be true. **not** turns one around |
+| Do | One or more actions, in order. The arrow moves one up. **Wait** leaves time before the next |
+
+Only what works there is offered. What is missing has a red border.
+
+**Open a GUI**: choose *Open a GUI* and pick one of yours, or *New GUI…* to draw it now.
+If it has slots, the block keeps the items when you close it, and drops them when it is
+broken. Opened from an item, what is left in the slots goes back to the player.
+
+**Buttons**: open the GUI in the list of your mod and add an event *A button is pressed*.
+
+**Stored numbers** are numbers a block remembers, like coins or fuel. Give one a name and
+use *Set a number* or *Add to a number*. A label with `{coins}` in it shows it.
+
+**A machine** that turns one thing into another:
+
+1. Make a GUI from the Machine template and add a button to it.
+2. When the button is pressed, only if the input slots have 1 ruby: *Start a bar*,
+   `progress`, 5 seconds.
+3. Add an event *A bar fills up*, `progress`: *Take items from a slot*, then *Put items in
+   a slot*, then *Set a number*, `progress`, 0.
+
+It works on its own while the GUI is closed. Hoppers cannot put things in it yet.
 
 ## Try it
 
@@ -47,13 +105,42 @@ can also add it straight to one of your own Fabric 26.3 instances.
 
 ## Use your own code
 
-**Open folder** shows the project, a normal Gradle project you can open in VS Code or
-IntelliJ IDEA. Every block and item has a class in `src/main` that is yours: the
-launcher makes it once and never changes it. What is in `src/generated` is written
-again on every build, so do not change it there.
+A mod is a normal Gradle project. **Open in editor** opens it in VS Code, IntelliJ IDEA or
+the program you choose; **Open folder** shows its files.
+
+Every block, item and GUI has a class in `src/main` that is yours: the launcher never
+changes what you write there.
+
+1. Open an event and press **Write it in code**. The launcher puts its method in your
+   class and opens it.
+2. Write your code, save, and come back. The event now says **Custom**, with the file and
+   line.
+
+The method starts with a line that calls `super`: it runs what you chose in the launcher.
+Delete it, or return something else, and only your code runs. Delete the whole method and
+the event is as before. Everything else about the block stays in the launcher.
+
+`Event` has everything the launcher's own actions can do. Your editor adds the imports. In
+a block's method:
+
+```java
+if (level instanceof ServerLevel server) {
+	Event event = Event.at(server, pos, player, null);
+	event.give("minecraft:diamond", 1);
+}
+```
+
+**Custom code**, in the list on the left, has every file you wrote.
+
+What is in `src/generated` is the launcher's. If you change a file there, it asks: **Keep**
+leaves your change and locks that block, item or GUI in the launcher; **Restore** throws
+the change away.
+
+Test in Minecraft needs nothing installed. For your editor to understand the project it
+needs Java 25, which editors usually offer to download.
 
 ## Open a project from another computer
 
-Press Open a project and choose its folder. The launcher copies it, with the models it
-uses. Building a mod runs the code inside it, so the launcher asks first: only allow it
+Press Open a project and choose its folder. The launcher copies it, with the models and
+GUIs it uses. Building a mod runs the code inside it, so the launcher asks first: only allow it
 if you trust who gave it to you.

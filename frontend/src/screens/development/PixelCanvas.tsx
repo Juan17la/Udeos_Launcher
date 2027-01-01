@@ -59,10 +59,11 @@ function checker(dark: boolean) {
  *
  *  Nothing here renders while the pointer moves: its moves are kept until the
  *  next frame, handled together there, and the canvas drawn once. */
-export default function PixelCanvas({ tex, painter, template, unit, guides, game, art, grid, repeat, controls, hover, partAt, label }: {
+export default function PixelCanvas({ tex, painter, template, unit, guides, game, art, grid, repeat, controls, hover, partAt, label, under, over }: {
   tex: OpenTexture; painter: Painter; template: GuiTemplate | null; /** Texture pixels per game pixel. */ unit: number
   guides: boolean; game: boolean; art: GameArt | null; grid: boolean; repeat: boolean; controls: MutableRefObject<CanvasControls | null>
   hover: Signal<Point | null>; /** The pixels of the screen's part at a point. */ partAt: (p: Point) => Mask; label: string
+  /** What the game shows behind the picture and in front of it, as large as the picture. */ under?: HTMLCanvasElement; over?: HTMLCanvasElement
 }) {
   const { t, scheme } = useApp()
   const { w, h } = tex.doc!
@@ -146,7 +147,10 @@ export default function PixelCanvas({ tex, painter, template, unit, guides, game
       g.imageSmoothingEnabled = false; art?.draw(g, template, x, y, k * unit)
       return
     }
+    g.imageSmoothingEnabled = false
+    if (under) g.drawImage(under, x, y, w * k, h * k)
     picture(x, y)
+    if (over) { g.imageSmoothingEnabled = false; g.drawImage(over, x, y, w * k, h * k) }
 
     const lines = (every: number, style: string) => {
       g.beginPath(); g.strokeStyle = style; g.lineWidth = 1

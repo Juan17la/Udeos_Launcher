@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
 import { api, gameTextureURL } from '../../api/bridge'
 import { readPicture } from '../../utils/picture'
+import { bakeMob } from '../../utils/mob'
 import { bake, cornersOf, OWN, readModel, type Model } from '../../utils/model'
 import type { ModelWork } from '../../api/types'
 import type { Doc, Image } from '../../utils/pixels'
 import type { TextureHome } from '../development/useTexture'
 
 /** What is saved of a model: its shape, its texture, and both as the game takes them. */
-export const workOf = (d: Doc, png: string, layers: string): ModelWork => ({ shape: d.model!, png, layers, baked: { kind: d.model!.kind, ...bake(d.model!) } })
+export const workOf = (d: Doc, png: string, layers: string): ModelWork => ({ shape: d.model!, png, layers, baked: d.model!.kind === 'mob' ? { kind: 'mob', parts: [], textures: {}, mob: bakeMob(d.model!) } : { kind: d.model!.kind, ...bake(d.model!) } })
 
 /** The texture editor's reading and saving, for a model: its shape comes and goes with the texture. */
 export const MODEL: TextureHome = {
-  read: async (id) => { const m = await api.GetModel(id); return { png: m.png, layers: m.layers, edited: true, model: readModel(m.shape) } },
+  read: async (id) => { const m = await api.GetModel(id); return { png: m.png, layers: m.layers, edited: true, extra: { model: readModel(m.shape) } } },
   save: (id, _path, doc, png, layers) => api.SaveModel(id, workOf(doc, png, layers)),
 }
 
@@ -35,7 +36,11 @@ export function useGameTextures(m: Model | undefined): GameTextures {
   return got
 }
 /** What the view turns around, and how much of it shows. */
-export const framing = (m: Model) => ({ center: m.size.map((n) => n * 8) as [number, number, number], span: 38 * Math.max(...m.size) })
+export function framing(m: Model): { center: [number, number, number]; span: number } {
+  // A mob is as large as it is. In whole blocks, so the view does not jump at every step of a cube.
+  if (m.kind === 'mob') { const v = m.cubes.flatMap((c) => cornersOf(m, c)), n = Math.max(1, Math.ceil(Math.max(0, ...v.map((p) => p[1])) / 16)), wide = Math.max(1, Math.ceil(Math.max(0, ...v.flatMap((p) => [Math.abs(p[0] - 8), Math.abs(p[2] - 8)])) / 8)); return { center: [8, n * 8, 8], span: Math.max(26 * n, 24 * wide) } }
+  return { center: m.size.map((n) => n * 8) as [number, number, number], span: 38 * Math.max(...m.size) }
+}
 /** The same for a picture of it: as large as its cubes allow. */
 export function portrait(m: Model): ReturnType<typeof framing> {
   const v = m.cubes.flatMap((c) => cornersOf(m, c))

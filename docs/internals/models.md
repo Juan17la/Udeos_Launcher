@@ -61,6 +61,47 @@ A side can show one of the game's textures. It is stored as a path and never cop
 in the finished files it is a reference such as `minecraft:block/stone`. Pictures that
 come with an imported file become the model's own paint instead.
 
+In Paint, **Texture** copies instead (`cover`): the picture is drawn on the sides' places on the
+active layer, and those sides show the model's own texture again. While a texture is in hand
+`ModelEditor` gives both canvases a painter whose `down` covers the side under the pixel
+(`sideOn`), so the flat picture and the model work the same. **Cubes** picks with the same
+`Picked` as Build, on a `Stage` without handles (`tool` is null), and fills with `cover` too.
+
+## Mobs
+
+`utils/mob.ts` has the bodies, the animations and `bakeMob`; `internal/models/mob.go` checks
+the result and writes the Java, for downloads and for mods alike.
+
+The game has no file for a mob, only code, with its own directions: x and y point the other
+way, the ground is at y 24 and the middle at 0. In the editor a mob stands on the middle of
+its space and looks north. Its texture has the game's own layout (**box UV**), which is ours
+seen from the north, with the top and bottom the other way round (`regionOf`). That layout
+needs whole sizes, so a mob's cubes have no others.
+
+- Every group is a **bone**, straight under the root. A cube with a turn of its own is a bone
+  inside it, since the game only turns whole bones. Cubes in no group do not move.
+- An animation keeps, for each group, how much it is moved, turned and resized at some
+  moments. `posed` gives the model as it stands at a moment, which is a model like any other,
+  so the view, the picking and the handles need nothing else. Dragging a part in Animate goes
+  the other way: `takePose` turns the new pose into keys.
+- `valueAt` works a moment out exactly like the game, straight or smooth.
+
+`frontend/tests/mob.test.ts` writes a mob with everything in it, and where each of its corners
+is at ten moments, to `internal/modmaker/testdata/mob.json`. The sample mod builds that mob,
+and a Go test compares the corners with those of the game's own model classes. After a change
+in `mob.ts` or `model.ts`, write it anew with `UPDATE=1 npm test` and run the Go tests.
+
+## The handles
+
+`Stage` draws them over the picture and keeps where they are on the screen (`Handle`).
+
+- The rings of Turn are the axes of the three angles one after another (`gimbal`), not the
+  cube's own. So a ring changes exactly one of the numbers, and a mob's poses never jump.
+- A ring seen from its edge is a line, where an angle cannot be read: there the drag along the
+  line counts.
+- The ball of Turn is `roll`. A turn can be written with two sets of angles; it takes the one
+  nearer to the last. The ball of Move goes across the two axes that face the eye most.
+
 ## The 3D view
 
 `utils/model3d.ts` draws it without WebGL. While something moves and a drawing takes

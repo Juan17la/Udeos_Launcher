@@ -12,19 +12,20 @@ import { fmt } from '../../i18n/format'
 import { encodeAway } from '../../utils/encodeAway'
 import { isCanceled, messageOf } from '../../utils/errors'
 import { pretty } from '../../utils/format'
+import { BODY_NAMES, bodied, type Body } from '../../utils/mob'
 import { imported, SHAPE_NAMES, shaped, type Model, type Shape } from '../../utils/model'
 import { readPicture } from '../../utils/picture'
 import type { MadeModel, ModelFile } from '../../api/types'
 import { workOf } from './work'
 
 /** The form of a new model (file: one to start from) or, with `model`, its name. */
-export default function ModelForm({ model, file, onClose, onDone }: { model?: MadeModel; file?: ModelFile; onClose: () => void; onDone: (id: string) => void }) {
+export default function ModelForm({ model, file, only, onClose, onDone }: { model?: MadeModel; file?: ModelFile; /** What the model is for: nothing else can be chosen. */ only?: Model['kind']; onClose: () => void; onDone: (id: string) => void }) {
   const { t } = useApp()
   const f = t.models.form, e = t.models.editor
   const [name, setName] = useState(model?.name ?? (file ? pretty(file.name) : f.defaultName))
-  const [kind, setKind] = useState<Model['kind']>('block')
+  const [kind, setKind] = useState<Model['kind']>(only ?? 'block')
   const [from, setFrom] = useState<'shape' | 'game'>('shape')
-  const [shape, setShape] = useState<Shape>('cube')
+  const [shape, setShape] = useState<Shape>('cube'), [body, setBody] = useState<Body>('two')
   const [detail, setDetail] = useState('1')
   const [games, setGames] = useState<string[] | null>(null)
   const [text, setText] = useState(''), [chosen, setChosen] = useState('')
@@ -45,7 +46,7 @@ export default function ModelForm({ model, file, onClose, onDone }: { model?: Ma
     try {
       if (model) { await api.RenameModel(model.id, name); onDone(model.id); return }
       const own = new Map(await Promise.all(Object.entries(file?.pictures ?? {}).map(async ([p, png]) => [p, await readPicture(png)] as const)))
-      const doc = file ? imported(file.model, kind, own, e.cube, e.layer) : from === 'game' ? imported(await api.GameModel(chosen), kind, own, e.cube, e.layer) : shaped(shape, kind, Number(detail), e.cube, e.layer)
+      const doc = file ? imported(file.model, kind, own, e.cube, e.layer) : kind === 'mob' ? bodied(body, Number(detail), e.parts, e.layer) : from === 'game' ? imported(await api.GameModel(chosen), kind, own, e.cube, e.layer) : shaped(shape, kind, Number(detail), e.cube, e.layer)
       const { png, layers } = await encodeAway(doc)
       onDone((await api.CreateModel(name, workOf(doc, png, layers))).id)
     } catch (x) { setError(messageOf(x)); setBusy(false) }
@@ -53,16 +54,16 @@ export default function ModelForm({ model, file, onClose, onDone }: { model?: Ma
   return (
     <Dialog title={model ? t.models.rename : t.models.new} width={500} onClose={onClose} actions={<>
       <Button variant="idle" disabled={busy} onClick={onClose}>{t.common.cancel}</Button>
-      <Button variant="primary" loading={busy} disabled={!name.trim() || (!model && !file && from === 'game' && !chosen)} onClick={submit}>{model ? t.common.save : f.create}</Button>
+      <Button variant="primary" loading={busy} disabled={!name.trim() || (!model && !file && kind !== 'mob' && from === 'game' && !chosen)} onClick={submit}>{model ? t.common.save : f.create}</Button>
     </>}>
       <div className="flex flex-col gap-4">
         {file && <p className="m-0 text-muted">{fmt(f.file, { name: `${file.name}.json` })}</p>}
         <div><Label htmlFor="model-name">{f.name}</Label><Input id="model-name" autoFocus maxLength={48} value={name} onChange={(x) => setName(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && model && name.trim()) submit() }} /></div>
-        {!model && <div><Label>{f.kind}</Label><SegmentedControl aria-label={f.kind} value={kind} onChange={setKind} options={(['block', 'item'] as const).map((k) => ({ value: k, label: t.models.kinds[k] }))} /></div>}
+        {!model && only !== 'mob' && <div><Label>{f.kind}</Label><SegmentedControl aria-label={f.kind} value={kind} onChange={setKind} options={(file || only ? (['block', 'item'] as const) : (['block', 'item', 'mob'] as const)).map((k) => ({ value: k, label: t.models.kinds[k] }))} /></div>}
         {!model && !file && <>
-          <div><Label>{f.from}</Label><SegmentedControl aria-label={f.from} value={from} onChange={setFrom} options={(['shape', 'game'] as const).map((k) => ({ value: k, label: f[k] }))} /></div>
-          {from === 'shape' ? <>
-            <SegmentedControl aria-label={f.shape} value={shape} onChange={setShape} options={SHAPE_NAMES.map((s) => ({ value: s, label: f.shapes[s] }))} />
+          {kind !== 'mob' && <div><Label>{f.from}</Label><SegmentedControl aria-label={f.from} value={from} onChange={setFrom} options={(['shape', 'game'] as const).map((k) => ({ value: k, label: f[k] }))} /></div>}
+          {from === 'shape' || kind === 'mob' ? <>
+            {kind === 'mob' ? <div><Label>{f.body}</Label><SegmentedControl aria-label={f.body} value={body} onChange={setBody} options={BODY_NAMES.map((s) => ({ value: s, label: f.bodies[s] }))} /><p className="m-0 mt-2 text-xs text-muted">{f.bodyHint}</p></div> : <SegmentedControl aria-label={f.shape} value={shape} onChange={setShape} options={SHAPE_NAMES.map((s) => ({ value: s, label: f.shapes[s] }))} />}
             <div>
               <Label>{f.detail}</Label>
               <SegmentedControl aria-label={f.detail} value={detail} onChange={setDetail} options={['1', '2', '4'].map((n) => ({ value: n, label: String(Number(n) * 16) }))} />

@@ -17,8 +17,15 @@ reads; code name is what appears in the source.
 | **Dashboard** | Code name of the Instances page (grid of instance cards + "last played" panel). |
 | **Play / Develop** | The two modes of the sidebar. Play has the pages for playing, Develop the creator tools. Code: `Mode` in `utils/modes.ts`. |
 | **Texture pack** | A resource pack made in the launcher (Develop, code: `development` and `packEditor`). Belongs to a profile. |
-| **Model** | A block or item built from cubes in Develop (code: `models`, `modelEditor`). A *large block* fills several spaces. |
-| **Mod project** | A mod being made in Develop (code: `mods`, `modEditor`), a normal Gradle project. Its blocks, items and recipes are its *elements*. |
+| **Model** | A block, item or mob built from cubes in Develop (code: `models`, `modelEditor`). A *large block* fills several spaces. |
+| **Mod project** | A mod being made in Develop (code: `mods`, `modEditor`), a normal Gradle project. Its blocks, items, mobs, GUIs and recipes are its *elements*. |
+| **Animation** | How the groups of a mob's model move over time (code: `animations`). It has *keys*: a pose at a moment. |
+| **Gear** | What makes an item of a mod a tool, a weapon or armor (code: `gear`). |
+| **GUI** | A screen of the game made in Develop (code: `guis`, `guiEditor`). It is made of *pieces*, each with a name. |
+| **Event** | Something that happens to an element of a mod, its *conditions* and the *actions* it runs. |
+| **Custom** | An event of a mod that the player's own code handles instead of what is chosen in the launcher. |
+| **Locked (element)** | A block, item or GUI of a mod with a file in `src/generated` that was changed by hand and kept. The launcher no longer writes that file. |
+| **Stored number** | A whole number a block remembers by name. Bars, switches and labels show it. |
 | **Skin** | A player texture (PNG, *classic* or *slim* model) in the skin library. One skin is *equipped* per profile. |
 
 ## Minecraft concepts

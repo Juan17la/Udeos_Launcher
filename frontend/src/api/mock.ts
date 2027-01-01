@@ -1,6 +1,6 @@
 // Browser-only stand-in for the Go backend (never loaded inside Wails).
 import type { AIAnswer, AIIntent, AIProvider, AIStatus, ContentEntry, ContentPlan, ContentPlanItem, ContentType, FileEntry, GameEvent, Instance, LaunchSettings, Loader, PlayerList, Profile, ProjectDetail, ProjectType, ProjectVersion, Progress, SearchGameVersion, SearchResult, Server, Side, StartProgress, Skin, SkinModel, SortBy, World } from './types'
-import type { GameItem, MadeModel, Mod, ModBuild, ModElement, ModElementKind, ModInfo, ModProblem, ModelWork, PackModel, PackVersion, TextureFile, TexturePack, AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
+import type { EditorList, ModCode, GameItem, GuiWork, MadeGui, MadeModel, Mod, ModBuild, ModElement, ModElementKind, ModInfo, ModProblem, ModelWork, PackModel, PackVersion, TextureFile, TexturePack, AIGroup, AITurn, Alternatives, JoinExport, JoinInfo, VersionChoice } from './types'
 import { SkinTexture, boxes, faces } from '../utils/skin'
 import { DEFAULT_SKINS, ICONS } from '../assets'
 import { loadImg, readPicture, toPNG } from '../utils/picture'
@@ -686,7 +686,7 @@ export function createMock() {
       return { name, layers: [], elements: name.includes('stairs') ? [all([0, 0, 0], [16, 8, 16], 'stone'), all([8, 8, 0], [16, 16, 16], 'stone')] : [all([0, 0, 0], [16, name.includes('slab') ? 8 : 16, 16], 'oak_planks')] }
     },
     async GameTextures() { await sleep(200); return Object.keys(ICONS).map((n) => ({ path: texturePath(n), w: 16, h: 16, edited: false })) },
-    async ListModProjects() { return [...mods2].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((m) => ({ ...m, elements: m.elements.length, models: m.elements.flatMap((e) => (e.model ? [e.model] : [])) })) },
+    async ListModProjects() { return [...mods2].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((m) => ({ ...m, elements: m.elements.length, models: m.elements.flatMap((e) => (e.model ? [e.model] : [])), guis: m.elements.flatMap((e) => (e.gui ? [e.gui] : [])) })) },
     async CreateMod(name: string, modId: string) {
       await sleep(200)
       if (mods2.some((m) => m.modId === modId)) throw new Error(`you already have a mod with the ID ${modId}`)
@@ -699,12 +699,26 @@ export function createMock() {
     async SetModInfo(id: string, info: ModInfo) { if (!/^\d+\.\d+/.test(info.version)) throw new Error('the version must look like 1.0.0'); Object.assign(modOf(id), info) },
     async DeleteMod(id: string) { mods2.splice(mods2.indexOf(modOf(id)), 1) },
     async OpenModFolder() {},
-    async OpenMod(id: string) { const m = modOf(id); return { ...structuredClone(m), problems: modProblems(m), toolsReady: toolsReady } },
+    async OpenMod(id: string) { const m = modOf(id); return { ...structuredClone(m), problems: modProblems(m), toolsReady: toolsReady, code: structuredClone(codeOf(id)) } },
+    async ListEditors() { return structuredClone(editors) },
+    async SetEditor(path: string) { editors.chosen = path },
+    async PickEditor() { await sleep(200); editors.chosen = '/usr/bin/gedit'; return editors.chosen },
+    async OpenModCode() { await sleep(100) },
+    async WriteModEvent(mod: string, element: string, on: string) {
+      const c = codeOf(mod), e = modOf(mod).elements.find((x) => x.id === element)!, had = c.events.find((s) => s.element === element && s.on === on)
+      if (had) return had
+      const pascal = (s: string) => s.replace(/(^|_)(.)/g, (_, _u, x) => x.toUpperCase()), file = `src/main/java/com/steve/${modOf(mod).modId}/${e.kind}/${pascal(element)}${pascal(e.kind)}.java`
+      const s = { element, on, file, line: 14 + c.events.length * 9, super: true }
+      c.events.push(s); if (!c.files.some((f) => f.file === file)) c.files.push({ ...s, on: '', line: 1 })
+      return s
+    },
+    async KeepModFile(mod: string, file: string) { const c = codeOf(mod); c.locked.push(...c.changed.filter((f) => f.file === file)); c.changed = c.changed.filter((f) => f.file !== file) },
+    async RestoreModFile(mod: string, file: string) { const c = codeOf(mod); c.changed = c.changed.filter((f) => f.file !== file); c.locked = c.locked.filter((f) => f.file !== file) },
     async AddModElement(mod: string, kind: ModElementKind, id: string, name: string) {
       const m = modOf(mod)
       if (m.elements.some((e) => e.id === id)) throw new Error(`this mod already has ${id}`)
       const e: ModElement = { id, kind, names: { en_us: name }, tab: 'own', model: '', hardness: 1.5, blast: 6, sound: 'stone', light: 0, tool: '', level: '', needsTool: false, facing: false, drop: { what: 'self', item: '', min: 1, max: 1 },
-        picture: '', stack: 64, rarity: 'common', durability: 0, food: 0, saturation: 0, alwaysEat: false, fuel: 0, recipe: { type: 'shaped', grid: Array(9).fill(''), result: '', count: 1, seconds: 10, xp: 0 } }
+        picture: '', stack: 64, rarity: 'common', durability: 0, food: 0, saturation: 0, alwaysEat: false, fuel: 0, gear: { what: '', level: '', speed: 0, damage: 0, attack: 0, protection: 0, toughness: 0, enchant: 0, repair: '', worn: '', color: '' }, mob: { health: 10, speed: 0.25, damage: 2, armor: 0, moves: 'walk', width: 0, height: 0, does: ['wander', 'look'], follow: '', voice: '', drops: [], biomes: [], often: 10, min: 1, max: 3, light: 'any', plays: {} }, recipe: { type: 'shaped', grid: Array(9).fill(''), result: '', count: 1, seconds: 10, xp: 0 }, gui: '', links: null, interactable: false, events: null }
       m.elements.push(e); return structuredClone(e)
     },
     async SaveModElement(mod: string, e: ModElement) { const m = modOf(mod); m.elements = m.elements.map((x) => (x.id === e.id ? structuredClone(e) : x)); m.updatedAt = new Date().toISOString() },
@@ -712,6 +726,14 @@ export function createMock() {
     async GetModPicture(mod: string, id: string) { return pictures.get(`${mod}/${id}`) ?? { png: '', layers: '', edited: false } },
     async SaveModPicture(mod: string, id: string, png: string, layers: string) { await sleep(40); pictures.set(`${mod}/${id}`, { png, layers, edited: true }) },
     async ModModel(_mod: string, id: string) { return structuredClone(modelOf(id)) },
+    async ListGuis() { return [...guis].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((m) => ({ ...m, layers: '' })) },
+    async GetGui(id: string) { return structuredClone(guiOf(id)) },
+    async CreateGui(name: string, work: GuiWork) { const now = new Date().toISOString(), m = { ...structuredClone(work), id: `gui${Date.now()}`, name, createdAt: now, updatedAt: now }; guis.push(m); return m },
+    async SaveGui(id: string, work: GuiWork) { await sleep(60); Object.assign(guiOf(id), structuredClone(work), { updatedAt: new Date().toISOString() }) },
+    async RenameGui(id: string, name: string) { guiOf(id).name = name },
+    async DeleteGui(id: string) { guis.splice(guis.indexOf(guiOf(id)), 1) },
+    async ModGui(_mod: string, id: string) { return structuredClone(guiOf(id)) },
+    async GameNames() { return { mobs: ['Pig', 'Cow', 'Creeper', 'Zombie'].map((name) => ({ id: `minecraft:${name.toLowerCase()}`, name })), effects: ['Speed', 'Jump Boost', 'Glowing'].map((name) => ({ id: `minecraft:${name.toLowerCase().replace(' ', '_')}`, name })) } },
     async GameItems(): Promise<GameItem[]> { await sleep(200); return Object.keys(ICONS).map((n) => ({ id: `minecraft:${n}`, name: n.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), texture: texturePath(n), block: texturePath(n).includes('/block/') })) },
     async TestMod(id: string): Promise<ModBuild> {
       const b = await mockBuild(id)
@@ -724,11 +746,21 @@ export function createMock() {
 
   const mods2: (Omit<Mod, 'instanceId'> & { elements: ModElement[] })[] = []
   const modOf = (id: string) => { const m = mods2.find((x) => x.id === id); if (!m) throw new Error('mod not found'); return m }
+  const editors: EditorList = { found: [{ name: 'VS Code', path: '/usr/bin/code' }, { name: 'IntelliJ IDEA', path: '/opt/idea/bin/idea' }], chosen: '' }
+  const codes = new Map<string, ModCode>()
+  /** What was written by hand. A name with "changed" in it stands for a file of the launcher's changed outside, once the mod has something. */
+  const codeOf = (id: string) => {
+    const m = modOf(id), first = m.elements[0]
+    if (!codes.has(id)) { if (!first) return { events: [], files: [], changed: [], locked: [] }; codes.set(id, { events: [], files: [], changed: /changed/i.test(m.name) ? [{ element: first.id, on: '', file: `src/generated/java/com/steve/${m.modId}/${first.kind}/${first.id}Base.java`, line: 1, super: false }] : [], locked: [] }) }
+    return codes.get(id)!
+  }
   const pictures = new Map<string, TextureFile>()
   let toolsReady = false
   const modProblems = (m: { id: string; elements: ModElement[] }) => m.elements.flatMap((e): ModProblem[] => [
-    ...(e.kind === 'block' && !e.model ? [{ element: e.id, code: 'model' as const, detail: '' }] : []),
+    ...((e.kind === 'block' || e.kind === 'mob') && !e.model ? [{ element: e.id, code: 'model' as const, detail: '' }] : []),
     ...(e.kind === 'item' && !e.model && (!e.picture || (e.picture === 'own' && !pictures.has(`${m.id}/${e.id}`))) ? [{ element: e.id, code: 'picture' as const, detail: '' }] : []),
+    ...(e.kind === 'gui' && !e.gui ? [{ element: e.id, code: 'gui' as const, detail: '' }] : []),
+    ...((e.kind === 'gui' || e.interactable ? e.events : null) ?? []).flatMap((v, i) => (v.do.length ? [] : [{ element: e.id, code: 'eventEmpty' as const, detail: String(i + 1) }])),
     ...(e.kind === 'recipe' && !e.recipe.grid.some(Boolean) ? [{ element: e.id, code: 'ingredients' as const, detail: '' }] : []),
     ...(e.kind === 'recipe' && !e.recipe.result ? [{ element: e.id, code: 'result' as const, detail: '' }] : []),
   ])
@@ -742,6 +774,8 @@ export function createMock() {
     if (/broken/i.test(m.name)) return { ...none, faults: [{ element: m.elements[0]?.id ?? '', file: 'src/main/java/com/steve/x/block/CrateBlock.java', line: 12, message: "cannot find symbol" }], log: 'CrateBlock.java:12: error: cannot find symbol\n\t\tOops\nBUILD FAILED in 2s' }
     return { ...none, jar: 'x.jar' }
   }
+  const guis: MadeGui[] = []
+  const guiOf = (id: string) => { const g = guis.find((x) => x.id === id); if (!g) throw new Error('not found'); return g }
   const models: MadeModel[] = []
   const modelOf = (id: string) => { const m = models.find((x) => x.id === id); if (!m) throw new Error('model not found'); return m }
   // The mock's game has the launcher's own icons as textures, and one screen drawn here.

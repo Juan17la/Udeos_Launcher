@@ -157,5 +157,6 @@ export const Repeat = tool(<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7
 export const Label = tool(<path d="M4 5h16v10H10l-4 4v-4H4zM8 10h8" />)
 export const Fit = tool(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z" />)
 export const Upload = tool(<path d="M12 20V8M6.5 13.5 12 8l5.5 5.5M4.5 3.5h15" />)
+export const Code = tool(<path d="m8 6-6 6 6 6M16 6l6 6-6 6" />)
 export const Lock = tool(<path d="M5 11h14v9H5zM8 11V7.5a4 4 0 0 1 8 0V11" />)
 export const Unlock = tool(<path d="M5 11h14v9H5zM8 11V7.5a4 4 0 0 1 7.5-2" />)

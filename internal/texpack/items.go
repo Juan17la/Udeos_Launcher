@@ -89,3 +89,37 @@ func (m Model) face() string {
 	}
 	return ""
 }
+
+// Named is something of the game by its ID.
+type Named struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Names are the game's mobs (those with a spawn egg) and effects, by name.
+type Names struct {
+	Mobs    []Named `json:"mobs"`
+	Effects []Named `json:"effects"`
+}
+
+// Names reads them from the jar.
+func (j *Jar) Names() Names {
+	var lang map[string]string
+	raw, _ := j.Read("assets/minecraft/lang/en_us.json")
+	_ = json.Unmarshal(raw, &lang)
+	out := Names{Mobs: []Named{}, Effects: []Named{}}
+	for _, item := range j.names(itemDir) {
+		if id, ok := strings.CutSuffix(item, "_spawn_egg"); ok && lang["entity.minecraft."+id] != "" {
+			out.Mobs = append(out.Mobs, Named{"minecraft:" + id, lang["entity.minecraft."+id]})
+		}
+	}
+	for key, name := range lang {
+		if id, ok := strings.CutPrefix(key, "effect.minecraft."); ok && !strings.Contains(id, ".") {
+			out.Effects = append(out.Effects, Named{"minecraft:" + id, name})
+		}
+	}
+	for _, l := range [][]Named{out.Mobs, out.Effects} {
+		slices.SortFunc(l, func(a, b Named) int { return strings.Compare(a.Name, b.Name) })
+	}
+	return out
+}

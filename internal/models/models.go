@@ -9,16 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
-	"time"
 
 	"udeos/launcher/internal/content"
+	"udeos/launcher/internal/library"
 	"udeos/launcher/internal/texpack"
 )
 
@@ -26,7 +24,6 @@ import (
 const Version = "26.3"
 
 const (
-	maxName    = 48
 	maxTexture = 4096
 	maxFile    = 256 << 20
 )
@@ -35,12 +32,7 @@ const (
 // together (a side's place on the texture is in the shape), so they are one
 // file: a crash never leaves one without the other.
 type Model struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
-	// Owner is the launcher profile it belongs to, like instances.
-	Owner string `json:"owner"`
+	library.Meta
 	Work
 }
 
@@ -55,10 +47,12 @@ type Work struct {
 // Baked is the shape as the game takes it, worked out by the editor on every
 // save: one part per space of a large block.
 type Baked struct {
-	Kind  string `json:"kind"` // block | item
+	Kind  string `json:"kind"` // block | item | mob
 	Parts []Part `json:"parts"`
 	// Textures are the model's texture variables: "" is its own picture, the rest are the game's, by path.
 	Textures map[string]string `json:"textures"`
+	// Mob is a mob's shape, which has no parts.
+	Mob *Mob `json:"mob,omitempty"`
 }
 
 // Part is one space of a model: its place, its boxes and what of it is solid (from and to).
@@ -87,105 +81,37 @@ type Face struct {
 
 // Store owns the models folder.
 type Store struct {
-	dir string
-	mu  sync.Mutex
+	library.Store[Model, *Model]
 }
 
 // ErrNotFound is returned for unknown ids.
-var ErrNotFound = errors.New("model not found")
+var ErrNotFound = library.ErrNotFound
 
 // Open returns the store of a folder, which need not exist yet.
-func Open(dir string) (*Store, error) { return &Store{dir: dir}, nil }
-
-func (s *Store) file(id string) string { return filepath.Join(s.dir, id, "model.json") }
-
-func (s *Store) read(id string) (Model, error) {
-	var m Model
-	if id == "" || id != filepath.Base(id) || id == ".." {
-		return m, ErrNotFound
-	}
-	raw, err := os.ReadFile(s.file(id))
-	if errors.Is(err, fs.ErrNotExist) {
-		return m, ErrNotFound
-	}
-	if err != nil {
-		return m, err
-	}
-	if err := json.Unmarshal(raw, &m); err != nil || m.ID != id {
-		return m, errors.New("this model's file is damaged")
-	}
-	return m, nil
+func Open(dir string) (*Store, error) {
+	return &Store{library.Store[Model, *Model]{Dir: dir, File: "model.json", Check: func(m *Model) error { return m.Work.Check() }, Light: func(m *Model) { m.Layers = "" }}}, nil
 }
 
-func (s *Store) write(m Model) error {
-	raw, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	return texpack.WriteFile(s.file(m.ID), raw)
+// Create adds a model.
+func (s *Store) Create(owner, name string, w Work) (Model, error) {
+	return s.Store.Create(owner, name, Model{Work: w})
 }
 
-// all reads every model. shortcut: the library reads every file each time it opens; keep an index if somebody makes hundreds.
-func (s *Store) all() []Model {
-	entries, _ := os.ReadDir(s.dir)
-	var out []Model
-	for _, e := range entries {
-		if m, err := s.read(e.Name()); err == nil {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-// List returns owner's models without their layers, the last changed first.
-func (s *Store) List(owner string) []Model {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := []Model{}
-	for _, m := range s.all() {
-		if m.Owner == owner {
-			m.Layers = ""
-			out = append(out, m)
-		}
-	}
-	slices.SortFunc(out, func(a, b Model) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
-	return out
-}
-
-// Adopt gives owner the models of removed profiles.
-func (s *Store) Adopt(owner string, from ...string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, m := range s.all() {
-		if m.Owner != owner && slices.Contains(from, m.Owner) {
-			m.Owner = owner
-			if err := s.write(m); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// Get returns a model with everything the editor saved.
-func (s *Store) Get(id string) (Model, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.read(id)
-}
-
-func checkName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || len([]rune(name)) > maxName {
-		return "", fmt.Errorf("the model name must be 1-%d characters", maxName)
-	}
-	return name, nil
+// Save replaces what the editor saved.
+func (s *Store) Save(id string, w Work) error {
+	return s.Update(id, func(m *Model) { m.Work = w })
 }
 
 // Check refuses what the game or the launcher could not use.
 func (w Work) Check() error {
-	if w.Baked.Kind != "block" && w.Baked.Kind != "item" {
-		return errors.New("a model is a block or an item")
+	switch w.Baked.Kind {
+	case "block", "item":
+	case "mob":
+		if err := w.Baked.Mob.check(); err != nil {
+			return err
+		}
+	default:
+		return errors.New("a model is a block, an item or a mob")
 	}
 	if len(w.Shape)+len(w.Layers) > maxFile {
 		return errors.New("this texture has too many large layers: merge some")
@@ -204,61 +130,6 @@ func (w Work) Check() error {
 		}
 	}
 	return nil
-}
-
-// Create adds a model.
-func (s *Store) Create(owner, name string, w Work) (Model, error) {
-	name, err := checkName(name)
-	if err == nil {
-		err = w.Check()
-	}
-	if err != nil {
-		return Model{}, err
-	}
-	now := time.Now()
-	m := Model{ID: texpack.NewID(name), Name: name, CreatedAt: now, UpdatedAt: now, Owner: owner, Work: w}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return m, s.write(m)
-}
-
-func (s *Store) update(id string, fn func(*Model)) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	m, err := s.read(id)
-	if err != nil {
-		return err
-	}
-	fn(&m)
-	m.UpdatedAt = time.Now()
-	return s.write(m)
-}
-
-// Save replaces what the editor saved.
-func (s *Store) Save(id string, w Work) error {
-	if err := w.Check(); err != nil {
-		return err
-	}
-	return s.update(id, func(m *Model) { m.Work = w })
-}
-
-// Rename changes what a model is called.
-func (s *Store) Rename(id, name string) error {
-	name, err := checkName(name)
-	if err != nil {
-		return err
-	}
-	return s.update(id, func(m *Model) { m.Name = name })
-}
-
-// Delete removes a model.
-func (s *Store) Delete(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, err := s.read(id); err != nil {
-		return err
-	}
-	return os.RemoveAll(filepath.Join(s.dir, id))
 }
 
 // Files are the model as the game's own: a .json per space that has something
@@ -322,7 +193,12 @@ func (s *Store) Export(id, dir string) (string, error) {
 	if name == "" {
 		name = "model"
 	}
-	files, err := m.Files("custom", name)
+	files, err := map[string][]byte(nil), error(nil)
+	if m.Baked.Kind == "mob" {
+		files, err = m.mobFiles(name)
+	} else {
+		files, err = m.Files("custom", name)
+	}
 	if err != nil {
 		return "", err
 	}

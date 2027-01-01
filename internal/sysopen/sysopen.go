@@ -1,4 +1,4 @@
-// Package sysopen shows a folder in the operating system's file manager and finds the Downloads folder.
+// Package sysopen shows a folder in the operating system's file manager or in a code editor, and finds the Downloads folder.
 package sysopen
 
 import (

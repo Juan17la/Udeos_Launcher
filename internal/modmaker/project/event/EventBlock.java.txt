@@ -1,0 +1,10 @@
+package PACKAGE.event;
+
+/** A block with a memory: what happens to it as time passes. */
+public interface EventBlock {
+	/** Twenty times a second. */
+	default void everyTick(Event event) {}
+
+	/** One of its bars has filled. */
+	default void barFull(Event event, String bar) {}
+}

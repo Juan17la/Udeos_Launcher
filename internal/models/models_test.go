@@ -133,3 +133,32 @@ func TestExportAndReadBack(t *testing.T) {
 		t.Error("a zip was read as a model")
 	}
 }
+
+func TestExportMob(t *testing.T) {
+	s, _ := Open(filepath.Join(t.TempDir(), "models"))
+	w := Work{Shape: json.RawMessage(`{}`), PNG: pic(16), Baked: Baked{Kind: "mob", Mob: &Mob{Sheet: 16, Bones: []Bone{{Name: "head", Boxes: []Box{{Size: [3]float64{8, 8, 8}, Sides: []string{"up", "north"}}}}},
+		Animations: []Animation{{Name: "walk", Seconds: 1, Loop: true, Bones: map[string]map[string][]Key{"head": {"turn": {{T: 0.5, V: [3]float64{10, 0, 0}}}}}}}}}}
+	m, err := s.Create("Ana", "1 Ruby Golem", w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := s.Export(m.ID, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	got := map[string]string{}
+	for _, f := range z.File {
+		r, _ := f.Open()
+		raw, _ := io.ReadAll(r)
+		got[f.Name] = string(raw)
+	}
+	java := got["Mob1RubyGolemModel.java"]
+	if len(got) != 2 || got["1_ruby_golem.png"] == "" || !strings.Contains(java, "public final class Mob1RubyGolemModel {") || !strings.Contains(java, "EnumSet.of(Direction.UP, Direction.NORTH)") || !strings.Contains(java, "KeyframeAnimations.degreeVec(10F, 0F, 0F)") {
+		t.Errorf("%v", got)
+	}
+}

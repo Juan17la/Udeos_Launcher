@@ -139,14 +139,23 @@ func giveItems(dir, modID string, all []modmaker.Element, format int) error {
 	lines := []string{"tag @s add " + tag}
 	slot := 0
 	for _, e := range all {
-		if e.Kind == "recipe" || slot >= 36 {
+		id := e.ID
+		switch e.Kind {
+		case "block", "item":
+		case "mob":
+			id += "_spawn_egg"
+			lines[0] = "difficulty easy\ntag @s add " + tag // the world is made peaceful, where hostile mobs vanish
+		default:
+			continue
+		}
+		if slot >= 36 {
 			continue
 		}
 		place := fmt.Sprintf("hotbar.%d", slot)
 		if slot >= 9 {
 			place = fmt.Sprintf("inventory.%d", slot-9)
 		}
-		lines = append(lines, fmt.Sprintf("item replace entity @s %s with %s:%s", place, modID, e.ID))
+		lines = append(lines, fmt.Sprintf("item replace entity @s %s with %s:%s", place, modID, id))
 		slot++
 	}
 	meta, _ := json.Marshal(map[string]any{"pack": map[string]any{"description": "Udeos test", "min_format": format, "max_format": format}})

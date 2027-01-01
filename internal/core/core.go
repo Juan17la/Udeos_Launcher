@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"udeos/launcher/internal/download"
+	"udeos/launcher/internal/guis"
 	"udeos/launcher/internal/install"
 	"udeos/launcher/internal/instance"
 	"udeos/launcher/internal/jre"
@@ -61,6 +62,7 @@ type Launcher struct {
 	Skins     *skin.Library
 	Packs     *texpack.Store
 	Models    *models.Store
+	Guis      *guis.Store
 	Mods      *modmaker.Store
 	Gradle    *modmaker.Builder
 	OnGame    func(GameEvent)
@@ -104,7 +106,8 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 	if err != nil {
 		return nil, err
 	}
-	mods, err := modmaker.Open(dirs.ModsDir(), made)
+	screens := guis.Open(dirs.GuisDir())
+	mods, err := modmaker.Open(dirs.ModsDir(), made, screens)
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +129,7 @@ func New(dirs paths.Dirs, version string, report, reportContent func(download.Pr
 		Skins:    skins,
 		Packs:    packs,
 		Models:   made,
+		Guis:     screens,
 		Mods:     mods,
 		Gradle:   &modmaker.Builder{Home: dirs.GradleDir()},
 		OnGame:   onGame, running: map[string]*exec.Cmd{}, ready: map[string]bool{}, stopped: map[string]bool{}, reloads: map[string]bool{}, servers: map[string]*serverProc{},

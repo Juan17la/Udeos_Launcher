@@ -167,7 +167,7 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | ID | Requirement | Priority | Feature |
 |----|-------------|----------|---------|
 | FR-11.1 | The sidebar shall have a Play \| Develop switch at its top, also in its folded form. | Must | F-35 |
-| FR-11.2 | Play shall show Instances, Servers, Skins and Addons. Develop shall show Texture packs, Models, GUIs and Mods; those not built yet shall say so and not open. | Must | F-35 |
+| FR-11.2 | Play shall show Instances, Servers, Skins and Addons. Develop shall show Texture packs, Models, GUIs and Mods. | Must | F-35 |
 | FR-11.3 | The main button shall follow the page. | Must | F-35 |
 | FR-11.4 | A new profile shall start in Play. The mode and the last page of each mode shall be remembered per profile. | Must | F-35 |
 | FR-11.5 | Activity and the account menu shall be the same in both modes, and switching shall never stop anything. | Must | F-35 |
@@ -177,7 +177,7 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 
 | ID | Requirement | Priority | Feature |
 |----|-------------|----------|---------|
-| FR-12.1 | The system shall create block and item models. No mod shall be needed. | Must | F-36 |
+| FR-12.1 | The system shall create block, item and mob models. No mod shall be needed. | Must | F-36 |
 | FR-12.2 | The editor shall add, copy, delete, move, resize and turn cubes, by mouse and by number, snapping to pixels (16 per block). | Must | F-36 |
 | FR-12.3 | The editor shall group cubes and set the pivot point of a cube or group. | Must | F-36 |
 | FR-12.4 | The editor shall offer undo and redo, mirror, hide and lock, and copy and paste between models. | Must | F-36 |
@@ -188,9 +188,14 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | FR-12.10 | A block model shall have a size in spaces, from 1 × 1 × 1 up to 8 per side. | Must | F-37 |
 | FR-12.11 | The system shall split a large block into one model per space by itself, with no visible seams. | Must | F-37 |
 | FR-12.12 | The system shall work out the block's solid shape from its cubes. Full and empty shall also be offered. | Must | F-37 |
+| FR-12.13 | Mob models shall start from body types whose groups and pivot points are ready. | Should | F-36 |
+| FR-12.14 | The editor shall animate groups with keyframes for position, rotation and size, on a timeline with playback and looping. | Should | F-36 |
+| FR-12.15 | The editor shall suggest the animation names the mod maker knows: idle, walk, attack, hurt, death. | Should | F-36 |
+| FR-12.16 | The editor shall play an animation without opening the game. | Should | F-36 |
 | FR-12.17 | The library shall show every model as a card with a preview, its name and type, the mods that use it, and a search box. | Must | F-36 |
-| FR-12.18 | The system shall export a model as the game's files (`.json` and `.png`). | Should | F-36 |
+| FR-12.18 | The system shall export a model as the game's files (`.json` and `.png`), and a mob as `.java` and `.png`. | Should | F-36 |
 | FR-12.19 | The system shall import Minecraft `.json` models. | Should | F-36 |
+| FR-12.21 | The editor shall put a game texture or the player's own picture on a side, on all or some sides of the picked cubes, or on the whole model as paint. | Must | F-36 |
 
 Numbers missing here are still [planned](../developer-mode/README.md#fr-12-model-maker-f-36-f-37).
 
@@ -215,9 +220,72 @@ Numbers missing here are still [planned](../developer-mode/README.md#fr-12-model
 | FR-14.4 | Every option shall have a default and one plain sentence about what it does. Advanced options shall start folded. | Must | F-38 |
 | FR-14.5 | A change to a model shall reach every mod that uses it on its next build. | Must | F-38 |
 | FR-14.6 | A large block shall be placed, broken, turned and used as one object, and drop one item. | Must | F-37 |
+| FR-14.7 | The system shall add mobs: model, animations, health, speed, damage, behaviours from a list, drops, sounds, where it appears, spawn egg. | Should | F-38 |
 | FR-14.8 | The system shall add recipes: crafting, smelting and stonecutting, on a grid like the game's. | Must | F-38 |
+| FR-14.9 | The system shall add tools, weapons and armor. | Should | F-38 |
 | FR-14.10 | The system shall write names in every language the player fills in, English first. | Should | F-38 |
 | FR-14.11 | The system shall ask before deleting an element that others use, and name them. | Must | F-38 |
+
+## FR-15 Events and actions
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-15.1 | An element shall have an Interactable switch that shows its events. | Must | F-39 |
+| FR-15.2 | Each event shall run one or more actions in order, with optional conditions that must all hold. | Must | F-39 |
+| FR-15.3 | Only events and actions that work on that element shall be offered. | Must | F-39 |
+| FR-15.4 | Each event shall read as a sentence: "When right-clicked, if holding Ruby Key: open Crate Screen". | Must | F-39 |
+| FR-15.5 | An event or action that is missing something shall say what, before building. | Must | F-39 |
+| FR-15.6 | Every event shall offer Write it in code (FR-17). | Must | F-41 |
+| FR-15.7 | Mobs shall have events: right-click, hurt, dies, appears, attacks; and an action that plays an animation. | Should | F-39 |
+
+| Element | Events |
+|---------|--------|
+| Block | Right-click, right-click with an item, left-click, step on, placed, broken, redstone on, redstone off, every so often, a bar fills up |
+| Item | Right-click, right-click a block, right-click a mob, hit a mob, eaten, while held |
+| Mob | Right-click, hurt, dies, appears, attacks |
+| GUI | Button pressed, items put in slots, items taken out, opened, closed, a bar fills up |
+
+| Group | Actions |
+|-------|---------|
+| Player | Open a GUI, close it, send a message, give or take an item, heal, hurt, give an effect, teleport |
+| World | Place or break a block, summon a mob, drop an item, explode, change the weather or time |
+| Look and sound | Play a sound, show particles, play an animation (mobs) |
+| Data | Set or add to a stored number; start or stop a progress bar; put items in slots or take them out |
+| Other | Run a command, wait |
+
+Conditions: item in hand, sneaking, chance, daytime, block next to it, stored number,
+items in slots, redstone on.
+
+## FR-16 GUI maker
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-16.1 | The system shall create GUIs with slots and without slots. No mod shall be needed. | Must | F-40 |
+| FR-16.2 | The editor shall place, move, resize, align and layer pieces, with snapping, undo and redo. | Must | F-40 |
+| FR-16.3 | Pieces shall include: slot, slot grid, player inventory, label, button, image, progress bar (also as a gauge), text box, on/off switch, tooltip. | Must | F-40 |
+| FR-16.4 | A slot shall have a role: storage, input, output (take only) or fuel, and may accept only some items. | Must | F-40 |
+| FR-16.5 | The background shall be the game's look, an image or a painting made with the texture pack maker's tools and slot looks. | Must | F-40 |
+| FR-16.6 | The editor shall start from templates: chest, furnace-like machine, crafting, dialog, blank. | Should | F-40 |
+| FR-16.7 | Preview shall show the GUI as the game draws it, at each GUI scale, with sample items. | Must | F-40 |
+| FR-16.8 | Each piece shall have a name, and the mod shall link its button or value by that name. | Must | F-40 |
+| FR-16.9 | A GUI with slots opened from a block shall keep its items when closed, and drop them when the block is broken. | Must | F-40 |
+| FR-16.10 | Shift-click shall move items between the GUI and the player's inventory. | Must | F-40 |
+| FR-16.11 | The library shall show every GUI as a card with the mods that use it. | Must | F-40 |
+
+## FR-17 Custom code
+
+| ID | Requirement | Priority | Feature |
+|----|-------------|----------|---------|
+| FR-17.1 | Open in editor shall open the project in a detected editor or one the player chooses. | Must | F-41 |
+| FR-17.2 | Open folder shall show the project in the file manager. | Must | F-41 |
+| FR-17.3 | The system shall never overwrite, move or delete a file the player wrote. | Must | F-41 |
+| FR-17.4 | When the player's code handles an event, that event shall show as Custom with its file and line. | Must | F-41 |
+| FR-17.5 | Custom shall apply to that event only. Everything else about the element shall stay editable in the launcher. | Must | F-41 |
+| FR-17.6 | Removing the code shall bring back what was chosen in the launcher. | Must | F-41 |
+| FR-17.7 | Write it in code shall add the method to the player's file, with a short comment, and open it there. | Must | F-41 |
+| FR-17.8 | Java files the launcher does not know shall be listed under Custom code. | Must | F-41 |
+| FR-17.9 | If a file written by the launcher was changed by hand, the system shall ask to keep it (Locked) or restore it. | Must | F-41 |
+| FR-17.10 | The launcher shall notice changes made outside when its window is focused again, and before a build. | Must | F-41 |
 
 ## FR-18 Test and export
 

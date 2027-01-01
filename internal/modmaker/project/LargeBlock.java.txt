@@ -51,7 +51,8 @@ abstract class LargeBlock extends Block {
 		return first.offset(x, s[1], z);
 	}
 
-	private BlockPos firstOf(BlockPos pos, BlockState state) {
+	/** The part that has the memory, and that events happen at. */
+	protected final BlockPos firstOf(BlockPos pos, BlockState state) {
 		return pos.subtract(at(BlockPos.ZERO, state.getValue(part()), state.getValue(FACING)));
 	}
 
@@ -87,6 +88,12 @@ abstract class LargeBlock extends Block {
 		} finally {
 			removing = false;
 		}
+	}
+
+	/** Redstone at any of the parts. */
+	protected final boolean powered(Level level, BlockPos pos, BlockState state) {
+		for (int i = 0; i < spaces().length; i++) if (level.hasNeighborSignal(at(firstOf(pos, state), i, state.getValue(FACING)))) return true;
+		return false;
 	}
 
 	@Override

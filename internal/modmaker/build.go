@@ -62,7 +62,7 @@ type Result struct {
 }
 
 // ErrUntrusted is returned for a project from elsewhere the player has not allowed.
-var ErrUntrusted = errors.New("this mod came from somewhere else: allow it before building")
+var ErrUntrusted = errors.New("this mod came from somewhere else: allow it before building it or opening it in an editor")
 
 func (b *Builder) ready() string { return filepath.Join(b.Home, ".udeos-ready") }
 

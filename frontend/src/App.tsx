@@ -28,6 +28,8 @@ const Development = lazy(() => import('./screens/development/Development'))
 const PackEditor = lazy(() => import('./screens/development/PackEditor'))
 const Models = lazy(() => import('./screens/models/Models'))
 const ModelEditor = lazy(() => import('./screens/models/ModelEditor'))
+const Guis = lazy(() => import('./screens/guis/Guis'))
+const GuiEditor = lazy(() => import('./screens/guis/GuiEditor'))
 const Mods = lazy(() => import('./screens/mods/Mods'))
 const ModEditor = lazy(() => import('./screens/mods/ModEditor'))
 
@@ -80,6 +82,8 @@ function Shell() {
       {screen.name === 'modelEditor' && <ModelEditor key={screen.id} id={screen.id} />}
       {screen.name === 'mods' && <Mods create={screen.create} />}
       {screen.name === 'modEditor' && <ModEditor key={screen.id} id={screen.id} />}
+      {screen.name === 'guis' && <Guis create={screen.create} />}
+      {screen.name === 'guiEditor' && <GuiEditor key={screen.id} id={screen.id} />}
       </Suspense>
       </PageGuard>
       </Fragment>

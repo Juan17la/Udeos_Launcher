@@ -47,6 +47,9 @@ Every feature of Udeos Launcher, grouped by area. Each feature carries an ID
 | F-36 | Develop | Model maker |
 | F-37 | Develop | Large blocks |
 | F-38 | Develop | Mod maker |
+| F-39 | Develop | Events and actions |
+| F-40 | Develop | GUI maker |
+| F-41 | Develop | Custom code |
 | F-42 | Develop | Test and export a mod |
 
 ## Account and profiles
@@ -287,12 +290,15 @@ open game (with F3+T before 1.14.4). Minecraft 1.8 and newer.
 
 ### F-36 Model maker
 
-Blocks and items built from cubes, for Minecraft 26.3. Build moves, resizes,
+Blocks, items and mobs built from cubes, for Minecraft 26.3. Build moves, resizes,
 turns, mirrors and groups cubes by mouse or by number; Paint has the texture pack
 maker's tools, on the model and on its flat texture, which lays itself out. A model
 starts from a ready-made shape, one of the game's own or a `.json` file. A side can
-show the player's paint, a game texture or nothing. Work saves itself, and Download
-writes Minecraft's own files as a `.zip`.
+show the player's paint, a game texture or nothing, and in Paint a texture from the game or
+a file can be put on sides as paint. Work saves itself, and Download
+writes Minecraft's own files as a `.zip`. A mob starts from a body (two legs, four legs,
+flying, fish) and has a third step, Animate: drag its parts into poses along a timeline
+and play it. Its download is Java, which is how the game takes mobs.
 
 ### F-37 Large blocks
 
@@ -302,11 +308,35 @@ and broken as one block.
 
 ### F-38 Mod maker
 
-Fabric mods for Minecraft 26.3 without code: blocks, items and recipes, each a form
+Fabric mods for Minecraft 26.3 without code: blocks, items, mobs and recipes, each a form
 whose every option says what it does. Blocks look like a model from Models; items
-like a model or a flat picture painted here. What is missing is said beside each
+like a model or a flat picture painted here. An item can be a tool, a weapon or armor, as
+good as one of the game's or with numbers of its own. A mob has its behaviours, sounds,
+drops, the places it appears in and a spawn egg. What is missing is said beside each
 one before building. The project is a normal Gradle project, and a project from
 another computer can be opened once the player trusts it.
+
+### F-39 Events and actions
+
+A block, an item, a mob or a GUI of a mod does something when something happens to it, chosen
+from lists and read as a sentence: "When right-clicked, if holding Ruby Key: open Press".
+27 events, 8 conditions and 27 actions, each offered only where it works. Blocks remember
+numbers, run bars and keep items, also with nobody looking.
+
+### F-40 GUI maker
+
+Screens for the game, with slots or without: slots with a purpose, buttons, labels, bars,
+images, text boxes, switches and tooltips, that snap to Minecraft's grid. The background is
+painted with the texture pack maker's tools. Preview shows it at each GUI scale. In a mod,
+its buttons run actions and its bars show stored numbers.
+
+### F-41 Custom code
+
+Open in editor opens the mod's project in VS Code, VSCodium, Cursor, IntelliJ IDEA or
+any program the player chooses. **Write it in code** puts the method for an event in the
+player's own class. An event that code handles shows as **Custom**, with its file and
+line; everything else stays in the menus. If a file of the launcher's is changed by hand,
+it asks to keep the change, which locks that block, item or GUI, or to restore the file.
 
 ### F-42 Test and export a mod
 
@@ -321,7 +351,7 @@ and can add it to one of the player's Fabric instances.
 
 The launcher draws its own title bar: sidebar toggle, brand, minimize, maximize
 and close (macOS keeps its own buttons). Under it, a left sidebar with the Play | Develop switch, a contextual primary button
-(New Instance, New Server, New skin, New texture pack, New model, New mod), the pages of the open mode, then
+(New Instance, New Server, New skin, New texture pack, New model, New GUI, New mod), the pages of the open mode, then
 Activity and the profile. Below 1000 px, or when collapsed (remembered),
 it folds to an icon rail. Pages with a parent show "Back to ..." that
 restores the previous page, its tab, filters and scroll position.
@@ -329,8 +359,7 @@ restores the previous page, its tab, filters and scroll position.
 ### F-35 Play and Develop modes
 
 A switch at the top of the sidebar. Play has Instances, Servers, Skins and
-Addons; Develop has Texture packs, Models and Mods, and GUIs marked Soon until it
-is built. Each profile returns to the mode and page it left, also after
+Addons; Develop has Texture packs, Models, GUIs and Mods. Each profile returns to the mode and page it left, also after
 closing the launcher. Switching never stops a game, a server or a download.
 
 ### F-28 Activity tray and notices

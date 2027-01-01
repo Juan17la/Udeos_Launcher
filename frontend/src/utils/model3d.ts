@@ -109,6 +109,11 @@ function extrude(quads: Quad[], path: string, img: Image, animated: boolean) {
 export type Frame = { w: number; h: number; id: Int32Array; texel: Int32Array; at: (i: number, x: number, y: number) => Hit }
 
 const scaleOf = (scene: Scene, w: number, h: number, cam: Camera) => (Math.min(w, h) / (scene.span ?? (scene.flat ? 20 : 28))) * cam.zoom
+/** The screen's right, its up, and towards the eye, as they lie in the model. */
+export function basisOf({ yaw, pitch }: Camera): [Vec, Vec, Vec] {
+  const right: Vec = [Math.cos(yaw), 0, Math.sin(yaw)], eye: Vec = [-Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)]
+  return [right, cross(eye, right), eye]
+}
 /** Where a point of the model is on a w×h canvas, for what is drawn over the picture. */
 export function projector(scene: Scene, w: number, h: number, cam: Camera): (v: Vec) => [number, number] {
   const scale = scaleOf(scene, w, h, cam), center = scene.center ?? [8, 8, 8]

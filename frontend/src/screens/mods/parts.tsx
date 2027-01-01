@@ -8,11 +8,12 @@ import Dialog from '../../components/molecules/Dialog'
 import ErrorMessage from '../../components/molecules/ErrorMessage'
 import { useApp } from '../../state'
 import { messageOf } from '../../utils/errors'
-import type { GameItem, MadeModel, ModElement } from '../../api/types'
+import type { GameItem, MadeGui, MadeModel, ModElement } from '../../api/types'
+import GuiPreview from '../guis/GuiPreview'
 import ModelPreview from '../models/ModelPreview'
 
 /** What the editor knows about the open mod, for drawing its things. */
-export type Art = { modId: string; elements: ModElement[]; models: Map<string, MadeModel>; /** Items' own pictures, as data URLs. */ pictures: Map<string, string>; items: GameItem[] | null }
+export type Art = { modId: string; elements: ModElement[]; models: Map<string, MadeModel>; /** Items' own pictures, as data URLs. */ pictures: Map<string, string>; /** By their id in the library. */ guis: Map<string, MadeGui>; items: GameItem[] | null }
 
 let all: Promise<GameItem[]> | null = null
 /** The game's items, read once. */
@@ -25,6 +26,8 @@ const pixel = '[image-rendering:pixelated] object-cover object-top'
 export function ElementIcon({ element: e, art, size }: { element: ModElement; art: Art; size: number }) {
   const model = e.model && art.models.get(e.model), style = { width: size, height: size }
   if (e.kind === 'recipe') { const r = e.recipe.result; return r ? <ItemIcon item={r} art={art} size={size} /> : <span className="flex-none flex items-center justify-center text-muted" style={style}><Package size={size * 0.7} /></span> }
+  const gui = e.gui && art.guis.get(e.gui)
+  if (gui) return <span className="flex-none flex" style={style}><GuiPreview gui={gui} className="w-full h-full" /></span>
   if (model) return <span className="flex-none flex" style={style}><ModelPreview model={model} size={size * 2} className="w-full h-full" /></span>
   const src = e.kind === 'item' && !e.model && (e.picture === 'own' ? art.pictures.get(e.id) : e.picture && gameTextureURL(e.picture))
   if (src) return <img src={src} alt="" className={`flex-none ${pixel}`} style={style} />
@@ -33,7 +36,7 @@ export function ElementIcon({ element: e, art, size }: { element: ModElement; ar
 
 /** Any item by its ID: the mod's or the game's. */
 export function ItemIcon({ item, art, size }: { item: string; art: Art; size: number }) {
-  const own = item.startsWith(art.modId + ':') && art.elements.find((e) => e.kind !== 'recipe' && e.id === item.slice(art.modId.length + 1))
+  const own = item.startsWith(art.modId + ':') && art.elements.find((e) => (e.kind === 'block' || e.kind === 'item') && e.id === item.slice(art.modId.length + 1))
   if (own) return <ElementIcon element={own} art={art} size={size} />
   const texture = art.items?.find((i) => i.id === item)?.texture
   return texture ? <img src={gameTextureURL(texture)} alt="" className={`flex-none ${pixel}`} style={{ width: size, height: size }} /> : <span className="flex-none flex items-center justify-center text-muted" style={{ width: size, height: size }}><Package size={size * 0.7} /></span>
@@ -44,7 +47,7 @@ export function itemName(item: string, art: Art): string {
 }
 
 /** Chooses one of the mod's or the game's items by picture and name. */
-export function ItemDialog({ art, empty, onPick, onClose }: { art: Art; /** Offers to leave it empty. */ empty: boolean; onPick: (id: string) => void; onClose: () => void }) {
+export function ItemDialog({ art, empty, blocks, onPick, onClose }: { art: Art; /** Only blocks. */ blocks?: boolean; /** Offers to leave it empty. */ empty: boolean; onPick: (id: string) => void; onClose: () => void }) {
   const { t } = useApp()
   const m = t.mods.items
   const [items, setItems] = useState(art.items)
@@ -52,8 +55,8 @@ export function ItemDialog({ art, empty, onPick, onClose }: { art: Art; /** Offe
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { let done = false; gameItems().then(setItems).catch((e) => setError(messageOf(e))).finally(() => { done = true }); return () => { if (!done) api.CancelDownload('models') } }, [])
   const words = text.trim().toLowerCase()
-  const mine = art.elements.filter((e) => e.kind !== 'recipe' && nameOf(e).toLowerCase().includes(words))
-  const theirs = useMemo(() => (items ?? []).filter((i) => i.name.toLowerCase().includes(words)).slice(0, 240), [items, words])
+  const mine = art.elements.filter((e) => (e.kind === 'block' || (e.kind === 'item' && !blocks)) && nameOf(e).toLowerCase().includes(words))
+  const theirs = useMemo(() => (items ?? []).filter((i) => (!blocks || i.block) && i.name.toLowerCase().includes(words)).slice(0, 240), [items, words, blocks])
   const cell = (id: string, name: string, icon: ReactNode) => (
     <li key={id}><button type="button" title={name} onClick={() => onPick(id)} className="flex flex-col items-center gap-1.5 w-full p-2 bg-panel-2 edged cursor-pointer hover:[--edge:var(--color-primary)]">{icon}<span className="w-full truncate text-center text-[11px]">{name}</span></button></li>
   )

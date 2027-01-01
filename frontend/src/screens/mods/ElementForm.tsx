@@ -1,23 +1,29 @@
 import { useState } from 'react'
 import Button from '../../components/atoms/Button'
-import { Checkbox, Input, Select } from '../../components/atoms/Field'
-import { Brush, Cube, ImageIcon, Pencil, Plus, Tiles, Trash } from '../../components/atoms/icons'
+import { Checkbox, Input } from '../../components/atoms/Field'
+import { Brush, Code, Cube, ImageIcon, Lock, Pencil, Plus, Tiles, Trash } from '../../components/atoms/icons'
 import Dialog from '../../components/molecules/Dialog'
 import SegmentedControl from '../../components/molecules/SegmentedControl'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
-import type { MadeModel, ModElement, ModProblem } from '../../api/types'
+import { usersOfGui } from '../../utils/events'
+import type { MadeGui, MadeModel, ModElement, ModProblem, ModSpot } from '../../api/types'
 import Fold from '../development/Fold'
-import { Num } from '../models/BuildPanel'
 import GameTextureDialog from '../models/GameTextureDialog'
 import ModelForm from '../models/ModelForm'
 import ModelPreview from '../models/ModelPreview'
-import { ElementIcon, Field, ItemDialog, ItemIcon, itemName, nameOf, type Art } from './parts'
+import GuiPreview from '../guis/GuiPreview'
+import { fileName } from './Code'
+import Events, { Links, type EventTools } from './Events'
+import { Amount, Choice, FIELDS, Slot } from './fields'
+import GearFields from './GearFields'
+import MobFields from './MobFields'
+import { ElementIcon, Field, ItemDialog, nameOf, type Art } from './parts'
 
 /** Languages a name can be given in besides English, which the game falls back to. */
 const LANGUAGES = [['es_es', 'Español (España)'], ['es_mx', 'Español (México)'], ['pt_br', 'Português (Brasil)'], ['fr_fr', 'Français'], ['de_de', 'Deutsch'], ['it_it', 'Italiano']]
 
-type Props = { element: ModElement; art: Art; problems: ModProblem[]; library: MadeModel[]; onChange: (e: ModElement) => void; onDelete: () => void; /** Paint its picture. */ onPaint: () => void; onImage: () => void; onEditModel: (id: string) => void }
+type Props = { /** Files the launcher no longer writes for it, because they were changed by hand. */ locked: ModSpot[]; onRestore: (at: ModSpot) => void; events: EventTools; guiLibrary: MadeGui[]; onNewGui: () => void; onEditGui: (id: string) => void; element: ModElement; art: Art; problems: ModProblem[]; library: MadeModel[]; onChange: (e: ModElement) => void; onDelete: () => void; /** Paint its picture, or how it looks when worn. */ onPaint: (worn?: boolean) => void; onImage: () => void; onEditModel: (id: string) => void }
 
 /** Everything about one block, item or recipe. */
 export default function ElementForm(p: Props) {
@@ -26,22 +32,43 @@ export default function ElementForm(p: Props) {
   const set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
   return (
     <div className="flex flex-col gap-5">
+      {p.locked.map((f) => <div key={f.file} role="status" className="flex items-center gap-3 px-4 py-3 bg-panel-2 edged [--edge:var(--color-gold)]"><Lock size={16} /><span className="flex-1 min-w-0 text-[13px]"><b>{m.code.lockedTag}.</b> {fmt(m.code.lockedText, { file: fileName(f.file) })}</span><Button size="sm" variant="idle" onClick={() => p.events.onOpenCode(f)}><Code size={14} />{m.code.open}</Button><Button size="sm" variant="danger" onClick={() => p.onRestore(f)}>{m.code.restore}</Button></div>)}
       <div className="flex items-end gap-4">
-        <div className="w-80 min-w-32"><Field label={e.kind === 'recipe' ? m.element.recipeName : m.element.name}><Input maxLength={64} value={e.names.en_us ?? ''} onChange={(x) => set({ names: { ...e.names, en_us: x.target.value } })} /></Field></div>
+        <div className="w-80 min-w-32"><Field label={e.kind === 'recipe' ? m.element.recipeName : m.element.name}><Input disabled={p.locked.length > 0} maxLength={64} value={e.names.en_us ?? ''} onChange={(x) => set({ names: { ...e.names, en_us: x.target.value } })} /></Field></div>
         <span className="tag bg-tag-gray font-mono mb-2" title={m.element.id}>{p.art.modId}:{e.id}</span>
         <span className="flex-1" />
         <Button variant="danger" className="mb-0" onClick={p.onDelete}><Trash size={13} />{m.element.remove}</Button>
       </div>
       {p.problems.length > 0 && <ul role="status" className="m-0 px-4 py-3 list-none flex flex-col gap-1 edged [--edge:var(--color-error)] text-[13px] text-error-soft">{p.problems.map((x, i) => <li key={i}>{fmt(m.problems[x.code], { detail: x.detail })}</li>)}</ul>}
-      {e.kind === 'recipe' ? <RecipeForm {...p} /> : <>
+      <fieldset disabled={p.locked.length > 0} className="m-0 p-0 border-0 min-w-0 flex flex-col gap-5">{e.kind === 'recipe' ? <RecipeForm {...p} /> : e.kind === 'gui' ? <GuiFields {...p} /> : <>
         <Look {...p} />
-        {e.kind === 'block' ? <BlockFields {...p} /> : <ItemFields {...p} />}
+        {e.kind === 'block' ? <BlockFields {...p} /> : e.kind === 'mob' ? <MobFields {...p} /> : <ItemFields {...p} />}
+        <section className="flex flex-col gap-3 pt-4 shadow-[inset_0_2px_0_var(--color-line)]"><div><Checkbox label={<b>{m.events.interactable}</b>} checked={e.interactable} onChange={(x) => set({ interactable: x.target.checked })} /><p className="m-0 mt-1 pl-9 text-xs text-muted">{m.events.interactableHint[e.kind]}</p></div><Events off={!e.interactable} element={e} art={p.art} tools={p.events} onChange={(events) => set({ events })} /></section>
         <Fold name="modLanguages" closed title={m.element.languages}>
           <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">{LANGUAGES.map(([code, label]) => <Field key={code} label={label}><Input maxLength={64} value={e.names[code] ?? ''} onChange={(x) => set({ names: { ...e.names, [code]: x.target.value } })} /></Field>)}</div>
         </Fold>
-      </>}
+      </>}</fieldset>
     </div>
   )
+}
+
+/** A GUI from the library: how it looks, what its bars show, and what its buttons and slots do. */
+function GuiFields({ element: e, art, guiLibrary, events, onChange, onNewGui, onEditGui }: Props) {
+  const { t } = useApp()
+  const m = t.mods, gui = art.guis.get(e.gui), [choosing, setChoosing] = useState(false)
+  return <>
+    <section className="flex items-center gap-5" aria-label={m.look}>
+      <span className="flex-none w-52">{gui ? <GuiPreview gui={gui} /> : <span className="well w-full aspect-[4/3] flex items-center justify-center text-muted"><Tiles size={32} /></span>}</span>
+      <div className="flex flex-col items-start gap-3">
+        <div className="flex flex-wrap gap-3"><Button size="sm" variant="secondary" onClick={() => setChoosing(true)}><Tiles size={14} />{e.gui ? m.changeGui : m.chooseGui}</Button>{gui && guiLibrary.some((g) => g.id === e.gui) && <Button size="sm" variant="idle" onClick={() => onEditGui(e.gui)}><Pencil size={13} />{m.editGui}</Button>}</div>
+        <span className="text-xs text-muted">{gui && <b className="text-text">{gui.name}. </b>}{m.guiHint}</span>
+      </div>
+    </section>
+    {gui && <><Events element={e} art={art} tools={events} onChange={(list) => onChange({ ...e, events: list })} /><Links element={e} art={art} numbers={events.numbers} onChange={(links) => onChange({ ...e, links })} /></>}
+    {choosing && <Dialog title={m.chooseGui} width={640} onClose={() => setChoosing(false)} actions={<><Button variant="idle" onClick={() => setChoosing(false)}>{t.common.cancel}</Button><Button variant="secondary" onClick={() => { setChoosing(false); onNewGui() }}><Plus />{t.guis.new}</Button></>}>
+      {guiLibrary.length ? <ul className="m-0 p-1 max-h-80 overflow-y-auto list-none grid gap-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">{guiLibrary.map((g) => <li key={g.id}><button type="button" aria-pressed={g.id === e.gui} onClick={() => { setChoosing(false); onChange({ ...e, gui: g.id }) }} className={`flex flex-col gap-2 w-full p-2 edged cursor-pointer text-left ${g.id === e.gui ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}><GuiPreview gui={g} /><span className="truncate text-[13px] font-semibold">{g.name}</span></button></li>)}</ul> : <p className="m-0 text-muted">{m.noGuis}</p>}
+    </Dialog>}
+  </>
 }
 
 /** The model, or an item's flat picture. */
@@ -50,7 +77,7 @@ function Look({ element: e, art, library, onChange, onPaint, onImage, onEditMode
   const m = t.mods, model = art.models.get(e.model)
   const [choosing, setChoosing] = useState<'model' | 'new' | 'texture' | null>(null)
   const [flat, setFlat] = useState(e.kind === 'item' && !e.model)
-  const mine = library.filter((x) => e.kind === 'item' || x.baked.kind === 'block')
+  const mine = library.filter((x) => (e.kind === 'item' ? x.baked.kind !== 'mob' : x.baked.kind === e.kind))
   const take = (id: string) => { setChoosing(null); onChange({ ...e, model: id, picture: '' }) }
   return (
     <section className="flex flex-col gap-3" aria-label={m.look}>
@@ -59,7 +86,7 @@ function Look({ element: e, art, library, onChange, onPaint, onImage, onEditMode
         <div className="flex flex-col items-start gap-3">
           {e.kind === 'item' && <SegmentedControl aria-label={m.look} value={flat ? 'flat' : 'model'} onChange={(v) => { setFlat(v === 'flat'); if (v === 'flat' && e.model) onChange({ ...e, model: '' }) }} options={(['flat', 'model'] as const).map((v) => ({ value: v, label: m.picture[v] }))} />}
           {flat ? <div className="flex flex-wrap gap-3">
-            <Button size="sm" variant="secondary" onClick={onPaint}><Brush size={14} />{m.picture.paint}</Button>
+            <Button size="sm" variant="secondary" onClick={() => onPaint()}><Brush size={14} />{m.picture.paint}</Button>
             <Button size="sm" variant="idle" onClick={onImage}><ImageIcon size={14} />{m.picture.image}</Button>
             <Button size="sm" variant="idle" onClick={() => setChoosing('texture')}><Tiles size={14} />{m.picture.game}</Button>
           </div> : <>
@@ -74,7 +101,7 @@ function Look({ element: e, art, library, onChange, onPaint, onImage, onEditMode
       {choosing === 'model' && <Dialog title={m.modelTitle} width={640} onClose={() => setChoosing(null)} actions={<><Button variant="idle" onClick={() => setChoosing(null)}>{t.common.cancel}</Button><Button variant="secondary" onClick={() => setChoosing('new')}><Plus />{m.newModel}</Button></>}>
         <ModelPicker models={mine} chosen={e.model} onPick={take} />
       </Dialog>}
-      {choosing === 'new' && <ModelForm onClose={() => setChoosing(null)} onDone={(id) => { take(id); onEditModel(id) }} />}
+      {choosing === 'new' && <ModelForm only={e.kind === 'mob' ? 'mob' : e.kind === 'block' ? 'block' : 'item'} onClose={() => setChoosing(null)} onDone={(id) => { take(id); onEditModel(id) }} />}
       {choosing === 'texture' && <GameTextureDialog onClose={() => setChoosing(null)} onPick={(picture) => { setChoosing(null); onChange({ ...e, picture, model: '' }) }} />}
     </section>
   )
@@ -95,21 +122,12 @@ function ModelPicker({ models, chosen, onPick }: { models: MadeModel[]; chosen: 
   )
 }
 
-const fields = 'grid gap-x-6 gap-y-5 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]'
-/** A list to choose from, with the words the launcher has for each. */
-function Choice({ label, hint, words, value, onChange }: { label: string; hint?: string; words: Record<string, string>; value: string; onChange: (v: string) => void }) {
-  return <Field label={label} hint={hint}><Select value={value} onChange={(e) => onChange(e.target.value)}>{Object.entries(words).map(([v, w]) => <option key={v} value={v}>{w}</option>)}</Select></Field>
-}
-function Amount({ label, hint, ...num }: { label: string; hint?: string; value: number; min: number; max: number; whole?: boolean; onChange: (n: number) => void }) {
-  return <Field label={label} hint={hint}><span className="flex [&>input]:h-10 [&>input]:px-3.5 [&>input]:text-sm"><Num label={label} {...num} onChange={(n) => { num.onChange(n); return true }} /></span></Field>
-}
-
 function BlockFields({ element: e, art, onChange }: Props) {
   const { t } = useApp()
   const m = t.mods, f = m.fields, set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
   const [picking, setPicking] = useState(false)
   return <>
-    <div className={fields}>
+    <div className={FIELDS}>
       {e.hardness >= 0 ? <Amount label={f.hardness} hint={f.hardnessHint} value={e.hardness} min={0} max={1000} onChange={(hardness) => set({ hardness })} /> : <Field label={f.hardness}><Checkbox label={f.unbreakable} checked onChange={() => set({ hardness: 1.5 })} /></Field>}
       <Choice label={f.sound} hint={f.soundHint} words={m.sounds} value={e.sound} onChange={(sound) => set({ sound })} />
       <Choice label={f.tool} hint={f.toolHint} words={m.tools} value={e.tool} onChange={(tool) => set({ tool })} />
@@ -123,7 +141,7 @@ function BlockFields({ element: e, art, onChange }: Props) {
       <Choice label={f.tab} hint={f.tabHint} words={m.tabs} value={e.tab} onChange={(tab) => set({ tab })} />
     </div>
     <Fold name="modMore" closed title={f.more}>
-      <div className={fields}>
+      <div className={FIELDS}>
         <Amount label={f.light} hint={f.lightHint} value={e.light} min={0} max={15} whole onChange={(light) => set({ light })} />
         <Amount label={f.blast} hint={f.blastHint} value={e.blast} min={0} max={3600000} onChange={(blast) => set({ blast })} />
         <div className="flex flex-col items-start gap-3">
@@ -138,32 +156,26 @@ function BlockFields({ element: e, art, onChange }: Props) {
   </>
 }
 
-function ItemFields({ element: e, onChange }: Props) {
+function ItemFields({ element: e, art, onChange, onPaint }: Props) {
   const { t } = useApp()
   const m = t.mods, f = m.fields, set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
   return <>
-    <div className={fields}>
-      <Amount label={f.stack} hint={f.stackHint} value={e.stack} min={1} max={99} whole onChange={(stack) => set({ stack })} />
+    <GearFields element={e} art={art} onChange={onChange} onPaint={() => onPaint(true)} />
+    <div className={FIELDS}>
+      {e.gear.what ? <Amount label={f.durability} hint={m.gear.wearHint} value={e.durability} min={1} max={100000} whole onChange={(durability) => set({ durability })} /> : <Amount label={f.stack} hint={f.stackHint} value={e.stack} min={1} max={99} whole onChange={(stack) => set({ stack })} />}
       <Choice label={f.rarity} hint={f.rarityHint} words={m.rarities} value={e.rarity} onChange={(rarity) => set({ rarity })} />
       <Choice label={f.tab} hint={f.tabHint} words={m.tabs} value={e.tab} onChange={(tab) => set({ tab })} />
     </div>
     <Fold name="modMore" closed title={f.more}>
-      <div className={fields}>
+      <div className={FIELDS}>
         <Amount label={f.food} hint={f.foodHint} value={e.food} min={0} max={20} whole onChange={(food) => set({ food })} />
         {e.food > 0 && <Amount label={f.saturation} hint={f.saturationHint} value={e.saturation} min={0} max={10} onChange={(saturation) => set({ saturation })} />}
         {e.food > 0 && <div className="flex items-center"><Checkbox label={f.alwaysEat} checked={e.alwaysEat} onChange={(x) => set({ alwaysEat: x.target.checked })} /></div>}
         <Amount label={f.fuel} hint={f.fuelHint} value={e.fuel} min={0} max={100000} whole onChange={(fuel) => set({ fuel })} />
-        <Amount label={f.durability} hint={f.durabilityHint} value={e.durability} min={0} max={100000} whole onChange={(durability) => set({ durability, ...(durability > 0 ? { stack: 1 } : {}) })} />
+        {!e.gear.what && <Amount label={f.durability} hint={f.durabilityHint} value={e.durability} min={0} max={100000} whole onChange={(durability) => set({ durability, ...(durability > 0 ? { stack: 1 } : {}) })} />}
       </div>
     </Fold>
   </>
-}
-
-/** A place for an item, like in the game. The right button empties it. */
-function Slot({ item, art, label, onClick, onClear }: { item: string; art: Art; label: string; onClick: () => void; onClear?: () => void }) {
-  const name = item && itemName(item, art)
-  return <button type="button" title={name || label} aria-label={name ? `${label}: ${name}` : label} onClick={onClick} onContextMenu={(e) => { if (onClear) { e.preventDefault(); onClear() } }}
-    className="flex-none flex items-center justify-center w-14 h-14 well cursor-pointer hover:[--edge:var(--color-primary)]">{item && <ItemIcon item={item} art={art} size={36} />}</button>
 }
 
 function RecipeForm({ element: e, art, onChange }: Props) {
@@ -190,5 +202,5 @@ function RecipeForm({ element: e, art, onChange }: Props) {
   )
 }
 
-/** Everything that would be left without this element: recipes and what other blocks drop. */
-export const usersOf = (id: string, modId: string, all: ModElement[]) => all.filter((o) => o.id !== id && (o.kind === 'recipe' ? [...o.recipe.grid, o.recipe.result] : [o.drop.what === 'item' ? o.drop.item : '']).includes(`${modId}:${id}`)).map(nameOf)
+/** Everything that would be left without this element: recipes, drops and events. */
+export const usersOf = (id: string, modId: string, all: ModElement[]) => [...new Set([...usersOfGui(id, all), ...all.filter((o) => o.id !== id && [...(o.kind === 'recipe' ? [...o.recipe.grid, o.recipe.result] : o.kind === 'mob' ? [o.mob.follow, ...(o.mob.drops ?? []).map((d) => d.item)] : [o.drop.what === 'item' ? o.drop.item : '', o.gear.repair]), ...(o.events ?? []).flatMap((v) => [...v.if, ...v.do].flatMap((s) => [s.item, s.block]))].includes(`${modId}:${id}`))])].map(nameOf)

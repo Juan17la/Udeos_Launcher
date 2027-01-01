@@ -17,7 +17,7 @@ What the launcher is and what it must do. Start here to understand the app.
 | [Feature catalogue](product/features.md) | Every feature (F-01 to F-42), screen by screen |
 | [Functional requirements](product/functional-requirements.md) | What the system must do, numbered and prioritised (FR-01 to FR-18) |
 | [Non-functional requirements](product/non-functional-requirements.md) | Performance, reliability, security, usability, i18n, portability (NFR-01 to NFR-43) |
-| [Use cases](product/use-cases.md) | Actors, the use case diagram and twenty-two use cases with their flows |
+| [Use cases](product/use-cases.md) | Actors, the use case diagram and twenty-six use cases with their flows |
 
 ## Design planning
 
@@ -31,13 +31,13 @@ repository so the textures load.
 | [Design system](design-planning/design-system.html) | Palette, typography, shape, spacing, buttons, controls, surfaces, loaders, icons, motion |
 | [Navigation flow](design-planning/navigation-flow.html) | Screen map, entry points, Back and history, dialogs, task journeys |
 | [Product vision](design-planning/vision.html) | Objective, audience, the style that characterises the app, principles |
-| [Developer mode](design-planning/developer-mode.html) | Planned, not built: the mode switch, the model, GUI and mod editors, the event rows |
+| [Developer mode](design-planning/developer-mode.html) | The mockups drawn before building: the mode switch, the model, GUI and mod editors, the event rows |
 
 ## Planned
 
 | Page | What it covers |
 |------|----------------|
-| [Developer mode](developer-mode/README.md) | What is planned for Develop: GUIs, events, custom code and mobs: use cases, requirements and tasks |
+| [Developer mode](developer-mode/README.md) | What is left for Develop, such as other loaders: use cases, requirements and tasks |
 | [Developer mode: phase 0](developer-mode/phase-0.md) | What was measured and tried by hand before building it |
 
 ## User guide
@@ -53,8 +53,9 @@ For players. No technical knowledge needed.
 | [Servers](user-guide/servers.md) | Hosting a world, letting friends join, who can join, the join file, backups |
 | [Skins](user-guide/skins.md) | The skin library, the editor, where skins show |
 | [Texture packs](user-guide/texture-packs.md) | Painting items, blocks and screens, trying them in the game, versions, sharing |
-| [3D models](user-guide/models.md) | Building blocks and items from cubes, painting them, large blocks, using them |
-| [Mods](user-guide/mods.md) | Making a Fabric mod without code: blocks, items, recipes, testing, exporting |
+| [3D models](user-guide/models.md) | Building blocks, items and mobs from cubes, painting and animating them, large blocks, using them |
+| [GUIs](user-guide/guis.md) | Drawing screens for the game: slots, buttons, bars, painting, preview |
+| [Mods](user-guide/mods.md) | Making a Fabric mod without code: blocks, items, tools, armor, mobs, recipes, events, your own code, testing, exporting |
 | [Troubleshooting](user-guide/troubleshooting.md) | Common problems and where the logs are |
 
 ## Architecture
@@ -83,8 +84,9 @@ One page per subsystem, for contributors and the curious.
 | [Servers](internals/servers.md) | The server process, ports, backups, the bore relay, UPnP, the join file |
 | [Skins](internals/skins.md) | The skin renderer and editor, the local Yggdrasil server, authlib-injector, server login |
 | [Texture packs](internals/texture-packs.md) | How packs are stored, the pixel editor and 3D view, the test world, updating a running game |
-| [3D models](internals/models.md) | The model file, the texture that lays itself out, splitting large blocks, what the game accepts |
-| [Mod maker](internals/mod-maker.md) | Projects on disk, the generated code, running Gradle, the test game, trust |
+| [3D models](internals/models.md) | The model file, the texture that lays itself out, splitting large blocks, mobs and their animations, what the game accepts |
+| [Mod maker](internals/mod-maker.md) | Projects on disk, the generated code, custom code, running Gradle, the test game, trust |
+| [GUIs and events](internals/guis-and-events.md) | The GUI file, the classes that open it in the game, how events become Java, adding an action |
 | [AI advisor](internals/ai-advisor.md) | How Ask AI plans searches, checks every answer against Modrinth, and keeps keys safe |
 
 ## Development

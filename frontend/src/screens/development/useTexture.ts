@@ -7,7 +7,6 @@ import { encodeAway } from '../../utils/encodeAway'
 import { compose, docOf, resizeDoc, type Doc, type Pixels } from '../../utils/pixels'
 import { dropCanvas, passCanvas, readPicture, unpackLayers } from '../../utils/picture'
 import type { TextureFile } from '../../api/types'
-import type { Model } from '../../utils/model'
 
 /** What undo may keep: this many steps, and about this many bytes of pictures. */
 const UNDO_STEPS = 200, UNDO_BYTES = 256e6
@@ -16,8 +15,8 @@ const UNDO_STEPS = 200, UNDO_BYTES = 256e6
  *  windows show them. A large screen shows more: the size can be raised by hand. */
 const START_SIDE = 1024
 
-/** Where textures are read from and saved to: a texture pack, or a 3D model, which comes with its shape. */
-export type TextureHome = { read: (id: string, path: string) => Promise<TextureFile & { model?: Model }>; save: (id: string, path: string, doc: Doc, png: string, layers: string) => Promise<void> }
+/** Where textures are read from and saved to: a texture pack, or a model or GUI, which come with their own part of the Doc. */
+export type TextureHome = { read: (id: string, path: string) => Promise<TextureFile & { extra?: Partial<Doc> }>; save: (id: string, path: string, doc: Doc, png: string, layers: string) => Promise<void> }
 const PACK: TextureHome = { read: (id, path) => api.GetTexture(id, path, false), save: (id, path, _doc, png, layers) => api.SaveTexture(id, path, png, layers) }
 /** The save made when an editor closes: a list that shows pictures waits for it. */
 export const lastSave = { done: Promise.resolve() }
@@ -119,7 +118,7 @@ export function useTexture(pack: { id: string; scale: number } | undefined, onSa
       let d = f.layers ? await unpackLayers(f.layers) : docOf(await readPicture(f.png), t.dev.editor.base)
       const k = Math.min(scale, Math.max(1, Math.floor(START_SIDE / Math.max(d.w, d.h))))
       if (!f.edited && k > 1 && next !== 'pack.png') d = resizeDoc(d, d.w * k, d.h * k)
-      if (f.model) d = { ...d, model: f.model }
+      if (f.extra) d = { ...d, ...f.extra }
       if (wanted.current !== next) return
       undo.current = []; redo.current = []
       setPath(next); show(d); setError(null)

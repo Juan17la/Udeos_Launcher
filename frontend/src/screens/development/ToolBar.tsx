@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Bucket, ChevronLeft, ChevronRight, Eraser, ImageIcon, Move, Pencil, Pipette, SelectIcon, Square, Sun, Tiles } from '../../components/atoms/icons'
+import { Bucket, ChevronLeft, ChevronRight, Cube, Eraser, ImageIcon, Move, Pencil, Pipette, SelectIcon, Square, Sun, Tiles } from '../../components/atoms/icons'
 import { useRemembered } from '../../hooks/useRemembered'
 import { useApp } from '../../state'
 import type { Dict } from '../../i18n/en'
@@ -16,7 +16,7 @@ export const FAMILIES: { name: Family; icon: ReactNode; tools: Tool[] }[] = [
 export const KEYS: Record<Tool, string> = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', lighten: 'J', darken: 'K', line: 'L', gradient: 'D', rect: 'R', ellipse: 'O', select: 'M', lasso: 'Q', wand: 'W', move: 'V' }
 
 /** What to work with: whole things first (an area, an image, the slots), then paint. What each one can do is in the options. The names fold away. */
-export default function ToolBar({ painter, parts, onPick, onImage, onParts }: { painter: Painter; /** On a game screen: what its parts are called, and whether they are being edited. */ parts: { label: string; hint: string; on: boolean } | null; onPick: () => void; onImage: () => void; onParts: () => void }) {
+export default function ToolBar({ painter, parts, cubes, onPick, onImage, onParts }: { painter: Painter; /** Picking a model's cubes, instead of the tools while it is on. */ cubes?: { label: string; hint: string; on: boolean; run: () => void }; /** One more thing to do beside the tools, instead of them while it is on: the parts of a game screen, or a texture for a model's sides. */ parts: { label: string; hint: string; on: boolean } | null; onPick: () => void; onImage: () => void; onParts: () => void }) {
   const { t } = useApp()
   const e = t.dev.editor
   const [names, setNames] = useRemembered('udeos.editor.names', true)
@@ -27,7 +27,7 @@ export default function ToolBar({ painter, parts, onPick, onImage, onParts }: { 
     </button>
   )
   const tools = (list: typeof FAMILIES) => list.map(({ name, icon, tools }) => {
-    const on = !parts?.on && tools.includes(painter.tool)
+    const on = !parts?.on && !cubes?.on && tools.includes(painter.tool)
     return tile(name, icon, e.families[name], `${e.what[tools[0]]} (${tools.map((x) => KEYS[x]).join(', ')})`, () => { if (!on) painter.setTool(tools[0]); onPick() }, on)
   })
   const title = (s: string) => names && <span className="[@media(max-height:680px)]:hidden pt-1 text-center text-[11px] text-muted">{s}</span>
@@ -37,6 +37,7 @@ export default function ToolBar({ painter, parts, onPick, onImage, onParts }: { 
         {title(e.arrange)}
         {tile('image', <ImageIcon size={17} />, e.image, `${e.import}. ${e.importHint}`, onImage)}
         {parts && tile('parts', <Tiles size={16} />, parts.label, parts.hint, onParts, parts.on)}
+        {cubes && tile('cubes', <Cube size={17} />, cubes.label, cubes.hint, cubes.run, cubes.on)}
         {tools(FAMILIES.slice(0, 2))}
       </div>
       <hr className="w-full my-1.5 [@media(max-height:680px)]:my-0.5 h-0.5 flex-none border-0 bg-line" />

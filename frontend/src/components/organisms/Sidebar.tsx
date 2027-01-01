@@ -20,9 +20,9 @@ export default function Sidebar() {
     : current === 'development' ? { label: t.dev.new, go: () => go({ name: 'development', create: Date.now() }) }
     : current === 'models' ? { label: t.models.new, go: () => go({ name: 'models', create: Date.now() }) }
     : current === 'mods' ? { label: t.mods.new, go: () => go({ name: 'mods', create: Date.now() }) }
+    : current === 'guis' ? { label: t.guis.new, go: () => go({ name: 'guis', create: Date.now() }) }
     : { label: t.nav.newInstance, go: () => go({ name: 'create' }) }
-  // No page: planned (docs/developer-mode), shown so the player knows what is coming.
-  const items: { page?: Page; label: string; icon: ReactNode }[] = mode === 'play' ? [
+  const items: { page: Page; label: string; icon: ReactNode }[] = mode === 'play' ? [
     { page: 'dashboard', label: t.nav.dashboard, icon: <Cube /> },
     { page: 'servers', label: t.nav.servers, icon: <ServerIcon /> },
     { page: 'skins', label: t.nav.skins, icon: <Shirt /> },
@@ -30,7 +30,7 @@ export default function Sidebar() {
   ] : [
     { page: 'development', label: t.dev.packs, icon: <Brush size={18} /> },
     { page: 'models', label: t.nav.models, icon: <Cube /> },
-    { label: t.nav.guis, icon: <Tiles size={18} /> },
+    { page: 'guis', label: t.nav.guis, icon: <Tiles size={18} /> },
     { page: 'mods', label: t.nav.mods, icon: <Package /> },
   ]
   const side = (value: Mode, icon: ReactNode) => ({ value, title: t.nav[value], label: <><span className="flex">{icon}</span><span className="ml-2 truncate rail:hidden">{t.nav[value]}</span></> })
@@ -47,11 +47,10 @@ export default function Sidebar() {
         {items.map((it) => {
           const on = current === it.page
           return (
-            <button key={it.label} type="button" disabled={!it.page} aria-current={on ? 'page' : undefined} title={it.page ? it.label : `${it.label} · ${t.nav.soon}`} onClick={() => it.page && go({ name: it.page })}
-              className={`flex items-center gap-3 h-10 px-3 text-sm font-semibold text-left transition-colors rail:justify-center rail:px-0 ${on ? 'selected' : it.page ? 'bg-transparent text-muted cursor-pointer hover:bg-panel-2 hover:text-text' : 'bg-transparent text-muted opacity-60'}`}>
+            <button key={it.page} type="button" aria-current={on ? 'page' : undefined} title={it.label} onClick={() => go({ name: it.page })}
+              className={`flex items-center gap-3 h-10 px-3 cursor-pointer text-sm font-semibold text-left transition-colors rail:justify-center rail:px-0 ${on ? 'selected' : 'bg-transparent text-muted hover:bg-panel-2 hover:text-text'}`}>
               <span className={`flex ${on ? 'text-primary-hover' : ''}`}>{it.icon}</span>
               <span className="truncate rail:hidden">{it.label}</span>
-              {!it.page && <span className="tag ml-auto rail:hidden">{t.nav.soon}</span>}
             </button>
           )
         })}

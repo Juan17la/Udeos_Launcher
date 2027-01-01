@@ -88,11 +88,15 @@ player's own work: it exists nowhere else until they download the pack. See
 `models/` holds the 3D models being made, one `<id>/model.json` each with the cubes,
 the texture and its layers together. See [3D models](../internals/models.md).
 
+`guis/` holds the screens being made, one `<id>/gui.json` each with the pieces, the paint
+and its layers. See [GUIs and events](../internals/guis-and-events.md).
+
 `modprojects/` holds the mods being made: one `<id>/` per project, and `projects.json`
 with what only this computer knows (whose it is, whether it is trusted, its test
 instance). This is the player's own work, with any code they wrote. What building
 needs is in `cache/gradle/` (about 650 MB) and can be deleted: the next build
-downloads it again. See [Mod maker](../internals/mod-maker.md).
+downloads it again. `editor.json` is the code editor chosen for them. See
+[Mod maker](../internals/mod-maker.md).
 
 ## Reading worlds and screenshots
 

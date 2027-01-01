@@ -1,5 +1,5 @@
 import type { ModelElement, PackModel } from '../api/types'
-import { blank, compose, freshPixels, isUntouched, settle, words, type Doc, type Image, type Pixels } from './pixels.ts'
+import { activeLayer, blank, compose, drawFloat, floatOf, freshPixels, isUntouched, settle, withLayer, words, type Doc, type Image, type Pixels, type Point } from './pixels.ts'
 
 /* A model being made (Develop, Models): cubes, their groups, and where each
  * cube's sides are on the texture. Units are sixteenths of a block like the
@@ -8,7 +8,9 @@ import { blank, compose, freshPixels, isUntouched, settle, words, type Doc, type
  * along when the cubes change.
  *
  * What the game accepts (26.3): a box from -16 to 32 on each axis, turned by any
- * angles around one point. A larger model is one such file per space it fills. */
+ * angles around one point. A larger model is one such file per space it fills.
+ * A mob is not a file but Java: see utils/mob.ts. It stands on the middle of its
+ * space and looks north. */
 
 export type Vec = [number, number, number]
 export const SIDES = ['up', 'down', 'north', 'south', 'west', 'east'] as const
@@ -16,9 +18,15 @@ export type Side = (typeof SIDES)[number]
 /** tex: one of the game's textures, by path, with its uv (0-16), quarter turns and tint; without it the side shows the model's own. off: no side at all. */
 export type Face = { tex?: string; uv?: number[]; turn?: number; tint?: number; off?: true }
 type Part = { id: number; name: string; pivot: Vec; /** Degrees around x, then y, then z. */ turn: Vec; hidden?: boolean; locked?: boolean }
-export type Group = Part
+/** look: it turns to what the mob looks at. */
+export type Group = Part & { look?: true }
 export type Cube = Part & { group?: number; from: Vec; to: Vec; faces: Partial<Record<Side, Face>>; /** Its unfolded box on the texture: the corner, and its width, height and depth in pixels. */ at: [number, number]; box: Vec }
-export type Model = { kind: 'block' | 'item'; /** In spaces. */ size: Vec; solid: 'cubes' | 'full' | 'none'; /** Texture pixels per sixteenth. */ detail: number; /** The texture's side in pixels. */ sheet: number; cubes: Cube[]; groups: Group[] }
+export type Kind = 'block' | 'item' | 'mob'
+export type Model = { kind: Kind; /** In spaces. */ size: Vec; solid: 'cubes' | 'full' | 'none'; /** Texture pixels per sixteenth. */ detail: number; /** The texture's side in pixels. */ sheet: number; cubes: Cube[]; groups: Group[]; /** Of a mob. */ animations?: Animation[] }
+/** A value at a moment, in seconds. */
+export type Key = { t: number; v: Vec }
+/** How groups move over time. keys: by group; move is added to its place, turn to its turn, and size multiplies it. */
+export type Animation = { id: number; name: string; seconds: number; loop: boolean; smooth: boolean; keys: Record<string, Partial<Record<'move' | 'turn' | 'size', Key[]>>> }
 
 /** What a side of the model's own texture is called where a path is expected. */
 export const OWN = 'own'
@@ -59,6 +67,8 @@ export function placed(m: Model, c: Cube): { center: Vec; half: Vec; turn: Matri
   const turn = times(group, own)
   return { center, half: map((i) => (c.to[i] - c.from[i]) / 2), turn, group, axes: axesOf(turn) }
 }
+/** What each of the three angles of a turn turns around: adding to one is exactly a turn around its axis. */
+export const gimbal = (t: Vec, group = FLAT): Vec[] => [axesOf(times(group, matrix([0, t[1], t[2]])))[0], axesOf(times(group, matrix([0, 0, t[2]])))[1], axesOf(group)[2]]
 export const axesOf = (t: Matrix): Vec[] => [0, 1, 2].map((i) => map((j) => t[j][i]))
 export function cornersOf(m: Model, c: Cube): Vec[] {
   const p = placed(m, c)
@@ -81,9 +91,10 @@ function loose(m: Model, c: Cube): Cube {
 // ── The texture's layout ──
 
 const boxOf = (c: Cube, detail: number): Vec => map((i) => Math.max(0, Math.ceil((c.to[i] - c.from[i]) * detail - 1e-6)))
-/** A side's place on the texture: x, y, w, h. Around the middle row the sides follow each other, and the top sits on the south side. */
-export function regionOf({ at: [x, y], box: [w, h, d] }: Cube, side: Side): [number, number, number, number] {
-  switch (side) {
+/** A side's place on the texture: x, y, w, h. Around the middle row the sides follow each other, and the top sits on the south side.
+ *  A mob's is the game's own layout, the same one seen from the north. */
+export function regionOf({ at: [x, y], box: [w, h, d] }: Cube, side: Side, mob: boolean): [number, number, number, number] {
+  switch (mob ? AROUND[side] : side) {
     case 'west': return [x, y + d, d, h]
     case 'south': return [x + d, y + d, w, h]
     case 'east': return [x + d + w, y + d, d, h]
@@ -91,6 +102,26 @@ export function regionOf({ at: [x, y], box: [w, h, d] }: Cube, side: Side): [num
     case 'up': return [x + d, y, w, d]
     case 'down': return [x + d + w, y, w, d]
   }
+}
+const AROUND: Record<Side, Side> = { up: 'up', down: 'down', north: 'south', south: 'north', west: 'east', east: 'west' }
+/** The cube and side a pixel of the texture is on. */
+export function sideOn(m: Model, [px, py]: Point): { id: number; side: Side } | null {
+  for (const c of m.cubes) for (const side of SIDES) { const [x, y, w, h] = regionOf(c, side, m.kind === 'mob'); if (px >= x && py >= y && px < x + w && py < y + h) return { id: c.id, side } }
+  return null
+}
+/** A picture as paint on these sides, on the active layer: a block's width of it is 16 long and it repeats, like in the game, or it is stretched over each side. */
+export function cover(doc: Doc, sides: { id: number; side: Side }[], img: Image, stretched: boolean): Doc {
+  const d = settle(doc, doc.active), m = d.model!, mob = m.kind === 'mob', px = activeLayer(d).px.slice(), to = words(px)
+  for (const { id, side } of sides) {
+    const [x, y, w, h] = regionOf(m.cubes.find((c) => c.id === id)!, side, mob), one = blank(w, h), from = words(one)
+    const tw = stretched ? w : 16 * m.detail, th = stretched ? h : Math.max(1, (tw * img.h) / img.w)
+    for (let j = 0; j < h; j += th) for (let i = 0; i < w; i += tw) drawFloat(one, w, h, floatOf(img, i, j, tw, th, img.w > tw || img.h > th))
+    // A mob's top and bottom lie on the texture the other way round.
+    const back = mob && (side === 'up' || side === 'down'), upside = mob && side === 'up'
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) to[(y + j) * d.w + x + i] = from[(upside ? h - 1 - j : j) * w + (back ? w - 1 - i : i)]
+  }
+  const own = (c: Cube): Cube => { const mine = sides.filter((s) => s.id === c.id); return mine.length ? { ...c, faces: { ...c.faces, ...Object.fromEntries(mine.map((s) => [s.side, {}])) } } : c }
+  return { ...withLayer(d, activeLayer(d).id, { px, visible: true }), model: { ...m, cubes: m.cubes.map(own) } }
 }
 /** Gives every cube its place, tallest first in rows. null: no texture is large enough. */
 function layOut(cubes: Cube[], detail: number): { cubes: Cube[]; sheet: number } | null {
@@ -121,7 +152,7 @@ const OPPOSITE: Partial<Record<Side, Side>> = { west: 'east', east: 'west' }
 export function rebuild(doc: Doc, model: Model, from: Map<number, Source> = new Map(), colors: Map<number, string> = new Map()): Doc | null {
   const old = doc.model, laid = layOut(model.cubes, model.detail)
   if (!laid) return null
-  const next: Model = { ...model, ...laid }, { sheet } = laid
+  const next: Model = { ...model, ...laid }, { sheet } = laid, mob = next.kind === 'mob'
   const before = new Map(old?.cubes.map((c) => [c.id, c]))
   if (old && !from.size && sheet === doc.w && next.cubes.length === old.cubes.length && next.cubes.every((c) => { const o = before.get(c.id); return o && [0, 1, 2].every((i) => o.box[i] === c.box[i]) && o.at[0] === c.at[0] && o.at[1] === c.at[1] })) return { ...doc, model: next }
   const base = settle(doc), others = new Map<Doc, Uint32Array>()
@@ -141,13 +172,15 @@ export function rebuild(doc: Doc, model: Model, from: Map<number, Source> = new 
       if (!cube && first) continue
       const color = packed(colors.get(c.id) ?? START[c.id % START.length])
       for (const side of SIDES) {
-        const [x, y, w, h] = regionOf(c, side)
-        const [ox, oy, ow, oh] = cube ? regionOf(cube, source?.flip ? OPPOSITE[side] ?? side : side) : [0, 0, 0, 0]
+        const [x, y, w, h] = regionOf(c, side, mob), was = (source?.doc ?? doc).model?.kind === 'mob'
+        const [ox, oy, ow, oh] = cube ? regionOf(cube, source?.flip ? OPPOSITE[side] ?? side : side, was) : [0, 0, 0, 0]
+        // A mob's top and bottom lie on the texture the other way round.
+        const over = mob !== was && (side === 'up' || side === 'down'), back = !!source?.flip !== over, upside = over && side === 'up'
         if (cube && (!ow || !oh) && first) continue
         any = true
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-          const u = Math.min(i, ow - 1)
-          to[(y + j) * sheet + x + i] = src && ow && oh ? src[(oy + Math.min(j, oh - 1)) * width + ox + (source?.flip ? ow - 1 - u : u)] : color
+          const u = Math.min(i, ow - 1), v = Math.min(j, oh - 1)
+          to[(y + j) * sheet + x + i] = src && ow && oh ? src[(oy + (upside ? oh - 1 - v : v)) * width + ox + (back ? ow - 1 - u : u)] : color
         }
       }
     }
@@ -185,8 +218,8 @@ function elementOf(m: Model, c: Cube): ModelElement {
     const f = c.faces[side] ?? {}, [a, b] = AXES[side]
     if (f.off || !half[a] || !half[b]) continue
     if (f.tex) { faces[side] = { texture: f.tex, uv: f.uv, rotation: f.turn, tintindex: f.tint }; continue }
-    const [u, v] = regionOf(c, side)
-    faces[side] = { texture: OWN, uv: [u * k, v * k, (u + exact[a]) * k, (v + exact[b]) * k] }
+    const [u, v] = regionOf(c, side, m.kind === 'mob'), uv = [u * k, v * k, (u + exact[a]) * k, (v + exact[b]) * k]
+    faces[side] = { texture: OWN, uv: m.kind !== 'mob' ? uv : side === 'up' ? [uv[2], uv[3], uv[0], uv[1]] : side === 'down' ? [uv[2], uv[1], uv[0], uv[3]] : uv }
   }
   return { from: map((i) => tidy(center[i] - half[i])), to: map((i) => tidy(center[i] + half[i])), ...(x || y || z ? { rotation: { origin: map((i) => tidy(center[i])), x, y, z } } : {}), faces }
 }
@@ -262,6 +295,7 @@ function solids(m: Model, part: (at: Vec) => Baked) {
 /** Whether every cube is where the game can show it: at most one space past the model on each side. The game measures a
  *  cube before turning it; a large block is cut in pieces that each have to be near a space, so there it counts turned. */
 export const fits = (m: Model) => m.cubes.every((c) => {
+  if (m.kind === 'mob') return cornersOf(m, c).every((v) => v.every((n) => n >= -64 && n <= 80)) // the game has no limit; this is ours
   const p = placed(m, c), ends = m.size.some((n) => n > 1) ? cornersOf(m, c) : [map((i) => p.center[i] - p.half[i]), map((i) => p.center[i] + p.half[i])]
   return ends.every((v) => v.every((n, i) => n >= -16 - 1e-6 && n <= m.size[i] * 16 + 16 + 1e-6))
 })
@@ -284,12 +318,21 @@ export const move = (m: Model, p: Picked, by: Vec): Model => change(m, p, (c) =>
 export function stretch(m: Model, id: number, axis: number, end: 'from' | 'to', by: number): Model {
   return withCube(m, id, (c) => {
     const v = [...c[end]] as Vec, mid = centerOf(c), centred = !isTurned(c.turn) && c.pivot.every((n, i) => Math.abs(n - mid[i]) < 1e-6)
+    if (m.kind === 'mob') by = Math.round(c.to[axis] - c.from[axis] + (end === 'to' ? by : -by)) * (end === 'to' ? 1 : -1) - (c.to[axis] - c.from[axis]) * (end === 'to' ? 1 : -1) // the game's texture layout needs whole sizes
     v[axis] = tidy(end === 'to' ? Math.max(c.from[axis], v[axis] + by) : Math.min(c.to[axis], v[axis] + by))
     const next = { ...c, [end]: v }
     return centred ? { ...next, pivot: centerOf(next) } : next
   })
 }
 export const setTurn = (m: Model, p: Picked, turn: Vec): Model => (p.group === undefined ? change(m, p, (c) => ({ ...c, turn })) : withGroup(m, p.group, { turn }))
+/** Turned like a ball under the hand: degrees around the screen's x and y. view: right, up and towards the eye, as they lie in the model. */
+export function roll(m: Model, p: Picked, view: Vec[], x: number, y: number): Model {
+  const one = membersOf(m, p)[0], g = m.groups.find((x) => x.id === p.group), was = (g ?? one).turn, group = g ? FLAT : placed(m, one).group
+  const by = times(axesOf(view as Matrix) as Matrix, times(matrix([x, y, 0]), view as Matrix)), a = angles(times(axesOf(group) as Matrix, times(by, times(group, matrix(was)))))
+  // Every turn can be written in two ways: the one nearer to what it was, so the numbers do not jump.
+  const short = (n: number) => ((((n + 180) % 360) + 360) % 360) - 180, far = (v: Vec) => v.reduce((sum, n, i) => sum + Math.abs(short(n - was[i])), 0), b: Vec = [a[0] + 180, 180 - a[1], a[2] + 180]
+  return setTurn(m, p, (far(b) < far(a) ? b : a).map((n) => short(Math.round(n))) as Vec)
+}
 /** Another pivot for a group, its cubes staying where they are. */
 export function setGroupPivot(m: Model, id: number, pivot: Vec): Model {
   const g = m.groups.find((x) => x.id === id)!, t = matrix(g.turn), was = undo(t, map((i) => pivot[i] - g.pivot[i])), by = map((i) => pivot[i] - g.pivot[i] - was[i])
@@ -300,13 +343,15 @@ export function addCube(m: Model, name: string, from: Vec = [4, 0, 4], to: Vec =
   const id = free(m)
   return { id, model: { ...m, cubes: [...m.cubes, { id, name, from, to, pivot: centerOf({ from, to }), turn: [0, 0, 0], faces: {}, at: [0, 0], box: [0, 0, 0] }] } }
 }
+/** A cube from another kind of model as a mob can have it: whole sizes, and its own paint only. */
+const tame = (m: Model, c: Cube): Cube => (m.kind !== 'mob' ? c : { ...c, to: map((i) => tidy(c.from[i] + Math.round(c.to[i] - c.from[i]))), faces: Object.fromEntries(Object.entries(c.faces).filter(([, f]) => !f.tex)) })
 /** Copies of cubes (and their group), from this model or another. sources tells rebuild where their paint is. */
 export function paste(m: Model, doc: Doc, picked: Picked): { model: Model; picked: Picked; sources: Map<number, Source> } {
   let id = free(m)
   const sources = new Map<number, Source>(), other = doc.model!, g = other.groups.find((x) => x.id === picked.group), group = g && { ...g, id: id++ }
   const cubes = membersOf(other, picked).map((c) => {
     // A copy of a grouped cube stays in the group only next to the original.
-    const own = group || m.groups.some((x) => x.id === c.group && other.groups.includes(x)) ? c : loose(other, c), next = { ...own, id: id++, ...(group ? { group: group.id } : {}) }
+    const own = group || m.groups.some((x) => x.id === c.group && other.groups.includes(x)) ? c : loose(other, c), next = tame(m, { ...own, id: id++, ...(group ? { group: group.id } : {}) })
     sources.set(next.id, { doc, cube: c })
     return next
   })
@@ -374,7 +419,7 @@ export function imported(from: PackModel, kind: Model['kind'], own: Map<string, 
   const model: Model = { ...d.model!, cubes: d.model!.cubes.map((c) => ({ ...c, faces: Object.fromEntries(SIDES.map((s): [Side, Face] => {
     const f = c.faces[s]!, img = f.tex ? own.get(f.tex) : undefined
     if (!img) return [s, f]
-    const [x, y, w, h] = regionOf(c, s), src = words(img.px)
+    const [x, y, w, h] = regionOf(c, s, false), src = words(img.px)
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const at = uvAt(f.uv!, f.turn ?? 0, (i + 0.5) / w, (j + 0.5) / h)
       const pick = (n: number, max: number) => Math.max(0, Math.min(max - 1, Math.floor((n / 16) * max)))

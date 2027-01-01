@@ -1,0 +1,14 @@
+package PACKAGE.gui;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.gui.screens.MenuScreens;
+
+import PACKAGE.ModGuis;
+
+/** Tells the player's game which screen draws the GUIs. */
+public final class GuiClient implements ClientModInitializer {
+	@Override
+	public void onInitializeClient() {
+		for (Gui gui : ModGuis.ALL) MenuScreens.register(gui.type(), GuiScreen::new);
+	}
+}

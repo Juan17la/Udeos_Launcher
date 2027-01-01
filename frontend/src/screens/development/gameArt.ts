@@ -9,8 +9,16 @@ import type { PackTexture } from '../../api/types'
 /** What the game lays over a screen: items in its slots and words in its font. */
 export type GameArt = { draw: (g: CanvasRenderingContext2D, tpl: GuiTemplate, x: number, y: number, k: number) => void }
 
+export type Letters = ReturnType<typeof letters>
+/** Writes words in the game's font at x, y (canvas pixels), k canvas pixels per game pixel. */
+export function write(g: CanvasRenderingContext2D, text: Letters, words: string, x: number, y: number, k: number) {
+  let at = 0
+  for (const c of [...words].map((l) => l.charCodeAt(0) & 255)) { g.drawImage(text.sheet, (c % 16) * text.cell, (c >> 4) * text.cell, text.cell, text.cell, x + at * k, y, 8 * k, 8 * k); at += text.widths[c] }
+}
+export const widthOf = (text: Letters, words: string) => [...words].reduce((n, l) => n + text.widths[l.charCodeAt(0) & 255], 0)
+
 /** The game's font, tinted: a sheet of 16×16 letters, each as wide as its pixels. */
-function letters(img: Image, color: [number, number, number]) {
+export function letters(img: Image, color: [number, number, number]) {
   const cell = img.w / 16, unit = cell / 8, widths: number[] = []
   for (let c = 0; c < 256; c++) {
     let x = cell - 1
@@ -47,11 +55,7 @@ export function useGameArt(pack: string, textures: PackTexture[] | null, templat
           const img = items.get(n)
           if (img) g.drawImage(img, 0, 0, img.width, Math.min(img.width, img.height), x + (z.x + (i % z.cols) * z.step) * k, y + (z.y + Math.floor(i / z.cols) * z.step) * k, 16 * k, 16 * k)
         })
-        if (text) for (const w of tpl.title ?? []) {
-          const codes = [...w.text].map((c) => c.charCodeAt(0) & 255)
-          let at = w.x - (w.center ? codes.reduce((n, c) => n + text.widths[c], 0) / 2 : 0)
-          for (const c of codes) { g.drawImage(text.sheet, (c % 16) * text.cell, (c >> 4) * text.cell, text.cell, text.cell, x + at * k, y + w.y * k, 8 * k, 8 * k); at += text.widths[c] }
-        }
+        if (text) for (const w of tpl.title ?? []) write(g, text, w.text, x + (w.x - (w.center ? widthOf(text, w.text) / 2 : 0)) * k, y + w.y * k, k)
       } })
     }
     load()

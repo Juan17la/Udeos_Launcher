@@ -10,10 +10,11 @@ version, in the constants at the top of `store.go`.
 | In `modprojects/<id>/` | What |
 |------------------------|------|
 | `udeos.json` | Name, mod ID, Java package, version, author, licence |
-| `elements/<id>.json` | One block, item or recipe each |
+| `elements/<id>.json` | One block, item, mob, GUI or recipe each, with its events |
 | `pictures/` | Flat pictures of items with the editor's layers, and the mod's icon |
-| `models/` | The last copy of each model it uses, so the project is complete elsewhere |
+| `models/`, `guis/` | The last copy of each model and GUI it uses, so the project is complete elsewhere |
 | `src/generated/` | Java and data files, written on every build |
+| `generated.json` | What was written in `src/generated/`, and the files there that are locked |
 | `src/main/` | The creator's. A class per block and item is made once, then never touched |
 | `build.gradle` and the rest | Made once. Only the `version=` line of `gradle.properties` is set again |
 
@@ -44,6 +45,68 @@ Things of 26.3 worth knowing: burning times are data files (`context_int_provide
 a block's model can only use textures of the `block/` folder, an item's only one folder at
 a time. `check.go` finds models that mix them.
 
+GUIs and events have [a page of their own](guis-and-events.md).
+
+## Mobs
+
+`mob.go` writes them. For a mob `golem`:
+
+| Class | What |
+|-------|------|
+| `GolemMobBase` | Its health and the like, its goals (what it does, the first ones first), sounds and events |
+| `GolemMob` | The creator's. Unlike other elements it has a constructor, because the game makes every mob itself |
+| `GolemModel` | Its shape and animations, from the [model](models.md#mobs) |
+| `ModMobs` | Registers every mob and its egg, with where they appear |
+| `ModMob` | What all of them share: starting animations |
+| `ModMobRenderer`, `ModMobModel`, `ModMobState`, `MobClient` | How the players see them |
+
+Animations play on the players' side. The server only says which one, by its number, in the
+game's own one-byte message about an entity (`ModMob.play`), so a mob has 20 at most. *idle* runs
+with the mob's age and *walk* with its steps; the others start when something happens.
+
+*Appears* runs on a mob's first tick, not when the game makes it: that can be while the world
+is still being generated, where nothing else may be touched. The egg is drawn by
+`eggPicture` in the two colours the mob has most of. The test world is made peaceful, so the
+test datapack sets it to easy when the mod has mobs.
+
+## Tools and armor
+
+`gear.go`. In 26.3 a tool is an ordinary `Item` with properties; there are no classes for axes
+or shovels. The numbers are kept as the game shows them, and the starting ones are in
+`utils/gear.ts`. The item's tag (`minecraft:swords`…) is what makes it enchantable. How armor
+looks when worn is one of the game's pictures, which can be tinted, or `pictures/<id>-worn.png`.
+
+## Custom code
+
+`code.go` finds what was written by hand. The table `methods` says which of the game's
+methods each event is; the generator writes those same methods, so the two cannot differ.
+
+**Finding it.** Comments and texts are blanked out of the creator's class, and a method
+right inside it with the name and types of the table makes its event **Custom**. A
+`super` call in it means that what was chosen still runs too. Code anywhere else works,
+but only shows as a file in the Custom code list.
+
+**Write it in code** only ever adds: the method before the class's last `}`, and the
+imports it needs. The method starts by calling `super`, so nothing changes until the
+creator changes it.
+
+**A block's memory.** A class that has `everyTick` or `barFull`, or uses `Event`, makes the
+launcher give the block a memory. The `event` and `gui` classes are written as soon as
+there is any code, so it can use them.
+
+**The launcher's own files.** `generated.json` has the hash of each file it wrote. One that
+differs, or one it did not write, is reported as a problem (`changed`) and nothing is
+built until the creator keeps or restores it. Kept files are left alone from then on, and
+lock their element. Line ends do not count, since Git may change them. Without
+`generated.json` everything is written anew.
+
+The editor looks again when the window gets the focus and before a build. Editors are
+found in `internal/sysopen/editor.go`. A mod that is not trusted is not opened in one,
+because editors run the project's scripts too.
+
+Limit: when only code opens a GUI, the block does not pass on that GUI's *A bar fills up*
+events. Choose *Open a GUI* in the launcher too, or handle `barFull` in the block.
+
 ## Building
 
 `Builder` starts Gradle's own wrapper directly with the Java that Mojang ships for 26.3,
@@ -66,6 +129,6 @@ the mod, puts the blocks and items into the player's inventory once per test.
 ## Tests
 
 `go test ./internal/modmaker` checks the files that are written, that nothing in
-`src/main` ever changes, and what is refused. `TestSampleModBuilds` builds a mod with one
-of everything and tries it in the game's test server; see
+`src/main` ever changes, what is refused, and that code is found and added correctly. `TestSampleModBuilds` builds a mod with one
+of everything, with every event written in code too, and tries it in the game's test server; see
 [Building and running](../development/building.md#testing-the-backend-without-the-window).

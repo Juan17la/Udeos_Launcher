@@ -140,12 +140,16 @@ pages that have one (`top-30`).
 
 - **Mods** (`mods/Mods`, in Develop): a card per mod. The editor (`mods/ModEditor`)
   has the mod's elements on the left and the open one's form on the right
-  (`mods/ElementForm`), and saves by itself. A build lives in `state/modBuild.ts`,
+  (`mods/ElementForm`, with its events in `mods/Events`), and saves by itself. A build lives in `state/modBuild.ts`,
   outside the page, so it goes on while the player is elsewhere and Activity shows it.
 - **Models** (`models/Models`, in Develop): a card per model. The editor
   (`models/ModelEditor`) has two steps, Build and Paint, over one 3D view
   (`models/Stage`); Paint reuses the texture editor's tools. See
   [3D models](../internals/models.md).
+- **GUIs** (`guis/Guis`, in Develop): a card per GUI. The editor (`guis/GuiEditor`) has
+  three steps: Edit and Preview over `guis/GuiStage`, and Paint with the texture editor's
+  canvas and tools between what is behind the paint and the pieces over it. See
+  [GUIs and events](../internals/guis-and-events.md).
 - **Texture packs** (`development/Development`, in Develop): a card per texture pack, New texture pack, Open an existing
   pack. A pack opens the editor (`development/PackEditor`): named tools on
   the left (Arrange, Paint; the names fold away), the flat canvas and the 3D model

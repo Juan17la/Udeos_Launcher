@@ -1,4 +1,6 @@
+import type { GuiLook, Piece } from '../utils/gui'
 import type { Baked, Model } from '../utils/model'
+import type { MobShape } from '../utils/mob'
 
 // Mirrors of the Go structs returned by the App bindings (see launcher/app_*.go).
 
@@ -232,7 +234,7 @@ export type ModelElement = { from: number[]; to: number[]; rotation?: { origin: 
 /** A block or item a texture appears on; a flat item has layers instead of elements. */
 export type PackModel = { name: string; elements: ModelElement[]; layers: string[] }
 /** What the model editor saves (internal/models): the shape and its texture, and the same as the game takes it. */
-export type ModelWork = { shape: Model; png: string; layers: string; baked: { kind: Model['kind']; parts: Baked[]; textures: Record<string, string> } }
+export type ModelWork = { shape: Model; png: string; layers: string; baked: { kind: Model['kind']; parts: Baked[]; textures: Record<string, string>; /** Of a mob, which has no parts. */ mob?: MobShape } }
 /** A 3D model being made. The list leaves layers empty. */
 export type MadeModel = ModelWork & { id: string; name: string; createdAt: string; updatedAt: string }
 /** A Minecraft model file, with the pictures found beside it, base64 by path. */
@@ -241,18 +243,43 @@ export type ModelFile = { name: string; model: PackModel; pictures: Record<strin
 export type ModInfo = { name: string; version: string; description: string; author: string; license: string }
 export type Mod = ModInfo & { id: string; modId: string; loader: string; minecraft: string; createdAt: string; updatedAt: string; trusted: boolean; instanceId?: string }
 /** elements: how many it has; models: ids of the ones it uses. */
-export type ModCard = Mod & { elements: number; models: string[] }
-export type ModElementKind = 'block' | 'item' | 'recipe'
+export type ModCard = Mod & { elements: number; models: string[]; guis: string[] }
+export type ModElementKind = 'block' | 'item' | 'mob' | 'gui' | 'recipe'
+/** A condition or action. Which fields count is in utils/events.ts. */
+export type ModStep = { is: string; not: boolean; them: boolean; item: string; block: string; /** A mob, effect, sound or particle. */ id: string; text: string; number: string; gui: string; /** <gui element>/<piece> */ slot: string; where: string; mode: string; /** One of the mob's model. */ animation: string; n: number; m: number; x: number; y: number; z: number }
+/** When this happens, if all that holds, do these in order. */
+export type ModEvent = { on: string; piece: string; number: string; seconds: number; if: ModStep[]; do: ModStep[] }
 /** A block, item or recipe; only the fields of its kind mean something. id is its name in the game's files. */
 export type ModElement = {
   id: string; kind: ModElementKind; names: Record<string, string>; tab: string; model: string
   hardness: number; blast: number; sound: string; light: number; tool: string; level: string; needsTool: boolean; facing: boolean; drop: { what: 'self' | 'none' | 'item'; item: string; min: number; max: number }
   picture: string; stack: number; rarity: string; durability: number; food: number; saturation: number; alwaysEat: boolean; fuel: number
+  gear: ModGear; mob: ModMob
   recipe: { type: 'shaped' | 'shapeless' | 'smelting' | 'stonecutting'; grid: string[]; result: string; count: number; seconds: number; xp: number }
+  /** A GUI's design in the library; links: which stored number a bar or switch shows when it is not its own name. */
+  gui: string; links: Record<string, string> | null
+  interactable: boolean; events: ModEvent[] | null
 }
+/** What makes an item a tool, a weapon or armor; what '' is neither. Its durability is the item's. worn 'own': painted, as the picture <id>-worn. */
+export type ModGear = { what: '' | GearKind; level: string; speed: number; damage: number; attack: number; protection: number; toughness: number; enchant: number; repair: string; worn: string; color: string }
+export type GearKind = 'sword' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'helmet' | 'chestplate' | 'leggings' | 'boots'
+/** What a mob is like (internal/modmaker/mob.go). width and height 0: the model's. plays: which animation goes with a state when it is not the one of that name; '-' is none. */
+export type ModMob = { health: number; speed: number; damage: number; armor: number; moves: 'walk' | 'fly' | 'swim'; width: number; height: number; does: string[] | null; follow: string; voice: string; drops: ModLoot[] | null; biomes: string[] | null; often: number; min: number; max: number; light: 'any' | 'day' | 'dark'; plays: Record<string, string> | null }
+export type ModLoot = { item: string; min: number; max: number; chance: number }
+/** What the GUI editor saves (internal/guis). background and filled are what the game draws, base64. */
+export type GuiWork = { w: number; h: number; slots: boolean; pieces: Piece[]; look: GuiLook; png: string; layers: string; background: string; filled: string }
+/** A GUI being made. The list leaves layers empty. */
+export type MadeGui = GuiWork & { id: string; name: string; createdAt: string; updatedAt: string }
+export type GameNames = { mobs: { id: string; name: string }[]; effects: { id: string; name: string }[] }
 /** Something to choose or repair before building. */
-export type ModProblem = { element: string; code: 'name' | 'model' | 'modelGone' | 'modelKind' | 'sheets' | 'drop' | 'picture' | 'stack' | 'ingredients' | 'result' | 'gone'; detail: string }
-export type ModProject = Mod & { elements: ModElement[]; problems: ModProblem[]; toolsReady: boolean }
+export type ModProblem = { element: string; code: 'name' | 'model' | 'modelGone' | 'modelKind' | 'sheets' | 'drop' | 'picture' | 'stack' | 'ingredients' | 'result' | 'gone' | 'gui' | 'guiGone' | 'event' | 'eventEmpty' | 'eventPiece' | 'changed' | 'animation' | 'eventAnimation' | 'follow' | 'worn'; detail: string }
+export type ModProject = Mod & { elements: ModElement[]; problems: ModProblem[]; toolsReady: boolean; code: ModCode }
+/** A place in a project's code. on: the event it handles; super: it also runs what was chosen in the launcher. */
+export type ModSpot = { element: string; on: string; file: string; line: number; super: boolean }
+/** What was written by hand: events in code, Java files, and the launcher's own files that were changed (locked: and stay so). */
+export type ModCode = { events: ModSpot[]; files: ModSpot[]; changed: ModSpot[]; locked: ModSpot[] }
+/** The code editors on this computer. chosen is '' when the player has to choose. */
+export type EditorList = { found: { name: string; path: string }[]; chosen: string }
 export type ModFault = { element: string; file: string; line: number; message: string }
 /** jar is '' when it failed: problems, faults (mistakes in code) or message say why. */
 export type ModBuild = { jar: string; problems: ModProblem[] | null; faults: ModFault[] | null; message: string; log: string; instanceId: string; path: string }

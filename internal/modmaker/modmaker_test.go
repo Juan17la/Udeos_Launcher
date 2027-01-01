@@ -8,12 +8,14 @@ import (
 	"image/color"
 	"image/png"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"udeos/launcher/internal/guis"
 	"udeos/launcher/internal/models"
 )
 
@@ -44,7 +46,7 @@ func work(kind string, parts ...models.Part) models.Work {
 func sample(t *testing.T, dir string) (*Store, Mod) {
 	t.Helper()
 	lib, _ := models.Open(filepath.Join(dir, "models"))
-	s, err := Open(filepath.Join(dir, "mods"), lib)
+	s, err := Open(filepath.Join(dir, "mods"), lib, guis.Open(filepath.Join(dir, "guis")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,12 +116,180 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 			t.Fatal(err)
 		}
 	}
+	// A machine: rubies in, apples out after two seconds, at the press of a button.
+	design, err := s.Guis.Create("New", "Press", guis.Work{W: 176, H: 166, Slots: true, Look: json.RawMessage(`{}`), PNG: pic(), Background: pic(), Filled: pic(), Pieces: []guis.Piece{
+		{Name: "title", Kind: "label", X: 8, Y: 6, W: 80, H: 9, Text: `100% "Press" {made} of {total}`, Color: "#404040", Align: "left"},
+		{Name: "input", Kind: "slots", X: 40, Y: 30, W: 18, H: 18, Cols: 1, Rows: 1, Role: "input", Accepts: []string{"ruby_mod:ruby"}},
+		{Name: "fuel", Kind: "slots", X: 40, Y: 50, W: 18, H: 18, Cols: 1, Rows: 1, Role: "fuel"},
+		{Name: "output", Kind: "slots", X: 100, Y: 30, W: 36, H: 18, Cols: 2, Rows: 1, Role: "output"},
+		{Name: "progress", Kind: "bar", X: 64, Y: 32, W: 24, H: 16, Dir: "right", Shape: "arrow", Max: 100, Color: "#ffffff"},
+		{Name: "start", Kind: "button", X: 100, Y: 52, W: 60, H: 18, Text: "Go"},
+		{Name: "power", Kind: "switch", X: 6, Y: 30, W: 30, H: 18},
+		{Name: "note", Kind: "textbox", X: 100, Y: 6, W: 60, H: 14},
+		{Name: "help", Kind: "tooltip", X: 64, Y: 32, W: 24, H: 16, Text: "It takes\ntwo seconds"},
+		{Name: "bag", Kind: "inventory", X: 7, Y: 83, W: 162, H: 76}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(kind, id string, fn func(*Element)) {
+		t.Helper()
+		e, err := s.AddElement(m.ID, kind, id, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fn(&e)
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(id, err)
+		}
+	}
+	add("gui", "press", func(e *Element) {
+		e.Gui, e.Links = design.ID, map[string]string{"power": "is_on"}
+		e.Events = []Event{
+			{On: "pressed", Piece: "start", If: []Step{{Is: "slotHas", Slot: "press/input", Item: "ruby_mod:ruby", N: 1}}, Do: []Step{{Is: "slotTake", Slot: "press/input", N: 1}, {Is: "startBar", Number: "progress", N: 2}}},
+			{On: "full", Number: "progress", Do: []Step{{Is: "slotPut", Slot: "press/output", Item: "ruby_mod:ruby_apple", N: 1}, {Is: "add", Number: "made", N: 1}, {Is: "sound", ID: "minecraft:block.anvil.use"}}},
+			{On: "put", Piece: "input", Do: []Step{{Is: "add", Number: "total", N: 1}}},
+			{On: "taken", Piece: "output", Do: []Step{{Is: "set", Number: "made", N: 0}}},
+			{On: "opened", Do: []Step{{Is: "add", Number: "seen", N: 1}}},
+			{On: "closed", Do: []Step{{Is: "message", Text: "Bye {note} {made} \\u0022 \"é\"", Mode: "chat"}, {Is: "closeGui"}}},
+		}
+	})
+	open := Event{On: "use", Do: []Step{{Is: "openGui", Gui: "press"}}}
+	one := s.block(t, m, "machine", shapes["ruby_block"])
+	one.Interactable, one.Events = true, []Event{open,
+		{On: "redstoneOn", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}, {On: "redstoneOff", Do: []Step{{Is: "add", Number: "pulses", N: 10}}},
+		{On: "timer", Seconds: 1, If: []Step{{Is: "number", Number: "seconds", Mode: "less", N: 3}, {Is: "number", Number: "is_on", Mode: "same", N: 1, Not: true}}, Do: []Step{{Is: "add", Number: "seconds", N: 1}}},
+		{On: "step", Do: []Step{{Is: "add", Number: "steps", N: 1}, {Is: "hurt", Them: true, N: 1}}}}
+	if err := s.SaveElement(m.ID, one); err != nil {
+		t.Fatal(err)
+	}
+	// Every condition and every action once, so each is compiled and run.
+	every := s.block(t, m, "every", shapes["ruby_block"])
+	every.Interactable = true
+	checks := Event{On: "placed", Do: []Step{{Is: "set", Number: "never", N: 1}}}
+	for is, def := range conditions {
+		if !def.gui && !def.mob {
+			checks.If = append(checks.If, sampleStep(is, def), func() Step { st := sampleStep(is, def); st.Not = true; return st }())
+		}
+	}
+	every.Events = append(every.Events, checks)
+	do := Event{On: "placed"}
+	for _, is := range slices.Sorted(maps.Keys(actions)) {
+		if def := actions[is]; !def.gui && !def.mob && is != "explode" {
+			do.Do = append(do.Do, sampleStep(is, def))
+		}
+	}
+	every.Events = append(every.Events, do, Event{On: "attack", Do: []Step{{Is: "explode", N: 1, Mode: "safe"}}}, Event{On: "broken", Do: []Step{{Is: "drop", Item: "minecraft:stick", N: 100}}},
+		Event{On: "useItem", If: []Step{{Is: "holding", Item: "minecraft:stick"}}, Do: []Step{{Is: "set", Number: "poked", N: 1}}})
+	if err := s.SaveElement(m.ID, every); err != nil {
+		t.Fatal(err)
+	}
+	add("item", "wand", func(e *Element) {
+		e.Picture, e.Interactable = "assets/minecraft/textures/item/stick.png", true
+		for on := range happenings["item"] {
+			e.Events = append(e.Events, Event{On: on, Seconds: 2, Do: []Step{{Is: "give", Item: "minecraft:apple", N: 1}}})
+		}
+		e.Events = append(e.Events, Event{On: "use", Do: []Step{{Is: "openGui", Gui: "press"}}}, Event{On: "hit", Do: []Step{{Is: "effect", Them: true, ID: "minecraft:glowing", N: 5, M: 1}}})
+	})
+	// The mob of the editor's own test (frontend/tests/mob.test.ts), as one that fights, one that flies and one that swims.
+	shape, fixture := work("mob"), probe(t)
+	shape.Baked.Mob = &fixture.Mob
+	made, err := lib.Create("New", "Golem", shape)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mob := func(id string, fn func(*Element)) { add("mob", id, func(e *Element) { e.Model = made.ID; fn(e) }) }
+	mob("golem", func(e *Element) {
+		e.Mob.Does, e.Mob.Follow, e.Mob.Voice, e.Mob.Light, e.Mob.Health, e.Mob.Armor = behaviours, "ruby_mod:ruby", "zombie", "dark", 40, 4
+		e.Mob.Drops = []Loot{{Item: "ruby_mod:ruby", Min: 2, Max: 2, Chance: 100}, {Item: "minecraft:bone", Min: 0, Max: 3, Chance: 0}}
+		e.Mob.Biomes, e.Names["es_es"], e.Mob.Plays = slices.Sorted(maps.Keys(biomes)), "Gólem", map[string]string{"hurt": "attack", "idle": "-"}
+		e.Interactable = true
+		tell := func(on string, n float64) Event {
+			return Event{On: on, Do: []Step{{Is: "setBlock", Block: "minecraft:gold_block", Where: "below"}, {Is: "animate", Animation: "attack"}, {Is: "drop", Item: "minecraft:stick", N: n}}}
+		}
+		e.Events = []Event{tell("use", 1), tell("hurt", 2), tell("dies", 3), tell("appears", 4), tell("attacks", 5), {On: "use", Do: []Step{{Is: "wait", N: 1}, {Is: "effect", ID: "minecraft:glowing", Them: true, N: 5, M: 1}, {Is: "animate", Animation: "walk"}}}}
+	})
+	mob("wisp", func(e *Element) {
+		e.Mob.Moves, e.Mob.Light, e.Mob.Width, e.Mob.Biomes = "fly", "day", 0.5, []string{"plains"}
+	})
+	mob("carp", func(e *Element) { e.Mob.Moves, e.Tab, e.Mob.Does = "swim", "spawn_eggs", []string{"wander", "defend"} })
+	for what, k := range gears {
+		item("ruby_"+what, func(e *Element) {
+			e.Picture, e.Durability, e.Stack, e.Tab = "assets/minecraft/textures/item/iron_ingot.png", 321, 1, "combat"
+			e.Gear = Gear{What: what, Level: "iron", Speed: 7, Damage: 6.5, Attack: 1.6, Protection: 5, Toughness: 1, Enchant: 12, Repair: "ruby_mod:ruby", Worn: "iron", Color: "#c02030"}
+			if k.armor == "HELMET" {
+				e.Gear.Worn, e.Gear.Repair = "own", ""
+			}
+		})
+	}
+	if err := s.SavePicture(m.ID, "ruby_helmet-worn", pic(), ""); err != nil {
+		t.Fatal(err)
+	}
+	sofa, _ := s.Elements(m.ID)
+	for _, e := range sofa {
+		if e.ID == "sofa" {
+			e.Interactable, e.Events = true, []Event{open, {On: "redstoneOn", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}, {On: "step", Do: []Step{{Is: "heal", N: 1}}}}
+			if err := s.SaveElement(m.ID, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	grid := func(items ...string) []string { return append(items, make([]string, 9-len(items))...) }
 	recipe("block_from_rubies", Recipe{Type: "shaped", Grid: []string{"", "", "", "", "ruby_mod:ruby", "ruby_mod:ruby", "", "minecraft:stick", ""}, Result: "ruby_mod:ruby_block", Count: 2, Seconds: 1})
 	recipe("rubies", Recipe{Type: "shapeless", Grid: grid("ruby_mod:ruby_block"), Result: "ruby_mod:ruby", Count: 9, Seconds: 1})
 	recipe("melted", Recipe{Type: "smelting", Grid: grid("minecraft:apple"), Result: "ruby_mod:ruby_apple", Count: 1, Seconds: 10, XP: 0.5})
 	recipe("cut", Recipe{Type: "stonecutting", Grid: grid("ruby_mod:ruby_block"), Result: "minecraft:redstone", Count: 4, Seconds: 1})
 	return s, m
+}
+
+// probed is a mob the editor made, and where it says every corner of it is at some moments of its animations.
+type probed struct {
+	Mob    models.Mob `json:"mob"`
+	Probes []struct {
+		Animation string       `json:"animation"`
+		T         float64      `json:"t"`
+		Corners   [][5]float64 `json:"corners"` // x, y, z, u, v
+	} `json:"probes"`
+}
+
+func probe(t *testing.T) probed {
+	t.Helper()
+	var p probed
+	raw, err := os.ReadFile("testdata/mob.json")
+	if err == nil {
+		err = json.Unmarshal(raw, &p)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// sampleStep fills in what a condition or action needs.
+func sampleStep(is string, def step) Step {
+	st := Step{Is: is, Item: "minecraft:apple", Block: "minecraft:stone", Text: "hi {made}", Number: "seen", Gui: "press", Slot: "press/input", Where: "above", N: max(def.lo, 1), M: 1, Y: 1}
+	if def.modes != "" {
+		st.Mode = strings.Fields(def.modes)[0]
+	}
+	st.ID = map[string]string{"effect": "minecraft:speed", "summon": "minecraft:pig", "sound": "minecraft:block.chest.open", "particles": "minecraft:happy_villager"}[is]
+	if is == "command" {
+		st.Text = "/setblock ~ ~2 ~ minecraft:gold_block"
+	}
+	return st
+}
+
+// block adds a block with a new model.
+func (s *Store) block(t *testing.T, m Mod, id string, w models.Work) Element {
+	t.Helper()
+	made, err := s.Models.Create("New", id, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := s.AddElement(m.ID, "block", id, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Model = made.ID
+	return e
 }
 
 func files(t *testing.T, dir string) map[string]string {
@@ -207,7 +377,6 @@ func TestCreatorFilesAreNeverTouched(t *testing.T) {
 	if err := s.DeleteElement(m.ID, "sofa"); err == nil || !strings.Contains(err.Error(), "SofaBlock.java") {
 		t.Fatalf("deleting a block with code in it: %v", err)
 	}
-	_ = os.WriteFile(filepath.Join(dir, "src/generated/java/Stale.java"), nil, 0o644)
 	generate(t, s, m)
 	after := files(t, filepath.Join(dir, "src", "main"))
 	for f, raw := range before {
@@ -218,9 +387,6 @@ func TestCreatorFilesAreNeverTouched(t *testing.T) {
 	if raw, _ := os.ReadFile(filepath.Join(dir, "build.gradle")); string(raw) != mine["build.gradle"] {
 		t.Error("build.gradle changed")
 	}
-	if exists(filepath.Join(dir, "src/generated/java/Stale.java")) {
-		t.Error("a file nobody makes any more stayed in src/generated")
-	}
 	if raw, _ := os.ReadFile(filepath.Join(dir, "gradle.properties")); !strings.Contains(string(raw), "\nversion=2.0.0\n") {
 		t.Errorf("the version was not set:\n%s", raw)
 	}
@@ -230,6 +396,10 @@ func TestCreatorFilesAreNeverTouched(t *testing.T) {
 	}
 	if exists(filepath.Join(dir, "src/main/java/com/_new/ruby_mod/block/ChairBlock.java")) {
 		t.Error("the empty class of a deleted block stayed")
+	}
+	generate(t, s, m)
+	if exists(filepath.Join(dir, "src/generated/java/com/_new/ruby_mod/block/ChairBlockBase.java")) {
+		t.Error("a file nobody makes any more stayed in src/generated")
 	}
 }
 
@@ -250,7 +420,7 @@ func TestProblems(t *testing.T) {
 			t.Errorf("no %v in %v", want, got)
 		}
 	}
-	if len(got) != 8 {
+	if len(got) != 19 { // the ruby is used by nearly everything
 		t.Errorf("%d problems: %v", len(got), got)
 	}
 }
@@ -280,6 +450,19 @@ func TestNothingUnsafeGetsIn(t *testing.T) {
 		"kind":      func(e *Element) { e.Kind = "item" },
 		"light":     func(e *Element) { e.Light = 16 },
 		"other one": func(e *Element) { e.ID = "nope" },
+		"event":     func(e *Element) { e.Events = []Event{{On: "eaten"}} }, // an item's, not a block's
+		"timer":     func(e *Element) { e.Events = []Event{{On: "timer"}} },
+		"piece":     func(e *Element) { e.Events = []Event{{On: "use", Piece: `a"b`}} },
+		"action":    func(e *Element) { e.Events = []Event{{On: "use", Do: []Step{{Is: "evil"}}}} },
+		"item":      func(e *Element) { e.Events = []Event{{On: "use", Do: []Step{{Is: "give", Item: `a"b`, N: 1}}}} },
+		"amount": func(e *Element) {
+			e.Events = []Event{{On: "use", Do: []Step{{Is: "give", Item: "minecraft:coal", N: 1e9}}}}
+		},
+		"number": func(e *Element) { e.Events = []Event{{On: "use", Do: []Step{{Is: "set", Number: `a"b`}}}} },
+		"mode":   func(e *Element) { e.Events = []Event{{On: "use", Do: []Step{{Is: "weather", Mode: "clear; op @a"}}}} },
+		"player": func(e *Element) { e.Events = []Event{{On: "timer", Seconds: 1, Do: []Step{{Is: "heal", N: 1}}}} },   // nobody is there
+		"mob's":  func(e *Element) { e.Events = []Event{{On: "use", Do: []Step{{Is: "animate", Animation: "walk"}}}} }, // only mobs have them
+		"them":   func(e *Element) { e.Events = []Event{{On: "use", Do: []Step{{Is: "heal", N: 1, Them: true}}}} },
 	} {
 		e := good
 		e.Names = map[string]string{"en_us": "x"}
@@ -287,6 +470,73 @@ func TestNothingUnsafeGetsIn(t *testing.T) {
 		if s.SaveElement(m.ID, e) == nil {
 			t.Errorf("a bad %s was saved", name)
 		}
+	}
+}
+
+func TestMobsAndGear(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	if _, err := s.AddElement(m.ID, "item", "golem_spawn_egg", "x"); err == nil {
+		t.Error("an item with the name of a mob's egg")
+	}
+	all, _ := s.Elements(m.ID)
+	find := func(id string) Element { return all[slices.IndexFunc(all, func(e Element) bool { return e.ID == id })] }
+	for name, fn := range map[string]func(*Mob){
+		"behaviour": func(m *Mob) { m.Does = []string{"fly away"} }, "twice": func(m *Mob) { m.Does = []string{"look", "look"} }, "voice": func(m *Mob) { m.Voice = `a"` }, "biome": func(m *Mob) { m.Biomes = []string{"moon"} },
+		"animation": func(m *Mob) { m.Plays = map[string]string{"idle": `a"`} }, "state": func(m *Mob) { m.Plays = map[string]string{"x": "a"} }, "drop": func(m *Mob) { m.Drops = []Loot{{Item: "a b", Max: 1, Chance: 1}} },
+		"chance": func(m *Mob) { m.Drops = []Loot{{Max: 1, Chance: 101}} }, "health": func(m *Mob) { m.Health = 0 }, "group": func(m *Mob) { m.Min, m.Max = 3, 2 }, "moves": func(m *Mob) { m.Moves = "" },
+	} {
+		e := find("wisp")
+		fn(&e.Mob)
+		if s.SaveElement(m.ID, e) == nil {
+			t.Errorf("a mob with a bad %s was saved", name)
+		}
+	}
+	for name, fn := range map[string]func(*Element){
+		"kind": func(e *Element) { e.Gear.What = "wand" }, "level": func(e *Element) { e.Gear.Level = "" }, "repair": func(e *Element) { e.Gear.Repair = "a b" }, "color": func(e *Element) { e.Gear.Color = "red" }, "durability": func(e *Element) { e.Durability = 0 }, "attack": func(e *Element) { e.Gear.Attack = 0 },
+	} {
+		e := find("ruby_sword")
+		fn(&e)
+		if s.SaveElement(m.ID, e) == nil {
+			t.Errorf("a sword with a bad %s was saved", name)
+		}
+	}
+	// What a mob and armor still need.
+	golem, wisp, helmet := find("golem"), find("wisp"), find("ruby_boots")
+	golem.Mob.Plays["attack"], golem.Mob.Follow, golem.Mob.Drops[1].Item, golem.Events[0].Do[1].Animation = "gone", "", "", "gone"
+	block, _ := s.Models.Create("New", "Block", work("block", models.Part{}))
+	wisp.Model, helmet.Gear.Worn = block.ID, "own"
+	for _, e := range []Element{golem, wisp, helmet} {
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Generate(m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []Problem{{"golem", "animation", "gone"}, {"golem", "follow", ""}, {"golem", "drop", ""}, {"golem", "eventAnimation", "1"}, {"wisp", "modelKind", "Block"}, {"ruby_boots", "worn", ""}} {
+		if !slices.Contains(got, want) {
+			t.Errorf("no %v in %v", want, got)
+		}
+	}
+	if len(got) != 6 {
+		t.Errorf("%d problems: %v", len(got), got)
+	}
+	// A shape from somebody else's project goes into code: nothing but a shape may.
+	for name, fn := range map[string]func(*models.Mob){
+		"bone": func(m *models.Mob) { m.Bones[0].Name = `a", evil(), "` }, "parent": func(m *models.Mob) { m.Bones[0].Parent = "nobody" }, "side": func(m *models.Mob) { m.Bones[0].Boxes[0].Sides = []string{"evil"} },
+		"name": func(m *models.Mob) { m.Animations[0].Name = `a"` }, "same name": func(m *models.Mob) { m.Animations[1].Name = "walk" }, "channel": func(m *models.Mob) { m.Animations[0].Bones["int"]["x"] = []models.Key{{}} }, "length": func(m *models.Mob) { m.Animations[0].Seconds = 0 },
+	} {
+		p := probe(t)
+		fn(&p.Mob)
+		w := work("mob")
+		w.Baked.Mob = &p.Mob
+		if w.Check() == nil {
+			t.Errorf("a mob with a bad %s was taken", name)
+		}
+	}
+	if work("mob").Check() == nil {
+		t.Error("a mob without a shape")
 	}
 }
 
@@ -300,7 +550,7 @@ func TestImport(t *testing.T) {
 
 	other := t.TempDir() // another computer: none of the models
 	lib, _ := models.Open(filepath.Join(other, "models"))
-	o, _ := Open(filepath.Join(other, "mods"), lib)
+	o, _ := Open(filepath.Join(other, "mods"), lib, guis.Open(filepath.Join(other, "guis")))
 	got, err := o.Import("Bo", dir)
 	if err != nil {
 		t.Fatal(err)
@@ -326,7 +576,7 @@ func TestImport(t *testing.T) {
 	if err := o.Adopt("Cy", "Bo"); err != nil || len(o.List("Bo")) != 0 || len(o.List("Cy")) != 1 {
 		t.Error("adopt", err)
 	}
-	again, err := Open(filepath.Join(other, "mods"), lib)
+	again, err := Open(filepath.Join(other, "mods"), lib, guis.Open(filepath.Join(other, "guis")))
 	if err != nil || len(again.List("Cy")) != 1 {
 		t.Error("reopen", err)
 	}
