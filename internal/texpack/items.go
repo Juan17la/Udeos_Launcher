@@ -2,6 +2,7 @@ package texpack
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -10,22 +11,43 @@ import (
 type Item struct {
 	ID      string `json:"id"` // minecraft:stick
 	Name    string `json:"name"`
-	Texture string `json:"texture"` // a picture that stands for it, "" when there is none
+	Also    string `json:"also,omitempty"` // its names in other languages, a line each, to find it by
+	Texture string `json:"texture"`        // a picture that stands for it, "" when there is none
 	Block   bool   `json:"block"`
 }
 
 const itemDir = "assets/minecraft/items/"
 
-// Items lists the game's items by name (1.21.4 and newer, which describe each in a file).
-func (j *Jar) Items() []Item {
-	var names map[string]string
+// named gives something its name in the first language that has one, and the others to find it by.
+func named(langs []map[string]string, key string) (name, also string) {
+	var rest []string
+	for _, l := range langs {
+		if n := l[key]; n != "" && name == "" {
+			name = n
+		} else if n != "" && n != name && !slices.Contains(rest, n) {
+			rest = append(rest, n)
+		}
+	}
+	return name, strings.Join(rest, "\n")
+}
+
+// english are the texts in the jar.
+func (j *Jar) english() (words map[string]string) {
 	raw, _ := j.Read("assets/minecraft/lang/en_us.json")
-	_ = json.Unmarshal(raw, &names)
+	_ = json.Unmarshal(raw, &words)
+	return words
+}
+
+// Items lists the game's items by name (1.21.4 and newer, which describe each in a file). In are the game's texts in
+// other languages: the names are in the first, and the others and English are only to find things by.
+func (j *Jar) Items(in ...map[string]string) []Item {
+	langs := append(slices.Clone(in), j.english())
 	all, out := j.models(), []Item{}
 	for _, id := range j.names(itemDir) {
-		i := Item{ID: "minecraft:" + id, Name: names["item.minecraft."+id]}
+		i := Item{ID: "minecraft:" + id}
+		i.Name, i.Also = named(langs, "item.minecraft."+id)
 		if i.Name == "" {
-			if i.Name = names["block.minecraft."+id]; i.Name == "" || id == "air" {
+			if i.Name, i.Also = named(langs, "block.minecraft."+id); i.Name == "" || id == "air" {
 				continue
 			}
 			i.Block = true
@@ -102,11 +124,12 @@ type Names struct {
 	Effects []Named `json:"effects"`
 }
 
-// Names reads them from the jar.
-func (j *Jar) Names() Names {
-	var lang map[string]string
-	raw, _ := j.Read("assets/minecraft/lang/en_us.json")
-	_ = json.Unmarshal(raw, &lang)
+// Names reads them from the jar, in the first of these languages that has them (see Items).
+func (j *Jar) Names(in ...map[string]string) Names {
+	lang := j.english()
+	for _, l := range slices.Backward(in) {
+		maps.Copy(lang, l)
+	}
 	out := Names{Mobs: []Named{}, Effects: []Named{}}
 	for _, item := range j.names(itemDir) {
 		if id, ok := strings.CutSuffix(item, "_spawn_egg"); ok && lang["entity.minecraft."+id] != "" {

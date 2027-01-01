@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { gameLocales } from '../../utils/words'
 import { api } from '../../api/bridge'
 import Button from '../../components/atoms/Button'
 import { Checkbox, Input, Select } from '../../components/atoms/Field'
@@ -17,8 +18,12 @@ import { designOf } from '../guis/work'
 import { fileName } from './Code'
 import { ItemDialog, ItemIcon, itemName, nameOf, type Art } from './parts'
 
-let names: Promise<GameNames> | null = null
-const gameNames = () => (names ??= api.GameNames().catch((e) => { names = null; throw e }))
+const names = new Map<string, Promise<GameNames>>()
+function gameNames(): Promise<GameNames> {
+  const locales = gameLocales(), key = locales.join()
+  if (!names.has(key)) names.set(key, api.GameNames(locales).catch((e) => { names.delete(key); throw e }))
+  return names.get(key)!
+}
 
 export type EventTools = { /** The GUIs of the library, to open one that is not in the mod yet. */ library: MadeGui[]; /** Puts it in the mod and returns its element. */ onAddGui: (id: string, name: string) => Promise<string | null>; /** Makes a new one for this event. */ onNewGui: (then: (element: string) => void) => void; /** Stored numbers in use, to choose from. */ numbers: string[]; /** The events this element handles in code. */ code: ModSpot[]; /** Puts an event's method in the creator's class and opens it. */ onWrite: (on: string) => void; onOpenCode: (at: ModSpot) => void }
 

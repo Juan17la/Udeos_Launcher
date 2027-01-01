@@ -3,7 +3,7 @@ import type { Screen } from '../state'
 /* The launcher's two sides. Which one is open follows from the page on stage, so Back
  * crosses from one to the other by itself; only the last page of each is kept. */
 
-export const PAGES = { play: ['dashboard', 'servers', 'skins', 'search'], develop: ['development', 'models', 'guis', 'mods'] } as const
+export const PAGES = { play: ['dashboard', 'servers', 'skins', 'search'], /** Mods first, then what they are made of; texture packs stand alone. */ develop: ['mods', 'models', 'guis', 'development'] } as const
 export type Mode = keyof typeof PAGES
 export type Page = (typeof PAGES)[Mode][number]
 /** Where a profile was: the mode, and the last page of each. */

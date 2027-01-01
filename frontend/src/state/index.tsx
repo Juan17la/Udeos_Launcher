@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react'
 import { scroller } from '../utils/scroll'
-import { DICTS, Language } from '../i18n'
+import { DICTS, Language, systemLanguage } from '../i18n'
 import type { Dict } from '../i18n/en'
 import { api, inWails, on } from '../api/bridge'
 import type { AIIntent, CustomColors, Instance, Profile, ProjectType, SearchResult, Server, SkinLibrary } from '../api/types'
@@ -94,7 +94,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [theme, setThemeState] = useState<Theme>('light')
   const [colors, setColorsState] = useState<CustomColors>(DEFAULT_COLORS)
-  const [language, setLanguageState] = useState<Language>('en')
+  const [language, setLanguageState] = useState<Language>(systemLanguage)
   // The screen on stage plus where the player came from (newest last), so
   // Back lands exactly where they were: an instance's page, or Addons with
   // its instance lock. Login and the dashboard are roots: nothing behind
@@ -149,8 +149,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api.GetProfile().then(async (st) => {
       setThemeState(st.profile.theme); setColorsState(st.profile.colors ?? DEFAULT_COLORS)
-      setLanguageState(st.profile.language)
       if (st.exists) {
+        setLanguageState(st.profile.language)
         setProfile(st.profile)
         await refreshInstances()
         resume(st.profile.nickname)

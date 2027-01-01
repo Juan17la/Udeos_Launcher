@@ -9,7 +9,7 @@ import type { Server } from '../../api/types'
 
 /** A line's colour: the launcher's own notes, typed commands, warnings, errors. */
 function tone(line: string) {
-  if (line.startsWith('[Udeos]')) return 'text-primary font-bold'
+  if (line.startsWith('[Udeos]')) return 'text-primary-hover font-bold'
   if (line.startsWith('> ')) return 'font-bold'
   if (/\/(ERROR|FATAL)\]|Exception/.test(line)) return 'text-error-soft'
   if (/\/WARN\]/.test(line)) return 'text-muted'

@@ -39,6 +39,8 @@ derived with contrast checked) use the same tokens with other values.
   all metadata (version, loader, category, model). The version is Geist Mono.
   `bg-green-soft` only for a live state (In use),
   `bg-gold-soft` only for working or not final (beta).
+- **Not finished is not wrong.** What was just added and still lacks something has a gold mark and
+  one primary button that gives it; red waits until the player tries to build.
 - **Selected.** The `selected` utility (accent tint plus a 2px accent line) marks
   the picked item in every set: filter chips, icon cells, profile and
   modpack rows, theme cards, the current page; `panel-selected` does it on a

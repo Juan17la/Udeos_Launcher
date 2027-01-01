@@ -443,7 +443,7 @@ Alternative flows
 Main flow
 
 1. The player presses Develop in the Play | Develop switch.
-2. The sidebar changes to Texture packs, Models, GUIs and Mods.
+2. The sidebar changes to Mods, Models, GUIs and Texture packs.
 3. The system opens the page last used in that mode.
 
 Alternative flows

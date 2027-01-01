@@ -19,7 +19,7 @@ The buttons under the list add them.
 | Item | Paint a picture, use an image or one of Minecraft's, or choose a 3D model. More options has food, fuel and durability |
 | Mob | Choose a mob from Models, and say [what it is like](#mobs) |
 | GUI | Choose one of your [GUIs](guis.md), or make a new one. Then say what its buttons do |
-| Recipe | Click a place in the grid and choose an item. Right-click empties it |
+| Recipe | Click a place in the grid and choose an item. Right-click empties it. A place can also take **any of a kind**, such as any planks. What a furnace cooks can be cooked in a blast furnace, a smoker or a campfire too |
 
 **Paint**, in an item, starts from the picture it has. One of Minecraft's stays as it is until you
 paint on it. If you had painted one of your own before, it is still there, hidden, in Layers:
@@ -48,7 +48,8 @@ point up or down.
 trapdoor, button and pressure plate. Tick the ones you want and press Make: each is a block of its
 own with the picture of this one, and with its recipe if you like. They work like Minecraft's: they
 open, join other walls and fences, and can have water in them. When you change the picture of the
-block, they change too. A door cannot store items or numbers.
+block, they change too. Their hardness, sound and tool start like the block's, and from then on each
+has its own. A door cannot store items or numbers. Only a block of one space can have them.
 
 **In the ground**, in a block, makes it appear in the world like an ore. Choose the Overworld,
 the Nether or the End, how many groups there are, how big they are and between which heights.
@@ -62,7 +63,8 @@ with Fortune, the block itself with Silk Touch, and experience, like Minecraft's
 **More options** has the light, how well it stands explosions, and whether it falls like sand, is
 slippery like ice or can have water in it. A block that falls cannot store items or numbers.
 
-A red mark in the list means something is still missing. Open it to read what.
+A yellow mark in the list means it still needs how it looks, or its recipe. It turns red if you try
+to build without it, like anything else that has to be fixed first. Open it to read what.
 
 Everything saves itself. When you change a model in Models, your mod gets the new one
 the next time you build it. A block larger than one space is placed, turned and broken
@@ -102,7 +104,7 @@ a sentence: *When right-clicked, if holding Ruby Key: open Press, then play Anvi
 
 | Part | What it is |
 |------|------------|
-| When | What happens: a right-click, somebody steps on it, redstone, every so often… |
+| When | What happens: a right-click, somebody steps on it (or goes through it, when nothing of it is solid), redstone, every so often… |
 | Only if | Conditions, if you want: holding an item, sneaking, by chance… All must be true. Tick **is not true** to turn one around |
 | Do | One or more actions, in order. The arrow moves one up. **Wait** leaves time before the next |
 
@@ -149,7 +151,8 @@ has the mistake.
 
 Press **Export**, check the name, version, author and licence, and the `.jar` is in your
 Downloads folder. Whoever uses it needs Fabric and Fabric API for Minecraft 26.3. You
-can also add it straight to one of your own Fabric 26.3 instances. If you have none,
+can also add it straight to one of your own Fabric 26.3 instances: if it does not have Fabric API,
+the launcher downloads it too. If you have none,
 **New Instance** opens the form to make one.
 
 ## Use your own code

@@ -1,6 +1,7 @@
 package PACKAGE.event;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -352,12 +353,15 @@ public final class Event {
 		return all;
 	}
 
-	/** The game tells a block every tick that somebody is on it. This is true only for the first. */
-	private static final Map<Entity, long[]> STEPS = new WeakHashMap<>();
+	/** When each was last told to be on or in a block. It can be in several at once. */
+	private static final Map<Entity, Map<BlockPos, Long>> STEPS = new WeakHashMap<>();
 
+	/** The game tells a block every tick that somebody is on it. This is true only for the first, and never for an item: one that a step drops would be the next step. */
 	public static boolean firstStep(Entity entity, BlockPos pos) {
+		if (!(entity instanceof LivingEntity)) return false;
 		long now = entity.level().getGameTime();
-		long[] last = STEPS.put(entity, new long[] {pos.asLong(), now});
-		return last == null || last[0] != pos.asLong() || now - last[1] > 2;
+		Map<BlockPos, Long> on = STEPS.computeIfAbsent(entity, e -> new HashMap<>());
+		on.values().removeIf(last -> now - last > 2);
+		return on.put(pos.immutable(), now) == null;
 	}
 }

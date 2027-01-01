@@ -58,7 +58,7 @@ export type GameLook = { font: (color: string) => Letters | null; sprites: Recor
 let look: Promise<GameLook> | null = null
 const SAMPLES = ['diamond', 'iron_ingot', 'apple', 'coal', 'redstone', 'emerald', 'bread', 'gold_ingot', 'stick']
 async function loadLook(): Promise<GameLook> {
-  await api.GameItems().catch(() => []) // the pictures are in the game's jar, which this makes sure of
+  await api.GameItems([]).catch(() => []) // the pictures are in the game's jar, which this makes sure of
   const image = (path: string) => { const src = gameTextureURL(`assets/minecraft/textures/${path}.png`); return src ? loadImg(src).catch(() => null) : Promise.resolve(null) }
   const [ascii, button, button_highlighted, text_field, ...items] = await Promise.all([gameTextureURL('assets/minecraft/textures/font/ascii.png') ? readPicture(gameTextureURL('assets/minecraft/textures/font/ascii.png')).catch(() => null) : null, ...['button', 'button_highlighted', 'text_field'].map((n) => image(`gui/sprites/widget/${n}`)), ...SAMPLES.map((n) => image(`item/${n}`))])
   const fonts = new Map<string, Letters>()

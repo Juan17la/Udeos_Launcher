@@ -92,7 +92,7 @@ button, the pages of the open mode, then Activity and the account menu.
 | Mode | Pages |
 |---|---|
 | Play | Instances, Servers, Skins, Addons |
-| Develop | Texture packs, Models, GUIs, Mods |
+| Develop | Mods, Models, GUIs, Texture packs |
 
 The mode follows from the screen (`modeOf` in `utils/modes.ts`), so Back crosses
 from one mode to the other by itself. The switch opens the last page used in the

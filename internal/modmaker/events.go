@@ -547,8 +547,15 @@ func (g *generator) blockEvents(e Element, large bool) (imports []string, body s
 		method(methods["block"]["attack"], "", server("", "player", "null"), whenAll(events, "attack", in, ""), "")
 	}
 	if has(events, "step") {
-		imports = append(imports, mc+"world.entity.Entity", mc+"world.entity.player.Player")
-		method(methods["block"]["step"], "\t\tsuper.stepOn(level, pos, state, entity);\n",
+		imports = append(imports, mc+"world.entity.player.Player")
+		sign := g.s.methodsOf(g.m.ID, e)["step"]
+		name, types, args := signature(sign)
+		for _, t := range types {
+			if packages[t] != "" {
+				imports = append(imports, packages[t]+"."+t)
+			}
+		}
+		method(sign, "\t\tsuper."+name+"("+strings.Join(args, ", ")+");\n",
 			server(" && Event.firstStep(entity, "+pos+")", "entity instanceof Player player ? player : null", "entity"), whenAll(events, "step", in, ""), "")
 	}
 	if has(events, "placed") {
@@ -580,7 +587,7 @@ func (g *generator) blockEvents(e Element, large bool) (imports []string, body s
 		made = "state.getValue(PART) == 0 ? " + made + " : null"
 	}
 	// One that takes the place of another block with a memory goes on with it: the game keeps the block entity.
-	body += "\n\t@Override\n\tprotected boolean shouldChangedStateKeepBlockEntity(BlockState old) {\n\t\treturn ModBlocks.MEMORY.isValid(old);\n\t}\n"
+	body += "\n\t@Override\n\tprotected boolean shouldChangedStateKeepBlockEntity(BlockState old) {\n\t\treturn ModBlocks." + g.memory() + ".isValid(old);\n\t}\n"
 	imports = append(imports, pkg+".ModBlocks")
 	if screens := g.opens(e); len(screens) > 0 {
 		var names []string
@@ -771,6 +778,15 @@ func (g *generator) word(key, text string, numbers bool) {
 	g.nameAs(key, map[string]string{"en_us": text})
 }
 
+// memory is the constant of ModBlocks that gives blocks a memory. Mods from before that ID was refused can have a block whose
+// constant that is: then this one is in small letters, as no block's is.
+func (g *generator) memory() string {
+	if slices.ContainsFunc(g.all, func(e Element) bool { return e.Kind == "block" && e.ID == "memory" }) {
+		return "memory"
+	}
+	return "MEMORY"
+}
+
 // eventClasses adds the classes that run events and GUIs, when the mod has any, or code that may use them.
 func (g *generator) eventClasses() bool {
 	if !g.code.any() && !slices.ContainsFunc(g.all, func(e Element) bool { return e.Kind == "gui" || len(e.live()) > 0 }) {
@@ -780,7 +796,7 @@ func (g *generator) eventClasses() bool {
 		entries, _ := templates.ReadDir("project/" + dir)
 		for _, f := range entries {
 			raw := strings.ReplaceAll(string(template(dir+"/"+f.Name())), "PACKAGE", g.m.Package)
-			g.files[javaPath(g.m.Package+"."+dir, strings.TrimSuffix(f.Name(), ".java.txt"))] = []byte(strings.ReplaceAll(raw, "MODID", g.m.ModID))
+			g.files[javaPath(g.m.Package+"."+dir, strings.TrimSuffix(f.Name(), ".java.txt"))] = []byte(strings.NewReplacer("MODID", g.m.ModID, "ModBlocks.MEMORY", "ModBlocks."+g.memory()).Replace(raw))
 		}
 	}
 	return true

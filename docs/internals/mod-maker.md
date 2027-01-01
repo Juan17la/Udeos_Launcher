@@ -37,10 +37,15 @@ class in `src/main` only while it is still as it was made.
 generated file uses it: names of the mod are written as `Identifier.parse("ruby_mod:…")`, and it writes
 in full what it needs from the others. Only the few names its own file always has get `Main` after them
 (`mainClass`). An element cannot take an ID the launcher uses itself: a block `large` or `memory`, a GUI
-`all` (`reserved` in `store.go`), a mob `mod` or `mob`, an item `block`.
+`all` (`reserved` in `store.go`), a mob `mod` or `mob`, an item `block`. Mods from before that can have a block `memory`;
+in those the launcher's own `ModBlocks.MEMORY` is called `memory` (`generator.memory`).
+
+A file beside an element's own, such as the post of a fence, goes in a folder with the element's name
+(`models/block/x_fence/post.json`): no ID has a `/`, and there can be a block `x_fence_post`. The parts of a large block
+go beside it (`sofa_1_0_0`) unless another element has that name (`beside`).
 
 `ModBlocks`, `ModItems` and `ModTabs` register everything. `Boxes` turns the models'
-solid boxes into shapes, one per direction.
+solid boxes into shapes, one per direction. `Colors` finds the game's map color nearest to the average of a block's top.
 
 **Direction.** `facings` in `check.go` has the Java for each way of pointing, and `turnsOf`
 in `generate.go` how the model turns for each state. They follow the game's own blocks:
@@ -55,16 +60,23 @@ Its item shows all the parts together, brought down to the size of one block. An
 through `placeAt`: every part, or nothing when one has no room.
 
 **See-through blocks.** A full cube painted with gaps, or see-through, extends what the game's glass is
-(`TransparentBlock`): the sides between two are not drawn and skylight goes straight through. With one of
-the game's pictures on it only the first is done, because the launcher does not look whether that has
-gaps (`cubeClass`). Any other shape is an ordinary block with `noOcclusion`.
+(`TransparentBlock`): the sides between two are not drawn and skylight goes straight through. The game's own pictures are
+looked at in its client jar (`picture`), which the launcher has since somebody chose one. A project that is built where the
+jar is not there yet gets only the first of the two for them (`cubeClass`), and no map color. Any other shape is an
+ordinary block with `noOcclusion`.
 
 **Stairs and the like** (`shapes.go`) are blocks with a `shape` and the block they are made `of`
 instead of a model. Their class extends the game's (`StairBlock`, `DoorBlock`…), and their models
 only name the game's own as `parent`, with the block's sides as textures. Those want a whole
 picture for each side, so a painted block's are cut out of its sheet into `textures/block/<of>/`.
+Only stairs and slabs have a picture for the top and the bottom; the rest has the block's north side everywhere.
 `TestShapesAreLikeTheGames` compares the states with the game's files. The launcher draws them from
-`utils/shapes.ts`, which also has the recipes.
+`utils/shapes.ts`, which takes the same sides and also has the recipes. Two slabs of a block that is not a full cube
+have a model of their own.
+
+In the game every fence gate is for axes and every wall for pickaxes: its lists of those, which ours have to be in, are
+part of `mineable/axe` and `mineable/pickaxe`. Ours made for another tool are taken out again with `fabric:remove`, which
+Fabric API reads in tag files.
 
 **Ores** (`ore.go`) are two data files, `worldgen/feature` and `worldgen/placed_feature`, and a
 line in `ModBlocks.register()` that adds them to every biome of a dimension. One block takes
@@ -73,6 +85,9 @@ experience in `spawnAfterBreak`, as in the game's `DropExperienceBlock`. The gam
 their block entity, so they have no memory until something happens to them. An ore with *Every so often* is refused
 (`oreTimer`): with the usual amount there are about 27,000 in the parts of the world that run around one player, and each
 would be run twenty times a second and saved.
+
+**Recipes** each come with an advancement that nobody sees (`unlock`), which is how the game puts one in the recipe book:
+when the player gets something of this mod that it needs or, if it needs none, any of what it needs.
 
 Things of 26.3 worth knowing: burning times are data files (`context_int_provider`), and
 a block's model can only use textures of the `block/` folder, an item's only one folder at
@@ -113,6 +128,8 @@ looks when worn is one of the game's pictures, which can be tinted, or `pictures
 
 `code.go` finds what was written by hand. The table `methods` says which of the game's
 methods each event is; the generator writes those same methods, so the two cannot differ.
+*Somebody steps on it* has two: nobody stands on a block with nothing solid, a pressure plate or a button, so the game
+calls `entityInside` for those and never `stepOn` (`methodsOf`).
 
 **Finding it.** Comments and texts are blanked out of the creator's class, and a method
 right inside it with the name and types of the table makes its event **Custom**. A
@@ -132,6 +149,24 @@ differs, or one it did not write, is reported as a problem (`changed`) and nothi
 built until the creator keeps or restores it. Kept files are left alone from then on, and
 lock their element. Line ends do not count, since Git may change them. Without
 `generated.json` everything is written anew.
+
+**What may not change.** A kept class stays as the version that wrote it left it, while the files it uses are written by
+the version of now. The same goes for code in `src/main`. So these are only ever added to, and a change in what one does
+is a change in mods that somebody has:
+
+| Class | What others count on |
+|-------|------|
+| `Boxes` | `shapes(String...)` and the text of a box; `turns`; the order of the result: space, then south, west, north, east (the game's `get2DDataValue`, which older classes use as it is), then down and up (`at`) |
+| `LargeBlock` | `FACING`, `part()`, `spaces()`, `facingFor()`, `turns()`, `firstOf()`, `powered()`, `placeAt()`, and that its constructor sets the first state |
+| `EventBlock` | `everyTick`, `barFull`, `guis`, `placeAt`, each with a body, so a class without one still compiles |
+| `Event`, `Memory`, `Gui` | Every public method and field, with its types. The code people write is mostly these |
+| `ModBlocks`, `ModItems`, `ModMobs`, `ModGuis` | The constants, `ModBlocks.MEMORY` too, and the main class's `MOD_ID` and `id()` |
+| `Colors` | `nearest(int)` |
+
+What is saved in worlds may not change either: the names of states (`facing`, `axis`, `part`, `waterlogged`), and what
+`Memory` writes. While a mod has a kept file, `Boxes` and `Colors` are always written. The other way round, a class of the
+launcher's that somebody keeps lacks what is added later; then the build says so, and restoring the file is the way out.
+`testdata/old_chair.java.txt` is a class of the first version, which `TestSampleModBuilds` keeps and tries.
 
 The editor looks again when the window gets the focus and before a build. Editors are
 found in `internal/sysopen/editor.go`. A mod that is not trusted is not opened in one,
@@ -158,6 +193,11 @@ An instance of its own (`Instance.TestMod`) with Fabric, Fabric API from Modrint
 built jar. The flat world is built once by Minecraft's own server, like the
 [texture packs'](texture-packs.md), and copied. A small datapack in that world, never in
 the mod, puts the blocks and items into the player's inventory once per test.
+
+Adding an exported mod to one of the player's instances is `AddMod` and then `AddFabricAPI`, which
+`TestMod` uses too: it looks for Fabric API inside the jars of `mods/`, whoever put it there, and
+installs it when it is missing. Without a connection the mod is added all the same, and the
+notice says what is left to do.
 
 ## Tests
 

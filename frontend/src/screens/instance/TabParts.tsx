@@ -49,8 +49,8 @@ export function Toolbar({ id, kind, onPick, modrinth, children }: { id: string; 
           <Button variant="idle" size="sm" onClick={() => go({ name: 'ai', instanceId: id })}><Sparkles size={13} /> {t.ai.ask}</Button>
         </>
       ) : <Button variant="secondary" size="sm" onClick={onPick}><span className="flex text-primary-hover"><Plus size={13} /></span> {t.instance.add[kind]}</Button>}
-      <span className="flex-1" />
-      {children}
+      {/* Together, so a narrow page takes all of them to the next line, never one alone. */}
+      <span className="ml-auto flex items-center gap-2">{children}</span>
     </div>
   )
 }

@@ -39,10 +39,10 @@ func (a *App) DeleteGui(id string) error { return a.launcher.Guis.Delete(id) }
 func (a *App) ModGui(mod, id string) (guis.GUI, error) { return a.launcher.Mods.Gui(mod, id) }
 
 // GameNames are the game's mobs and effects, for events.
-func (a *App) GameNames() (texpack.Names, error) {
+func (a *App) GameNames(locales []string) (texpack.Names, error) {
 	j, err := a.modelJar()
 	if err != nil {
 		return texpack.Names{}, err
 	}
-	return j.Names(), nil
+	return j.Names(a.gameWords(locales)...), nil
 }

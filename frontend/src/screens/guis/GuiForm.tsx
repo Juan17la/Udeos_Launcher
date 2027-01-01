@@ -13,10 +13,10 @@ import type { MadeGui } from '../../api/types'
 import { workOf } from './work'
 
 /** The form of a new GUI or, with `gui`, its name. */
-export default function GuiForm({ gui, onClose, onDone }: { gui?: MadeGui; onClose: () => void; onDone: (id: string, name: string) => void }) {
+export default function GuiForm({ gui, called, onClose, onDone }: { gui?: MadeGui; /** The name it starts with: that of what it is for. */ called?: string; onClose: () => void; onDone: (id: string, name: string) => void }) {
   const { t } = useApp()
   const f = t.guis.form
-  const [name, setName] = useState(gui?.name ?? f.defaultName), [slots, setSlots] = useState(true), [from, setFrom] = useState<Template>('chest')
+  const [name, setName] = useState(gui?.name ?? called?.slice(0, 48) ?? f.defaultName), [slots, setSlots] = useState(true), [from, setFrom] = useState<Template>('chest')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submit = async () => {

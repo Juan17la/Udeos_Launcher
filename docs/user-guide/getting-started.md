@@ -26,7 +26,7 @@ The welcome screen asks one thing at a time:
 
 1. Your nickname. This is the name other players see in game. It must be 3 to
    16 characters: letters, numbers and underscores.
-2. Your language: English or Spanish.
+2. Your language: English or Spanish. It starts in your computer's.
 3. Your theme: Dark, Light or Custom (pick your own colours). You also accept
    the privacy agreement here.
 
@@ -64,9 +64,9 @@ The switch at the top of the sidebar has two sides. Play is for playing:
 | Skins | Your skin library and editor. See [Skins](skins.md). |
 | Addons | Mods, datapacks, resource packs, shaders and modpacks from Modrinth. See [Addons](addons.md). |
 
-Develop is for making your own things: [texture packs](texture-packs.md),
-[3D models](models.md), [GUIs](guis.md) and [mods](mods.md). The launcher opens where you
-left it.
+Develop is for making your own things: [mods](mods.md), the [3D models](models.md) and
+[GUIs](guis.md) you put in them, and [texture packs](texture-packs.md). The launcher opens
+where you left it.
 
 The Activity button in the sidebar shows everything that is running in
 the background: downloads, installs and new servers being prepared.

@@ -73,13 +73,40 @@ public class SampleTest {
 
 	@GameTest
 	public void shapes(GameTestHelper h) {
-		BlockState wire = ModBlocks.WIRE.defaultBlockState(), chair = ModBlocks.CHAIR.defaultBlockState().setValue(com._new.ruby_mod.block.ChairBlockBase.FACING, Direction.EAST);
+		BlockState wire = ModBlocks.WIRE.defaultBlockState();
 		h.assertTrue(wire.getCollisionShape(h.getLevel(), BlockPos.ZERO).isEmpty(), "the wire can be walked through");
 		h.assertTrue(!wire.getShape(h.getLevel(), BlockPos.ZERO).isEmpty(), "and still be pointed at");
-		// Facing north the back is at the south, so facing east it is at the west. max takes z before x.
-		h.assertTrue(chair.getCollisionShape(h.getLevel(), BlockPos.ZERO).max(Direction.Axis.Y, 0.5, 0.1) == 1.0, "back at the west");
-		h.assertTrue(chair.getCollisionShape(h.getLevel(), BlockPos.ZERO).max(Direction.Axis.Y, 0.5, 0.9) == 0.5, "seat at the east");
+		// Facing north the back is at the south, and so on. The old one's class was written by an earlier version, changed by hand and kept.
+		for (var chair : new net.minecraft.world.level.block.Block[] {ModBlocks.CHAIR, ModBlocks.OLD_CHAIR}) for (Direction way : Direction.Plane.HORIZONTAL) {
+			BlockState state = chair.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, way);
+			double x = way.getStepX() * 0.4, z = way.getStepZ() * 0.4;
+			var solid = state.getCollisionShape(h.getLevel(), BlockPos.ZERO);
+			h.assertTrue(solid.max(Direction.Axis.Y, 0.5 - z, 0.5 - x) == 1 && solid.max(Direction.Axis.Y, 0.5 + z, 0.5 + x) == 0.5, state + " is solid at " + solid.toAabbs()); // max takes z before x
+		}
 		h.succeed();
+	}
+
+	/** Who steps on a block is seen by one that nobody can stand on too, and once, also by two at a time. What they drop is nobody. */
+	@GameTest(maxTicks = 100)
+	public void stepsAreSeenWhereNobodyStands(GameTestHelper h) {
+		for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) h.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+		BlockPos plate = new BlockPos(3, 2, 2), rug = plate.south();
+		h.setBlock(plate, ModBlocks.SHAPE_PLATE);
+		h.setBlock(rug, ModBlocks.RUG);
+		var stick = net.minecraft.world.item.Items.STICK;
+		var pig = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new Vec3(3.5, 2, 3)); // on both
+		h.runAfterDelay(20, () -> {
+			h.assertItemEntityCountIs(stick, plate, 6, 2);
+			h.assertTrue(is(h.getBlockState(plate), "powered", true), "the plate still feels it");
+			pig.discard();
+		});
+		h.runAfterDelay(30, () -> {
+			h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new Vec3(3.5, 2, 3.7));
+		});
+		h.runAfterDelay(50, () -> {
+			h.assertItemEntityCountIs(stick, plate, 6, 3);
+			h.succeed();
+		});
 	}
 
 	/** Places a block as a player who looks that way and clicks that side, and checks that what is solid of it is where the block should point. */
@@ -233,12 +260,19 @@ public class SampleTest {
 			for (BlockState state : block.getStateDefinition().getPossibleStates()) {
 				for (Direction side : Direction.values()) h.assertTrue(state.skipRendering(block.defaultBlockState(), side) == like, state + " next to another, " + side);
 				h.assertTrue(!state.skipRendering(glass, Direction.UP), state + " next to glass");
-				if (like && !id.getPath().equals("glass_game")) // the launcher cannot see whether the game's pictures have gaps
+				if (like)
 					h.assertTrue(state.propagatesSkylightDown() && state.getLightDampening() == glass.getLightDampening() && state.getShadeBrightness(h.getLevel(), BlockPos.ZERO) == glass.getShadeBrightness(h.getLevel(), BlockPos.ZERO), state + " in the light");
-				h.assertTrue(state.canOcclude() == (block == ModBlocks.RUBY_BLOCK || block == ModBlocks.MACHINE || block == ModBlocks.EVERY || block == ModBlocks.POWDER || id.getPath().endsWith("_ore")), state + " hides what is behind it");
+				h.assertTrue(state.canOcclude() == (block == ModBlocks.RUBY_BLOCK || block == ModBlocks.MACHINE || block == ModBlocks.EVERY || block == ModBlocks.POWDER || block == ModBlocks.OAK || id.getPath().endsWith("_ore")), state + " hides what is behind it");
 			}
 		}
 		h.assertTrue(found == 9, "found " + found);
+		// One with a picture of the game's keeps the light out like the game's own, and so does what is made of it.
+		java.util.Map.of(ModBlocks.OAK, Blocks.OAK_PLANKS, ModBlocks.SHAPE_OAK_SLAB, Blocks.OAK_SLAB, ModBlocks.SHAPE_OAK_STAIRS, Blocks.OAK_STAIRS).forEach((ours, theirs) -> {
+			BlockState a = ours.defaultBlockState(), b = theirs.defaultBlockState();
+			h.assertTrue(a.canOcclude() == b.canOcclude() && a.getLightDampening() == b.getLightDampening() && a.propagatesSkylightDown() == b.propagatesSkylightDown(), a + " in the light");
+			h.assertTrue(ours.defaultMapColor() == theirs.defaultMapColor(), a + " on a map is " + Integer.toHexString(ours.defaultMapColor().col));
+		});
+		h.assertTrue(ModBlocks.RUBY_BLOCK.defaultMapColor() == net.minecraft.world.level.material.MapColor.CRIMSON_NYLIUM, "a red one on a map");
 		var axis = net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
 		BlockPos pos = h.absolutePos(POS);
 		BlockState pillar = ModBlocks.GLASS_PILLAR.getStateForPlacement(new BlockPlaceContext(h.makeMockPlayer(GameType.CREATIVE), InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.GLASS_PILLAR), new BlockHitResult(Vec3.atCenterOf(pos), Direction.EAST, pos, false)));
@@ -320,6 +354,14 @@ public class SampleTest {
 			h.assertTrue(player.getInventory().countItem(net.minecraft.world.item.Items.APPLE) == ++apples, "and the event ran: " + h.getBlockState(at));
 		}
 		h.assertTrue(is(h.getBlockState(door.above()), "open", true), "both halves");
+		// The blast resistance that was chosen, and only the tool that was chosen, although the game has all gates in the axe's list and all walls in the pickaxe's.
+		for (var block : BuiltInRegistries.BLOCK) if (BuiltInRegistries.BLOCK.getKey(block).toString().matches("ruby_mod:shape_[a-z]+")) h.assertTrue(block.getExplosionResistance() == 9, block + " has " + block.getExplosionResistance());
+		var axe = net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE;
+		var pick = net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE;
+		BlockState stone = ModBlocks.SHAPE_OAK_GATE.defaultBlockState(), wood = ModBlocks.SHAPE_GATE.defaultBlockState(), wall = ModBlocks.SHAPE_WALL.defaultBlockState();
+		h.assertTrue(!stone.is(axe) && stone.is(pick) && stone.is(net.minecraft.tags.BlockTags.FENCE_GATES) && wood.is(axe) && !wood.is(pick), "a gate for pickaxes and one for axes");
+		h.assertTrue(!wall.is(axe) && !wall.is(pick) && wall.is(net.minecraft.tags.BlockTags.WALLS), "a wall for no tool");
+		h.assertTrue(Blocks.OAK_FENCE_GATE.defaultBlockState().is(axe) && Blocks.COBBLESTONE_WALL.defaultBlockState().is(pick), "the game's own are as they were");
 		// A pressure plate feels what is on it, and stairs turn to the player.
 		h.setBlock(new BlockPos(3, 2, 6), ModBlocks.SHAPE_PLATE);
 		h.spawn(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(3, 2, 6)).setNoAi(true);
@@ -690,7 +732,29 @@ public class SampleTest {
 	public void everythingIsThere(GameTestHelper h) {
 		h.assertTrue(BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(RubyMod.id("tab")), "tab");
 		var recipes = h.getLevel().getServer().getRecipeManager().getRecipes().stream().filter(r -> r.id().identifier().getNamespace().equals("ruby_mod")).count();
-		h.assertTrue(recipes == 4, "recipes: " + recipes);
+		h.assertTrue(recipes == 8 + GROUPS, "recipes: " + recipes);
+		// The recipe book has one once its player has something of it, as with the game's own.
+		var player = h.makeMockServerPlayerInLevel();
+		java.util.function.Predicate<String> knows = name -> player.getRecipeBook().contains(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE, RubyMod.id(name)));
+		player.getInventory().setItem(9, new ItemStack(net.minecraft.world.item.Items.STICK));
+		player.inventoryMenu.broadcastChanges();
+		h.assertTrue(!knows.test("block_from_rubies") && !knows.test("melted"), "a stick says nothing about rubies");
+		player.getInventory().setItem(10, new ItemStack(ModItems.RUBY));
+		player.getInventory().setItem(11, new ItemStack(net.minecraft.world.item.Items.APPLE));
+		player.getInventory().setItem(12, new ItemStack(net.minecraft.world.item.Items.CHERRY_LOG));
+		player.inventoryMenu.broadcastChanges();
+		for (String name : new String[] {"block_from_rubies", "melted", "melted/blasting", "any_wood", "any_logs"}) h.assertTrue(knows.test(name), "the book has " + name);
+		h.assertTrue(!knows.test("rubies"), "nobody has a block yet");
+		long hidden = h.getLevel().getServer().getAdvancements().getAllAdvancements().stream().filter(a -> a.id().getNamespace().equals("ruby_mod")).count();
+		h.assertTrue(hidden == 5 + GROUPS, "one for each recipe: " + hidden);
+		// Any wood will do, and what a furnace cooks the others do too.
+		var manager = h.getLevel().getServer().getRecipeManager();
+		var wood = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(new ItemStack(net.minecraft.world.item.Items.CHERRY_PLANKS), new ItemStack(net.minecraft.world.item.Items.CRIMSON_STEM)));
+		h.assertTrue(manager.getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, wood, h.getLevel()).get().value().assemble(wood).is(ModItems.HAMMER), "cherry planks and a crimson stem");
+		var apple = new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(net.minecraft.world.item.Items.APPLE));
+		h.assertTrue(manager.getRecipeFor(net.minecraft.world.item.crafting.RecipeType.BLASTING, apple, h.getLevel()).get().value().cookingTime() == 200, "blast furnace");
+		h.assertTrue(manager.getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMOKING, apple, h.getLevel()).get().value().cookingTime() == 200, "smoker");
+		h.assertTrue(manager.getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CAMPFIRE_COOKING, apple, h.getLevel()).get().value().cookingTime() == 600, "campfire");
 		h.succeed();
 	}
 }
@@ -806,6 +870,13 @@ func named(t *testing.T, s *Store, sample Mod, id string) string {
 			t.Fatal(err)
 		}
 	}
+	if id == "memory" { // a block could be called that once
+		i := slices.IndexFunc(all, func(e Element) bool { return e.ID == "ruby_block" })
+		all[i].ID, all[i].Drop = id, Drop{What: "self", Min: 1, Max: 1}
+		if err := writeJSON(s.elementFile(m.ID, id), all[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
 	generate(t, s, m)
 	return s.Dir(m.ID)
 }
@@ -829,7 +900,25 @@ func TestSampleModBuilds(t *testing.T) {
 	}
 	java = loader.ConsoleJava(java)
 	defer b.Stop()
-	s, m := sample(t, t.TempDir())
+	home := t.TempDir()
+	s, m := sample(t, home)
+	// One whose class an earlier version wrote, and somebody changed and kept.
+	all, _ := s.Elements(m.ID)
+	old := all[slices.IndexFunc(all, func(e Element) bool { return e.ID == "chair" })]
+	if _, err := s.AddElement(m.ID, "block", "old_chair", "x"); err != nil {
+		t.Fatal(err)
+	}
+	old.ID = "old_chair"
+	if err := s.SaveElement(m.ID, old); err != nil {
+		t.Fatal(err)
+	}
+	generate(t, s, m)
+	kept, _ := os.ReadFile("testdata/old_chair.java.txt")
+	const keptAt = "src/generated/java/com/_new/ruby_mod/block/OldChairBlockBase.java"
+	write(t, filepath.Join(s.Dir(m.ID), keptAt), string(kept))
+	if err := s.KeepFile(m.ID, keptAt); err != nil {
+		t.Fatal(err)
+	}
 	var steps []string
 	run := func() Result {
 		t.Helper()
@@ -857,10 +946,17 @@ func TestSampleModBuilds(t *testing.T) {
 	}
 	_ = os.WriteFile(broken, good, 0o644)
 
+	// The game's own files, where the launcher has them.
+	game, err := os.ReadFile(filepath.Join(b.Home, "caches/fabric-loom", Minecraft, "minecraft-client.jar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, paths.FromRoot(home).ClientJar(Minecraft), string(game))
+
 	// Every event written in code too: each method compiles, and what was chosen in the launcher still runs.
-	all, _ := s.Elements(m.ID)
+	all, _ = s.Elements(m.ID)
 	for _, e := range all {
-		if e.Falls || e.Shape == "door" { // code can give a block a memory, which these cannot have
+		if e.Falls || e.Shape == "door" || e.ID == "old_chair" { // code can give a block a memory, which these cannot have
 			continue
 		}
 		for on := range happenings[e.Kind] {
@@ -880,7 +976,7 @@ func TestSampleModBuilds(t *testing.T) {
 	// The same project with the tests in it, in the game's test server.
 	gradle, _ := os.ReadFile(filepath.Join(dir, "build.gradle"))
 	_ = os.WriteFile(filepath.Join(dir, "build.gradle"), append(gradle, "\nloom.runs { gameTest { server(); property 'fabric-api.gametest'; runDir 'build/gametest' } }\ntasks.register('mobCheck', JavaExec) { classpath = sourceSets.main.runtimeClasspath; mainClass = 'com._new.ruby_mod.mob.MobCheck'; args "+quotedArgs(p)+" }\n"...), 0o644)
-	_ = os.WriteFile(filepath.Join(dir, "src/main/java/com/_new/ruby_mod/SampleTest.java"), []byte(strings.Replace(gameTests, "VOICES", strings.Join(voices, " "), 1)), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "src/main/java/com/_new/ruby_mod/SampleTest.java"), []byte(strings.NewReplacer("VOICES", strings.Join(voices, " "), "GROUPS", strconv.Itoa(len(groups))).Replace(gameTests)), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, "src/main/java/com/_new/ruby_mod/mob/MobCheck.java"), []byte(mobCheck), 0o644)
 	meta := filepath.Join(dir, "src/generated/resources/fabric.mod.json")
 	raw, _ := os.ReadFile(meta)
@@ -899,7 +995,7 @@ func TestSampleModBuilds(t *testing.T) {
 	if !strings.Contains(log, "DRAWN true") {
 		t.Error("the class that draws mobs does not pose them")
 	}
-	if err != nil || !strings.Contains(log, "All 25 required tests passed") {
+	if err != nil || !strings.Contains(log, "All 26 required tests passed") {
 		t.Fatalf("%v\n%s", err, tail(log, 20000))
 	}
 	for _, l := range strings.Split(log, "\n") {

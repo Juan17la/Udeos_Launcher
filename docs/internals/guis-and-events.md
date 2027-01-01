@@ -71,6 +71,9 @@ if (event.holding("ruby_mod:ruby_key")) {
 }
 ```
 
+**Somebody steps on it** is told by the game every tick, to each block somebody is on or in. `Event.firstStep` lets only the
+first through. It counts living things only: an item that a step drops would be the next step, without end.
+
 **Place a block** keeps where the old block pointed (`facing` or `axis`) when the new one can point
 there. Minecraft's doors, beds and tall plants are placed whole or, without room, not at all, like large blocks.
 

@@ -360,6 +360,10 @@ export function createMock() {
       if (!/\.jar$/i.test(path)) throw new Error('mods must be .jar files')
       const e = fileOf(path); (mods[id] ??= []).unshift(e); return e
     },
+    async AddFabricAPI(id: string) {
+      await sleep(600)
+      if (!(mods[id] ?? []).some((m) => m.name.startsWith('fabric-api'))) (mods[id] ??= []).unshift(fileOf('fabric-api-0.160.0+26.3.jar'))
+    },
     async PickMod(id: string) { await sleep(300); return backend.AddMod(id, '/home/player/sodium-fabric-0.5.8.jar') },
     async RemoveMod(id: string, name: string) { mods[id] = (mods[id] ?? []).filter((m) => m.name !== name); installed[id] = (installed[id] ?? []).filter((e) => e.file !== name) },
     async ListShaders(id: string) { return (shaders[id] ?? []).map((s) => ({ ...s })) },
@@ -734,7 +738,7 @@ export function createMock() {
     async DeleteGui(id: string) { guis.splice(guis.indexOf(guiOf(id)), 1) },
     async ModGui(_mod: string, id: string) { return structuredClone(guiOf(id)) },
     async GameNames() { return { mobs: ['Pig', 'Cow', 'Creeper', 'Zombie'].map((name) => ({ id: `minecraft:${name.toLowerCase()}`, name })), effects: ['Speed', 'Jump Boost', 'Glowing'].map((name) => ({ id: `minecraft:${name.toLowerCase().replace(' ', '_')}`, name })) } },
-    async GameItems(): Promise<GameItem[]> { await sleep(200); return Object.keys(ICONS).map((n) => ({ id: `minecraft:${n}`, name: n.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), texture: texturePath(n), block: texturePath(n).includes('/block/') })) },
+    async GameItems(locales: string[]): Promise<GameItem[]> { await sleep(200); return Object.keys(ICONS).map((n) => ({ n, en: n.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), es: locales.length ? ES_NAMES[n] : undefined })).map(({ n, en, es }) => ({ id: `minecraft:${n}`, name: es ?? en, also: es && en, texture: texturePath(n), block: texturePath(n).includes('/block/') })) },
     async TestMod(id: string): Promise<ModBuild> {
       const b = await mockBuild(id)
       if (b.jar) { const i = instances.find((x) => x.testMod === id) ?? await backend.CreateInstance(modOf(id).name, '26.3', 'Fabric', '0.20.1', 'diamond_pickaxe'); i.testMod = id; b.instanceId = i.id; Object.assign(modOf(id), { instanceId: i.id }) }
@@ -767,7 +771,7 @@ export function createMock() {
   ])
   async function mockBuild(id: string): Promise<ModBuild> {
     const m = modOf(id), none = { jar: '', problems: null, faults: null, message: '', log: '', instanceId: '', path: '' }, problems = modProblems(m)
-    if (problems.length) return { ...none, problems }
+    if (problems.some((p) => p.code !== 'notFood')) return { ...none, problems }
     canceled.delete(`mod:${id}`)
     for (const [step, n] of toolsReady ? [['compile', 3]] as const : [['tools', 10], ['game', 4], ['compile', 3]] as const) for (let i = 0; i < n; i++) { emit('mod:progress', { id, step, percent: step === 'tools' ? i * 10 : -1 }); await sleep(150); if (canceled.has(`mod:${id}`)) throw new Error('context canceled') }
     toolsReady = true
@@ -789,6 +793,8 @@ export function createMock() {
     packVersions.forEach((v) => { if (v.pack === pack) v.current = false })
     packVersions.unshift({ pack, id: packVersions.length + 1, label, kind, createdAt: new Date().toISOString(), textures: p.edited.length, changed: p.edited.slice(0, 5), current: true })
   }
+  /** Some of the game's names in Spanish; the real ones come from the game. */
+  const ES_NAMES: Record<string, string> = { diamond: 'Diamante', diamond_sword: 'Espada de diamante', stone: 'Piedra', oak_planks: 'Tablones de roble', cobblestone: 'Piedra labrada' }
   const GUI = 'assets/minecraft/textures/gui/container/crafting_table.png'
   function texturePath(name: string) { return `assets/minecraft/textures/${/block|planks|ore|bricks|stone$|log|dirt|sand|obsidian|bedrock|sponge|side|^ice/.test(name) ? 'block' : 'item'}/${name}.png` }
   async function gameTexture(path: string) {

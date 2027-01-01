@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"udeos/launcher/internal/models"
 	"udeos/launcher/internal/texpack"
 )
 
@@ -81,13 +82,34 @@ var methods = map[string]map[string]string{
 	},
 }
 
+// inside is what the game calls instead of stepOn for a block with nothing solid: nobody stands on one, only in it.
+const inside = "protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effects, boolean precise)"
+
+// methodsOf is the row of methods that an element has.
+func (s *Store) methodsOf(id string, e Element) map[string]string {
+	if e.Kind != "block" {
+		return methods[e.Kind]
+	}
+	solid := e.Shape != "plate" && e.Shape != "button"
+	if e.Shape == "" {
+		m, err := s.model(id, e.Model)
+		solid = err != nil || slices.ContainsFunc(m.Baked.Parts, func(p models.Part) bool { return len(p.Solid) > 0 })
+	}
+	if solid {
+		return methods["block"]
+	}
+	own := maps.Clone(methods["block"])
+	own["step"] = inside
+	return own
+}
+
 // packages is where the types in those methods are. Event is the mod's own.
 var packages = map[string]string{
 	"InteractionResult": "net.minecraft.world", "InteractionHand": "net.minecraft.world", "BlockState": "net.minecraft.world.level.block.state", "Level": "net.minecraft.world.level",
 	"BlockPos": "net.minecraft.core", "Player": "net.minecraft.world.entity.player", "BlockHitResult": "net.minecraft.world.phys", "ItemStack": "net.minecraft.world.item",
 	"Entity": "net.minecraft.world.entity", "LivingEntity": "net.minecraft.world.entity", "EquipmentSlot": "net.minecraft.world.entity", "Block": "net.minecraft.world.level.block",
 	"Orientation": "net.minecraft.world.level.redstone", "UseOnContext": "net.minecraft.world.item.context", "ServerLevel": "net.minecraft.server.level",
-	"DamageSource": "net.minecraft.world.damagesource",
+	"DamageSource": "net.minecraft.world.damagesource", "InsideBlockEffectApplier": "net.minecraft.world.entity",
 }
 
 // ── Reading Java ──
@@ -208,7 +230,7 @@ func signature(sign string) (name string, types, names []string) {
 }
 
 // handled finds the events a class handles in its own code: a method right in it, with the name and types of the game's.
-func handled(src, class, kind string) []Spot {
+func handled(src, class string, methods map[string]string) []Spot {
 	code := blank(src)
 	open, end := classBody(code, class)
 	if open < 0 {
@@ -232,8 +254,8 @@ func handled(src, class, kind string) []Spot {
 	for _, m := range methodRe.FindAllSubmatchIndex(top[open+1:], -1) {
 		name, at := string(top[open+1+m[2]:open+1+m[3]]), open+1+m[2]
 		types, _ := params(string(top[open+1+m[4] : open+1+m[5]]))
-		for _, on := range slices.Sorted(maps.Keys(methods[kind])) {
-			if n, t, _ := signature(methods[kind][on]); n != name || !slices.Equal(t, types) {
+		for _, on := range slices.Sorted(maps.Keys(methods)) {
+			if n, t, _ := signature(methods[on]); n != name || !slices.Equal(t, types) {
 				continue
 			}
 			from, to := braces(code, open+m[1]) // its own {, the last thing methodRe matched
@@ -249,7 +271,7 @@ func handled(src, class, kind string) []Spot {
 const yourCode = "\t// Your code goes here.\n"
 
 // withMethod puts the method of an event into a creator's class, and the imports it needs. It only adds: nothing that is there changes.
-func withMethod(src, class, pkg, kind, on string, large bool) (string, error) {
+func withMethod(src, class, pkg string, methods map[string]string, on string, large bool) (string, error) {
 	code := blank(src)
 	_, end := classBody(code, class)
 	if end < 0 {
@@ -259,7 +281,7 @@ func withMethod(src, class, pkg, kind, on string, large bool) (string, error) {
 	if strings.Contains(src, "\r\n") {
 		ends = func(text string) string { return strings.ReplaceAll(text, "\n", "\r\n") }
 	}
-	sign := methods[kind][on]
+	sign := methods[on]
 	name, _, args := signature(sign)
 
 	// The types it names. One whose name is taken by another is written in full.
@@ -293,6 +315,8 @@ func withMethod(src, class, pkg, kind, on string, large bool) (string, error) {
 	switch {
 	case large && on == "placed":
 		about = "This also places the other parts of the block, so keep it."
+	case methods[on] == inside:
+		about = "This runs what was chosen in the launcher. It also makes a pressure plate go down, so keep it in one."
 	case on == "eaten":
 		about = "This also feeds the player and uses up the item, so keep it."
 	case on == "hurt", on == "dies", on == "attacks":
@@ -356,8 +380,9 @@ func (s *Store) WriteEvent(id, el, on string) (Spot, error) {
 	if err != nil {
 		return Spot{}, err
 	}
+	table := s.methodsOf(id, e)
 	find := func(src string) (Spot, bool) {
-		for _, h := range handled(src, className(e), e.Kind) {
+		for _, h := range handled(src, className(e), table) {
 			if h.On == on {
 				h.Element, h.File = el, rel
 				return h, true
@@ -373,7 +398,7 @@ func (s *Store) WriteEvent(id, el, on string) (Spot, error) {
 		model, err := s.model(id, e.Model)
 		large = err == nil && len(model.Baked.Parts) > 1
 	}
-	src, err := withMethod(string(raw), className(e), m.Package, e.Kind, on, large)
+	src, err := withMethod(string(raw), className(e), m.Package, table, on, large)
 	if err != nil {
 		return Spot{}, err
 	}
@@ -463,7 +488,7 @@ func (s *Store) code(m Mod, all []Element) (Code, error) {
 				return
 			}
 			src := string(raw)
-			for _, h := range handled(src, className(e), e.Kind) {
+			for _, h := range handled(src, className(e), s.methodsOf(m.ID, e)) {
 				h.Element, h.File = e.ID, rel
 				c.Events = append(c.Events, h)
 				c.memory[e.ID] = c.memory[e.ID] || h.On == "timer" || h.On == "full"

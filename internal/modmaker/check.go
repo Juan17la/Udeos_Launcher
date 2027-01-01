@@ -19,6 +19,9 @@ var (
 	rarities = strings.Fields("common uncommon rare epic")
 	tabs     = strings.Fields("own building_blocks colored_blocks natural_blocks functional_blocks redstone_blocks tools_and_utilities combat food_and_drinks ingredients spawn_eggs")
 	recipes  = strings.Fields("shaped shapeless smelting stonecutting")
+	cookers  = strings.Fields("blasting smoking campfire_cooking")
+	// groups are the game's lists of things of a kind, for recipes that take any of them.
+	groups = strings.Fields("planks logs wooden_slabs stone_crafting_materials coals wool sand small_flowers leaves saplings dyes eggs fishes")
 )
 
 // facings is the direction a block gets when it is placed, in Java. The model's north side is its front, but
@@ -119,7 +122,14 @@ func (e Element) check() error {
 		}
 		errs := []error{ref(r.Result), between("the amount", float64(r.Count), 1, 99), between("the time", float64(r.Seconds), 1, 3600), between("experience", r.XP, 0, 1000)}
 		for _, g := range r.Grid {
-			errs = append(errs, ref(g))
+			if !slices.Contains(groups, strings.TrimPrefix(g, "#minecraft:")) || !strings.HasPrefix(g, "#") {
+				errs = append(errs, ref(g))
+			}
+		}
+		for i, c := range r.Also {
+			if !slices.Contains(cookers, c) || slices.Contains(r.Also[:i], c) {
+				errs = append(errs, errors.New("unknown place to cook"))
+			}
 		}
 		return errors.Join(errs...)
 	}
@@ -132,6 +142,9 @@ type Problem struct {
 	Code    string `json:"code"`   // see the frontend's t.mods.problems
 	Detail  string `json:"detail"` // what it is about, when the code needs it
 }
+
+// stops tells whether the mod cannot be built with it. An event that only never happens harms nothing, and older mods have some.
+func (p Problem) stops() bool { return p.Code != "notFood" }
 
 // Problems checks a mod without building it.
 func (s *Store) Problems(id string) ([]Problem, error) {

@@ -232,10 +232,14 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 			t.Fatal(err)
 		}
 	}
+	step := Event{On: "step", Do: []Step{{Is: "drop", Item: "minecraft:stick", N: 1}}}
 	for form := range shapes {
 		add("block", "shape_"+form, func(e *Element) {
-			e.Shape, e.Of, e.Interactable = form, "ruby_block", true
+			e.Shape, e.Of, e.Interactable, e.Blast = form, "ruby_block", true, 9
 			e.Events = []Event{{On: "use", Do: []Step{{Is: "give", Item: "minecraft:apple", N: 1}}}}
+			if form == "plate" {
+				e.Events = append(e.Events, step)
+			}
 			if form == "fence" || form == "gate" || form == "button" {
 				e.Tool, e.Sound = "axe", "wood"
 			}
@@ -243,6 +247,20 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 				e.Events[0].Do = append(e.Events[0].Do, Step{Is: "add", Number: "pulses", N: 1})
 			}
 		})
+	}
+	// One with a picture of the game's that has no gaps, and what is made of it.
+	oak := designs["ruby_block"]
+	oak.Baked.Textures = map[string]string{"own": "assets/minecraft/textures/block/oak_planks.png"}
+	if err := s.SaveElement(m.ID, s.block(t, m, "oak", oak)); err != nil {
+		t.Fatal(err)
+	}
+	for _, form := range []string{"stairs", "slab", "gate"} {
+		add("block", "shape_oak_"+form, func(e *Element) { e.Shape, e.Of, e.Tool = form, "oak", "pickaxe" })
+	}
+	rug := s.block(t, m, "rug", designs["wire"])
+	rug.Interactable, rug.Events = true, []Event{step}
+	if err := s.SaveElement(m.ID, rug); err != nil {
+		t.Fatal(err)
 	}
 	sand := s.block(t, m, "powder", designs["ruby_block"])
 	sand.Falls = true
@@ -315,7 +333,11 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 	grid := func(items ...string) []string { return append(items, make([]string, 9-len(items))...) }
 	recipe("block_from_rubies", Recipe{Type: "shaped", Grid: []string{"", "", "", "", "ruby_mod:ruby", "ruby_mod:ruby", "", "minecraft:stick", ""}, Result: "ruby_mod:ruby_block", Count: 2, Seconds: 1})
 	recipe("rubies", Recipe{Type: "shapeless", Grid: grid("ruby_mod:ruby_block"), Result: "ruby_mod:ruby", Count: 9, Seconds: 1})
-	recipe("melted", Recipe{Type: "smelting", Grid: grid("minecraft:apple"), Result: "ruby_mod:ruby_apple", Count: 1, Seconds: 10, XP: 0.5})
+	recipe("melted", Recipe{Type: "smelting", Grid: grid("minecraft:apple"), Result: "ruby_mod:ruby_apple", Count: 1, Seconds: 10, XP: 0.5, Also: cookers})
+	recipe("any_wood", Recipe{Type: "shapeless", Grid: grid("#minecraft:planks", "#minecraft:logs"), Result: "ruby_mod:hammer", Count: 1, Seconds: 1})
+	for _, kind := range groups { // the game knows them all
+		recipe("any_"+kind, Recipe{Type: "stonecutting", Grid: grid("#minecraft:" + kind), Result: "minecraft:stick", Count: 1, Seconds: 1})
+	}
 	recipe("cut", Recipe{Type: "stonecutting", Grid: grid("ruby_mod:ruby_block"), Result: "minecraft:redstone", Count: 4, Seconds: 1})
 	return s, m
 }
@@ -551,6 +573,24 @@ func TestFacing(t *testing.T) {
 	}
 }
 
+func TestRecipeChecks(t *testing.T) {
+	grid := func(first string) []string { return append([]string{first}, make([]string, 8)...) }
+	good := Recipe{Type: "smelting", Grid: grid("#minecraft:logs"), Result: "minecraft:charcoal", Count: 1, Seconds: 10, Also: []string{"smoking"}}
+	for what, r := range map[string]Recipe{
+		"":                    good,
+		"a list it is not":    {Type: "shaped", Grid: grid("#minecraft:beds"), Count: 1, Seconds: 1},
+		"a list of a mod":     {Type: "shaped", Grid: grid("#evil:planks"), Count: 1, Seconds: 1},
+		"a list without #":    {Type: "shaped", Grid: grid("planks"), Count: 1, Seconds: 1},
+		"a list as a result":  {Type: "shaped", Grid: grid("minecraft:stick"), Result: "#minecraft:planks", Count: 1, Seconds: 1},
+		"cooked in nothing":   {Type: "smelting", Grid: grid("minecraft:stick"), Count: 1, Seconds: 1, Also: []string{"../x"}},
+		"cooked twice in one": {Type: "smelting", Grid: grid("minecraft:stick"), Count: 1, Seconds: 1, Also: []string{"smoking", "smoking"}},
+	} {
+		if err := (Element{ID: "r", Kind: "recipe", Recipe: r}).check(); (err == nil) != (what == "") {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+}
+
 func TestShapes(t *testing.T) {
 	s, m := sample(t, t.TempDir())
 	generate(t, s, m)
@@ -560,7 +600,7 @@ func TestShapes(t *testing.T) {
 			var model struct {
 				Textures map[string]string `json:"textures"`
 			}
-			if err := json.Unmarshal([]byte(all["assets/ruby_mod/models/block/shape_"+form+suffix+".json"]), &model); err != nil || len(model.Textures) == 0 {
+			if err := json.Unmarshal([]byte(all["assets/ruby_mod/models/block/shape_"+form+strings.Replace(suffix, "_", "/", 1)+".json"]), &model); err != nil || len(model.Textures) == 0 {
 				t.Fatal(form, suffix, err)
 			}
 			for _, tex := range model.Textures {
@@ -581,6 +621,9 @@ func TestShapes(t *testing.T) {
 		if got.Bounds().Dx() != 2 || got.Bounds().Dy() != 2 || r == 0 || b == 0 {
 			t.Errorf("turned %d: %v", turn, got)
 		}
+	}
+	if got := cutOut(sheet, models.Face{UV: [4]float64{0, 0, 1e12, 16}}); got.Bounds().Dx() != 4 {
+		t.Errorf("a side that shows more than there is: %v", got.Bounds())
 	}
 	// What can be wrong.
 	_, _ = s.AddElement(m.ID, "block", "lost", "Lost")
@@ -629,7 +672,7 @@ func TestShapesAreLikeTheGames(t *testing.T) {
 	}
 	for form, theirs := range map[string]string{"stairs": "stone_brick_stairs", "slab": "stone_brick_slab", "wall": "stone_brick_wall", "fence": "oak_fence", "gate": "oak_fence_gate", "door": "oak_door", "trapdoor": "oak_trapdoor", "button": "oak_button", "plate": "oak_pressure_plate"} {
 		want, got := read("blockstates/"+theirs).(map[string]any), map[string]any{}
-		raw, _ := json.Marshal(shapeStates(form, "minecraft:block/"+theirs, "minecraft:block/stone_bricks"))
+		raw, _ := json.Marshal(shapeStates(form, func(suffix string) string { return "minecraft:block/" + theirs + suffix }, "minecraft:block/stone_bricks"))
 		_ = json.Unmarshal(raw, &got)
 		for _, v := range []map[string]any{want, got} { // the order of the parts says nothing
 			if parts, ok := v["multipart"].([]any); ok {
@@ -644,6 +687,103 @@ func TestShapesAreLikeTheGames(t *testing.T) {
 				t.Errorf("%s%s is made from %s, the game's from %v", form, suffix, parent, p)
 			}
 		}
+	}
+}
+
+// Every model that is named is there, and is the one that was meant, whatever the blocks are called.
+func TestModelsOfTheirOwn(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	all, _ := s.Elements(m.ID)
+	chair := all[slices.IndexFunc(all, func(e Element) bool { return e.ID == "chair" })]
+	taken := []string{"shape_fence_post", "shape_wall_post", "shape_slab_top", "shape_stairs_inner", "shape_button_inventory", "sofa_1_0_0"}
+	for _, id := range taken {
+		if _, err := s.AddElement(m.ID, "block", id, id); err != nil {
+			t.Fatal(err)
+		}
+		chair.ID = id
+		if err := s.SaveElement(m.ID, chair); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Two slabs of something that is not a full cube fill the space all the same.
+	e, _ := s.AddElement(m.ID, "block", "chair_slab", "x")
+	e.Shape, e.Of = "slab", "chair"
+	if err := s.SaveElement(m.ID, e); err != nil {
+		t.Fatal(err)
+	}
+	generate(t, s, m)
+	res := files(t, filepath.Join(s.Dir(m.ID), "src", "generated", "resources", "assets", "ruby_mod"))
+	for name, raw := range res {
+		if !strings.HasPrefix(name, "blockstates/") && !strings.HasPrefix(name, "items/") {
+			continue
+		}
+		for _, used := range regexp.MustCompile(`"model": "ruby_mod:([^"]+)"`).FindAllStringSubmatch(raw, -1) {
+			if _, ok := res["models/"+used[1]+".json"]; !ok {
+				t.Errorf("%s: there is no model %s", name, used[1])
+			}
+		}
+	}
+	for _, id := range taken {
+		if want := strings.ReplaceAll(res["models/block/chair.json"], "block/chair", "block/"+id); res["models/block/"+id+".json"] != want {
+			t.Errorf("%s looks like something else:\n%s", id, res["models/block/"+id+".json"])
+		}
+	}
+	if part := res["models/block/sofa/1_0_0.json"]; !strings.Contains(part, `"ruby_mod:block/sofa"`) {
+		t.Errorf("a part of the sofa: %s", part)
+	}
+	double := res["models/block/chair_slab/double.json"]
+	if !strings.Contains(res["blockstates/chair_slab.json"], `"ruby_mod:block/chair_slab/double"`) || !strings.Contains(double, "cube_bottom_top") || !strings.Contains(double, `"ruby_mod:block/chair/top"`) {
+		t.Errorf("two slabs of a chair: %s\n%s", res["blockstates/chair_slab.json"], double)
+	}
+	if !strings.Contains(res["blockstates/shape_slab.json"], `"ruby_mod:block/ruby_block"`) {
+		t.Errorf("two slabs of a full block: %s", res["blockstates/shape_slab.json"])
+	}
+}
+
+// Which of the game's pictures have gaps is seen in its files, and not guessed when they are not there.
+func TestGamePictures(t *testing.T) {
+	dir := t.TempDir()
+	s, m := sample(t, dir)
+	class := func(name string) string {
+		generate(t, s, m)
+		return files(t, filepath.Join(s.Dir(m.ID), "src/generated/java/com/_new/ruby_mod/block"))[pascal(name)+"BlockBase.java"]
+	}
+	look := func(oak, oakSlab, glass string) {
+		t.Helper()
+		if got := class("oak"); !strings.Contains(got, "extends "+oak+" ") || strings.Contains(got, "noOcclusion") != (oak != "Block") {
+			t.Errorf("planks: %s", got)
+		}
+		if got := class("shape_oak_slab"); strings.Contains(got, "noOcclusion") != (oakSlab != "") {
+			t.Errorf("a slab of planks: %s", got)
+		}
+		if got := class("glass_game"); !strings.Contains(got, "extends "+glass+" ") || !strings.Contains(got, "noOcclusion") {
+			t.Errorf("glass: %s", got)
+		}
+	}
+	look("HalfTransparentBlock", "open", "HalfTransparentBlock")
+	if got := class("oak"); strings.Contains(got, "mapColor") {
+		t.Errorf("a color on maps for a picture nobody saw: %s", got)
+	}
+
+	// Planks that move, as a strip of pictures: only the first is looked at, and the color is its own.
+	strip := image.NewNRGBA(image.Rect(0, 0, 16, 32))
+	for i := range 256 {
+		strip.Set(i%16, i/16, color.NRGBA{160, 130, 80, 255})
+	}
+	var planks bytes.Buffer
+	_ = png.Encode(&planks, strip)
+	glass, _ := base64.StdEncoding.DecodeString(picOf(100))
+	var jar bytes.Buffer
+	z := zip.NewWriter(&jar)
+	for name, raw := range map[string][]byte{"oak_planks": planks.Bytes(), "glass": glass} {
+		f, _ := z.Create("assets/minecraft/textures/block/" + name + ".png")
+		_, _ = f.Write(raw)
+	}
+	_ = z.Close()
+	write(t, filepath.Join(dir, "versions", Minecraft, Minecraft+".jar"), jar.String())
+	look("Block", "", "TransparentBlock")
+	if got := class("oak"); !strings.Contains(got, ".mapColor(Colors.nearest(0xA08250))") {
+		t.Errorf("no color on maps: %s", got)
 	}
 }
 
@@ -677,6 +817,16 @@ func TestProblems(t *testing.T) {
 	if got, _ := s.Problems(m.ID); !slices.Contains(got, want) {
 		t.Errorf("no %v in %v", want, got)
 	}
+	// It harms nothing, so a mod that only has that is built.
+	old, mod := sample(t, t.TempDir())
+	wand.Food = 0
+	if err := old.SaveElement(mod.ID, wand); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := old.Problems(mod.ID); !slices.Equal(got, []Problem{want}) {
+		t.Errorf("got %v", got)
+	}
+	generate(t, old, mod)
 	write(t, filepath.Join(s.Dir(m.ID), "src/main/java/com/_new/ruby_mod/item/WandItem.java"), "class WandItem { /* drinks */ }")
 	if got, _ := s.Problems(m.ID); slices.Contains(got, want) {
 		t.Error("its own code may make it something to drink")

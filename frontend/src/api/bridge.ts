@@ -49,6 +49,8 @@ type Backend = {
   RemoveDatapack(id: string, world: string, name: string): Promise<void>
   ListMods(id: string): Promise<FileEntry[]>
   AddMod(id: string, path: string): Promise<FileEntry>
+  /** Downloads Fabric API into an instance that lacks it: what is made in Develop does not start without it. */
+  AddFabricAPI(id: string): Promise<void>
   PickMod(id: string): Promise<FileEntry>
   RemoveMod(id: string, name: string): Promise<void>
   ListShaders(id: string): Promise<FileEntry[]>
@@ -231,9 +233,10 @@ type Backend = {
   SaveModPicture(mod: string, id: string, png: string, layers: string): Promise<void>
   /** A model as the mod will use it: the library's, or the copy the project keeps. */
   ModModel(mod: string, id: string): Promise<MadeModel>
-  GameItems(): Promise<GameItem[]>
+  /** locales: the game's own (es_mx…); names come in the first, and the rest and English are to find things by. */
+  GameItems(locales: string[]): Promise<GameItem[]>
   /** The game's mobs and effects. */
-  GameNames(): Promise<GameNames>
+  GameNames(locales: string[]): Promise<GameNames>
   /** The active profile's GUIs, the last changed first, without their layers. */
   ListGuis(): Promise<MadeGui[]>
   GetGui(id: string): Promise<MadeGui>

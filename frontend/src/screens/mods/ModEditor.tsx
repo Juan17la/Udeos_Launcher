@@ -8,6 +8,7 @@ import BackButton from '../../components/molecules/BackButton'
 import Dialog, { ConfirmDialog } from '../../components/molecules/Dialog'
 import ErrorMessage from '../../components/molecules/ErrorMessage'
 import StatusMessage from '../../components/molecules/StatusMessage'
+import Empty from '../../components/molecules/Empty'
 import LaunchStrip from '../../components/molecules/LaunchStrip'
 import { useSignal } from '../../hooks/useSignal'
 import { useApp, useLaunch } from '../../state'
@@ -19,12 +20,12 @@ import { craftedFrom, madeFrom, SHAPES, type ShapeKind } from '../../utils/shape
 import { encodeAway } from '../../utils/encodeAway'
 import { overPainted, readPicture, toPNG } from '../../utils/picture'
 import { intoView } from '../../utils/scroll'
-import type { EditorList, GameItem, MadeGui, MadeModel, ModBuild, ModElement, ModElementKind, ModInfo, ModProject, ModSpot } from '../../api/types'
+import type { EditorList, GameItem, Instance, MadeGui, MadeModel, ModBuild, ModElement, ModElementKind, ModInfo, ModProblem, ModProject, ModSpot } from '../../api/types'
 import { lastSave } from '../development/useTexture'
 import { build, building, cancelBuild, outcome } from '../../state/modBuild'
 import GuiForm from '../guis/GuiForm'
 import { ChangedDialog, CodePanel, EditorDialog, RestoreDialog } from './Code'
-import ElementForm, { usersOf } from './ElementForm'
+import ElementForm, { FIRST, usersOf } from './ElementForm'
 import { knownNumbers } from './Events'
 import { ElementIcon, gameItems, IdHint, nameIn, nameOf, type Art } from './parts'
 import PicturePainter from './PicturePainter'
@@ -60,7 +61,9 @@ export default function ModEditor({ id }: { id: string }) {
   const [dialog, setDialog] = useState<{ add: ModElementKind } | 'info' | 'export' | 'remove' | { first: 'test' | 'export' } | { editors: EditorList; /** What to open then. */ then?: () => void } | { restore: ModSpot } | null>(null)
   /** The changed files the player wants to decide about later. */
   const [later, setLater] = useState('')
-  const [note, setNote] = useState<{ text: string; folder?: boolean; path?: string } | null>(null)
+  const [note, setNote] = useState<{ text: string; folder?: boolean; path?: string; /** What went wrong all the same. */ but?: string } | null>(null)
+  /** What was not finished when the player last tried to build: only then is it marked as wrong. */
+  const [tried, setTried] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const busy = useSignal(building), ended = useSignal(outcome)
   /** What opened the painter: the keyboard goes back to it. */
@@ -93,7 +96,7 @@ export default function ModEditor({ id }: { id: string }) {
   useEffect(() => { loadPictures() }, [loadPictures])
   const needsItems = !!mod?.elements.some((e) => e.kind === 'recipe' || e.drop.what === 'item' || e.gear.repair || e.mob.follow || e.mob.drops?.length || e.events?.some((v) => [...v.if, ...v.do].some((s) => s.item || s.block)))
   useEffect(() => { if (needsItems) gameItems().then(setItems).catch(() => {}) }, [needsItems]) // without them the slots show no pictures
-  const art: Art = useMemo(() => ({ modId: mod?.modId ?? '', elements: mod?.elements ?? [], models, pictures, guis, items }), [mod, models, pictures, guis, items])
+  const art: Art = useMemo(() => ({ modId: mod?.modId ?? '', elements: mod?.elements ?? [], models, pictures, guis, items, groups: m.items.groups }), [mod, models, pictures, guis, items, m])
   const numbers = useMemo(() => knownNumbers(mod?.elements ?? [], guis), [mod, guis])
 
   // ── Saving: half a second after the last change, and before anything that needs it ──
@@ -166,7 +169,7 @@ export default function ModEditor({ id }: { id: string }) {
     const now = await refresh()
     if (now?.code.changed.length) { setLater(''); return } // the launcher's files, changed by hand: ask first
     // Something is missing: said here, since a build downloads its tools before it looks.
-    if (now?.problems.length) { outcome.set({ id, build: { jar: '', problems: now.problems, faults: null, message: '', log: '', instanceId: '', path: '' } }); return }
+    if (now?.problems.some((p) => p.code !== 'notFood')) { setTried(now.problems.map((p) => p.element)); outcome.set({ id, build: { jar: '', problems: now.problems, faults: null, message: '', log: '', instanceId: '', path: '' } }); return }
     if (!sure && !mod.toolsReady) { setDialog({ first: how }); return }
     const b = await build(id, mod.name, how)
     refresh()
@@ -188,10 +191,13 @@ export default function ModEditor({ id }: { id: string }) {
 
   if (!mod) return <main className="flex flex-col px-8 pb-6"><BackButton inner="px-0!" />{error && <ErrorMessage message={error} />}</main>
   const words = text.trim().toLowerCase(), mine = busy?.id === id ? busy : null
-  const broken = new Set(mod.problems.map((p) => p.element))
+  const wrong = (p: ModProblem) => !FIRST.includes(p.code) || tried.includes(p.element)
+  const needs = new Set(mod.problems.map((p) => p.element)), broken = new Set(mod.problems.filter(wrong).map((p) => p.element))
+  // A button that is off shows no title of its own.
+  const off = busy ? m.busy : undefined, noTest = off ?? (mod.elements.length ? undefined : m.testEmpty)
   const row = (e: ModElement): ReactNode => (
-    <li key={e.id}><button ref={e.id === open ? intoView : undefined} type="button" aria-current={e.id === open || undefined} onClick={() => setOpen(e.id)} className={`scroll-mt-8 scroll-mb-1 flex items-center gap-2.5 w-full h-9 px-2 text-left text-[13px] cursor-pointer ${e.id === open ? 'selected' : 'bg-transparent hover:bg-idle'}`}>
-      <ElementIcon element={e} art={art} size={24} /><span className="flex-1 min-w-0 truncate">{nameOf(e)}</span>{broken.has(e.id) && <span className="flex-none w-2 h-2 bg-error" title={m.element.needsWork} role="img" aria-label={m.element.needsWork} />}
+    <li key={e.id}><button ref={e.id === open ? intoView : undefined} type="button" aria-current={e.id === open || undefined} onClick={() => setOpen(e.id)} className={`scroll-mt-8 scroll-mb-1 flex items-center gap-2.5 w-full min-h-9 py-1 px-2 text-left text-[13px] cursor-pointer ${e.id === open ? 'selected' : 'bg-transparent hover:bg-idle'}`}>
+      <ElementIcon element={e} art={art} size={24} /><span title={nameOf(e)} className="flex-1 min-w-0 line-clamp-2 break-words leading-[1.3]">{nameOf(e)}</span>{needs.has(e.id) && <span className={`flex-none w-2 h-2 ${broken.has(e.id) ? 'bg-error' : 'bg-gold'}`} title={m.element.needsWork} role="img" aria-label={m.element.needsWork} />}
     </button></li>
   )
   return (
@@ -205,8 +211,8 @@ export default function ModEditor({ id }: { id: string }) {
         <Button variant="ghost" size="sm" title={m.folder} onClick={() => api.OpenModFolder(id)}><Folder size={13} /><span className="max-[1099px]:hidden">{m.folder}</span></Button>
         {mine ? <span className="flex items-center gap-3" role="status"><span className="w-52 flex flex-col gap-1.5"><span className="flex justify-between text-xs"><span>{m.steps[mine.step]}…</span>{mine.percent >= 0 && <span className="font-mono">{mine.percent}%</span>}</span><ProgressBar value={mine.percent >= 0 ? mine.percent : undefined} label={m.steps[mine.step]} /></span><Button variant="idle" size="sm" onClick={cancelBuild}>{t.common.cancel}</Button></span>
           : launching ? <LaunchStrip id={inst.id} compact className="w-56" /> : <>
-            <Button variant="secondary" size="sm" disabled={!!busy || !mod.trusted} title={busy ? m.busy : undefined} onClick={() => { flush(); setDialog('export') }}><span className="flex text-primary-hover"><Download size={13} /></span>{m.export}</Button>
-            <Button variant="primary" size="sm" disabled={!!busy || !mod.trusted || launch.status === 'preparing' || !mod.elements.length} title={busy ? m.busy : inst?.running ? m.againHint : m.testHint} onClick={() => run('test')}><span className="flex"><Play size={11} /></span>{inst?.running ? m.again : m.test}</Button>
+            <span className="flex" title={off}><Button variant="secondary" size="sm" disabled={!!busy || !mod.trusted} title={off} onClick={() => { flush(); setDialog('export') }}><span className="flex text-primary-hover"><Download size={13} /></span>{m.export}</Button></span>
+            <span className="flex" title={noTest}><Button variant="primary" size="sm" disabled={!!busy || !mod.trusted || launch.status === 'preparing' || !mod.elements.length} title={noTest ?? (inst?.running ? m.againHint : m.testHint)} onClick={() => run('test')}><span className="flex"><Play size={11} /></span>{inst?.running ? m.again : m.test}</Button></span>
           </>}
       </header>
       {error && <ErrorMessage message={error} onDismiss={() => setError(null)} />}
@@ -226,26 +232,26 @@ export default function ModEditor({ id }: { id: string }) {
           onTouched={() => { if (painting === 'picture' && element.picture !== 'own') change({ ...element, picture: 'own', model: '' }) }} onSaved={loadPictures} onDone={async () => { setPainting(false); await loadPictures(); refresh() }} />}
         {/* Out of sight while painting, so everything in it is as it was after that. */}
         <section key={open} hidden={!!(element && painting)} className="panel flex-1 min-w-0 min-h-0 overflow-y-auto p-5">
-              {open === CODE ? <CodePanel mod={mod} onOpen={openCode} onRestore={(restore) => setDialog({ restore })} onEditor={async () => { try { setDialog({ editors: await api.ListEditors() }) } catch (e) { setError(messageOf(e)) } }} /> : element ? <ElementForm onShapes={(kinds, recipes) => addShapes(element, kinds, recipes)} element={element} art={art} library={library} problems={mod.problems.filter((p) => p.element === element.id)} onChange={change} onDelete={() => setDialog('remove')} onImage={addImage}
+              {open === CODE ? <CodePanel mod={mod} onOpen={openCode} onRestore={(restore) => setDialog({ restore })} onEditor={async () => { try { setDialog({ editors: await api.ListEditors() }) } catch (e) { setError(messageOf(e)) } }} /> : element ? <ElementForm onShapes={(kinds, recipes) => addShapes(element, kinds, recipes)} element={element} art={art} library={library} problems={mod.problems.filter((p) => p.element === element.id && wrong(p))} onChange={change} onDelete={() => setDialog('remove')} onImage={addImage}
                 guiLibrary={guiLibrary} onNewGui={() => setNewGui({})} onEditGui={async (x) => { await flush(); go({ name: 'guiEditor', id: x }) }}
                 locked={mod.code.locked.filter((f) => f.element === element.id)} onRestore={(restore) => setDialog({ restore })}
                 events={{ code: mod.code.events.filter((s) => s.element === element.id), onWrite: (on) => writeEvent(element.id, on), onOpenCode: openCode, library: guiLibrary, numbers, onAddGui: addGui, onNewGui: (then) => setNewGui({ then }) }}
                 // One of the game's pictures stays until something is painted on it.
                 onPaint={(worn) => { opener.current = document.activeElement; if (!worn && (!element.picture || element.model)) change({ ...element, picture: 'own', model: '' }); setPainting(worn ? 'worn' : 'picture') }}
                 onEditModel={async (x) => { await flush(); go({ name: 'modelEditor', id: x }) }} />
-                : <p className="m-0 h-full flex items-center justify-center text-center text-muted">{mod.elements.length ? m.pick : m.empty}</p>}
+                : <div className="h-full flex items-center justify-center text-center text-muted">{mod.elements.length ? m.pick : <Empty icon="redstone_block" action={<span className="flex gap-3">{(['block', 'item'] as const).map((k) => <Button key={k} variant="secondary" onClick={() => setDialog({ add: k })}><span className="flex text-primary-hover"><Plus /></span>{m.add[k]}</Button>)}</span>}>{m.empty}</Empty>}</div>}
             </section>
       </div>
 
-      {note && <StatusMessage kind="success" className="fixed bottom-5 right-8 z-60 w-96" headline={note.text} onDismiss={() => setNote(null)}
-        detail={note.folder && <Exported path={note.path!} version={mod.minecraft} onAdded={(name) => setNote({ text: fmt(m.added, { name }) })} onError={setError} />} />}
+      {note && <StatusMessage kind={note.but ? 'error' : 'success'} className="fixed bottom-5 right-8 z-60 w-96" headline={note.text} onDismiss={() => setNote(null)}
+        detail={note.folder ? <Exported path={note.path!} version={mod.minecraft} onAdded={(name, api) => setNote(api ? { text: fmt(m.added, { name }) } : { text: fmt(m.addedNoApi, { name }), but: m.noApi })} onError={setError} /> : note.but} />}
       {typeof dialog === 'object' && dialog && 'add' in dialog && <AddDialog mod={id} taken={mod.elements.map((e) => e.id)} kind={dialog.add} onClose={() => setDialog(null)} onDone={async (e) => { setDialog(null); await flush(); await load(); setOpen(e.id) }} />}
       {typeof dialog === 'object' && dialog && 'editors' in dialog && <EditorDialog editors={dialog.editors} onClose={() => setDialog(null)} onDone={() => { setDialog(null); dialog.then?.() }} />}
       {typeof dialog === 'object' && dialog && 'restore' in dialog && <RestoreDialog file={dialog.restore} onClose={() => setDialog(null)} onConfirm={() => { setDialog(null); settle('RestoreModFile', dialog.restore) }} />}
       {!dialog && changedFiles && later !== changedFiles && <ChangedDialog files={mod.code.changed} onKeep={(f) => settle('KeepModFile', f)} onRestore={(f) => settle('RestoreModFile', f)} onLater={() => setLater(changedFiles)} />}
       {typeof dialog === 'object' && dialog && 'first' in dialog && <ConfirmDialog title={m.first.title} body={m.first.body} confirmLabel={m.first.go} onClose={() => setDialog(null)} onConfirm={() => run(dialog.first, true)} />}
       {(dialog === 'info' || dialog === 'export') && <InfoDialog mod={mod} exporting={dialog === 'export'} onClose={() => setDialog(null)} onDone={async () => { await load(); if (dialog === 'export') run('export'); else setDialog(null) }} />}
-      {newGui && <GuiForm onClose={() => setNewGui(null)} onDone={async (gui, name) => {
+      {newGui && <GuiForm called={!newGui.then && element ? nameOf(element) : undefined} onClose={() => setNewGui(null)} onDone={async (gui, name) => {
         const { then } = newGui
         setNewGui(null)
         if (then) { const el = await addGui(gui, name); if (el) then(el) } else if (element) change({ ...element, gui })
@@ -260,13 +266,23 @@ export default function ModEditor({ id }: { id: string }) {
 }
 
 /** After an export: the folder it is in, or straight into one of the player's own instances. */
-function Exported({ path, version, onAdded, onError }: { path: string; version: string; onAdded: (name: string) => void; onError: (m: string) => void }) {
+function Exported({ path, version, onAdded, onError }: { path: string; version: string; /** api: it has Fabric API, without which the mod does not start. */ onAdded: (name: string, api: boolean) => void; onError: (m: string) => void }) {
   const { t, go, instances, refreshInstances } = useApp()
   const m = t.mods, fits = instances.filter((i) => i.loader === 'Fabric' && i.version === version && !i.testMod)
+  const [adding, setAdding] = useState('')
+  const add = async (i: Instance) => {
+    setAdding(i.id)
+    try {
+      await api.AddMod(i.id, path)
+      const has = await api.AddFabricAPI(i.id).then(() => true, () => false)
+      await refreshInstances(); onAdded(i.name, has)
+    } catch (e) { onError(messageOf(e)) } finally { setAdding('') }
+  }
   return (
     <span className="mt-2 flex flex-col gap-2.5">
+      <span>{fmt(m.exportedNeeds, { version })}</span>
       <Button size="sm" variant="idle" onClick={() => api.OpenDownloads()}>{m.openDownloads}</Button>
-      {fits.length ? <span className="flex flex-col gap-1.5"><span className="text-xs text-muted">{m.addTo}</span><span className="flex flex-wrap gap-2">{fits.map((i) => <Button key={i.id} size="sm" variant="secondary" onClick={async () => { try { await api.AddMod(i.id, path); await refreshInstances(); onAdded(i.name) } catch (e) { onError(messageOf(e)) } }}>{i.name}</Button>)}</span></span> : <><span className="text-xs text-muted">{fmt(m.noInstance, { version })}</span><Button size="sm" variant="secondary" onClick={() => go({ name: 'create' })}><Plus />{t.nav.newInstance}</Button></>}
+      {fits.length ? <span className="flex flex-col gap-1.5"><span className="text-xs text-muted">{m.addTo}</span><span className="flex flex-wrap gap-2">{fits.map((i) => <Button key={i.id} size="sm" variant="secondary" disabled={!!adding} loading={adding === i.id} onClick={() => add(i)}>{i.name}</Button>)}</span></span> : <><span className="text-xs text-muted">{fmt(m.noInstance, { version })}</span><Button size="sm" variant="secondary" onClick={() => go({ name: 'create' })}><Plus />{t.nav.newInstance}</Button></>}
     </span>
   )
 }

@@ -1,12 +1,15 @@
 package modmaker
 
 import (
+	"archive/zip"
 	"bytes"
+	"cmp"
 	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"io/fs"
 	"maps"
@@ -18,6 +21,7 @@ import (
 
 	"udeos/launcher/internal/guis"
 	"udeos/launcher/internal/models"
+	"udeos/launcher/internal/paths"
 	"udeos/launcher/internal/texpack"
 )
 
@@ -75,10 +79,15 @@ func (s *Store) generate(id string) ([]Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p := s.problems(m, all, code); len(p) > 0 {
+	if p := s.problems(m, all, code); slices.ContainsFunc(p, Problem.stops) {
 		return p, nil
 	}
-	g := &generator{s: s, m: m, all: all, code: code, owner: map[string]string{}, files: map[string][]byte{}, lang: map[string]map[string]string{}, tags: map[string][]string{}}
+	g := &generator{s: s, m: m, all: all, code: code, owner: map[string]string{}, files: map[string][]byte{}, lang: map[string]map[string]string{}, tags: map[string][]string{}, not: map[string][]string{}, seen: map[string]image.Image{}}
+	defer func() {
+		if g.game != nil {
+			_ = g.game.Close()
+		}
+	}()
 	if err := g.run(); err != nil {
 		return nil, err
 	}
@@ -195,7 +204,10 @@ type generator struct {
 	files map[string][]byte
 	owner map[string]string // file → the element it is about
 	lang  map[string]map[string]string
-	tags  map[string][]string // file → values
+	tags  map[string][]string    // file → values
+	not   map[string][]string    // file → what is not in it, although it is in one of the game's lists there
+	seen  map[string]image.Image // what picture has read
+	game  *zip.ReadCloser        // the game's own files, once they were needed
 	// events: the mod has the classes that run events and GUIs.
 	events bool
 }
@@ -216,6 +228,19 @@ func (g *generator) java(pkg, class, body string) {
 }
 
 func (g *generator) key(id string) string { return g.m.ModID + ":" + id }
+
+// shared writes one of the classes that blocks use.
+func (g *generator) shared(class string) {
+	g.files[javaPath(g.m.Package+".block", class)] = bytes.ReplaceAll(template(class+".java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
+}
+
+// beside is what one more file of an element is called: id_rest, or id/rest when another element has that name.
+func (g *generator) beside(id, rest string) string {
+	if slices.ContainsFunc(g.all, func(o Element) bool { return o.ID == id+"_"+rest }) {
+		return id + "/" + rest // no ID has a /
+	}
+	return id + "_" + rest
+}
 
 // ident is the Java for a name of this mod. The main class has a method for that, but only the creator uses it: that
 // class can be called Item or Event, like the mod, so no other file may need it.
@@ -256,6 +281,10 @@ func (g *generator) run() error {
 			}
 		}
 	}
+	if len(g.code.Locked) > 0 { // a kept class may use what no other does any more
+		g.shared("Boxes")
+		g.shared("Colors")
+	}
 	mobs := slices.DeleteFunc(slices.Clone(g.all), func(e Element) bool { return e.Kind != "mob" })
 	if len(mobs) > 0 {
 		if err := g.mobRegistry(mobs); err != nil {
@@ -267,7 +296,11 @@ func (g *generator) run() error {
 		g.json("assets/"+id+"/lang/"+locale+".json", names)
 	}
 	for file, values := range g.tags {
-		g.json("data/minecraft/tags/"+file+".json", obj{"values": values})
+		tag := obj{"values": values}
+		if len(g.not[file]) > 0 {
+			tag["fabric:remove"] = g.not[file]
+		}
+		g.json("data/minecraft/tags/"+file+".json", tag)
 	}
 	meta := obj{
 		"id": id, "version": g.m.Version, "name": g.m.Name, "description": g.m.Description, "license": g.m.License, "environment": "*",
@@ -317,7 +350,11 @@ func (g *generator) model(e Element) (models.Model, error) {
 		return m, err
 	}
 	files, err := m.Files(g.m.ModID, e.ID)
+	folder := "assets/" + g.m.ModID + "/models/" + m.Baked.Kind + "/"
 	for rel, raw := range files {
+		if part, ok := strings.CutPrefix(rel, folder+e.ID+"_"); ok {
+			rel = folder + g.beside(e.ID, strings.TrimSuffix(part, ".json")) + ".json"
+		}
 		g.files[res+rel] = raw
 	}
 	return m, err
@@ -354,13 +391,13 @@ func (g *generator) block(e Element) error {
 		return err
 	}
 	parts, base := m.Baked.Parts, "assets/"+g.m.ModID+"/"
-	large, cube := len(parts) > 1, cubeClass(m)
+	large, cube := len(parts) > 1, g.cubeClass(m)
 	whole := cube == "Block" // the game can leave out what is behind it
 	modelOf := func(p models.Part) string {
 		if p.At == [3]int{} {
 			return g.key("block/" + e.ID)
 		}
-		return g.key(fmt.Sprintf("block/%s_%d_%d_%d", e.ID, p.At[0], p.At[1], p.At[2]))
+		return g.key("block/" + g.beside(e.ID, fmt.Sprintf("%d_%d_%d", p.At[0], p.At[1], p.At[2])))
 	}
 
 	// Which model shows for which state.
@@ -395,7 +432,7 @@ func (g *generator) block(e Element) error {
 	}
 
 	// The class.
-	props := g.props(e)
+	props := g.props(e) + g.mapColor(m)
 	if !whole {
 		props += "\n\t\t\t.noOcclusion()"
 	}
@@ -513,13 +550,15 @@ func (g *generator) block(e Element) error {
 	}
 	if !whole {
 		imports = append(imports, "net.minecraft.core.BlockPos", "net.minecraft.world.level.BlockGetter", "net.minecraft.world.level.block.state.BlockState", "net.minecraft.world.phys.shapes.CollisionContext", "net.minecraft.world.phys.shapes.VoxelShape")
-		at := "[0][Direction.NORTH.get3DDataValue()]"
+		at := "[0][Direction.NORTH.get2DDataValue()]"
 		if large {
-			at = "[state.getValue(PART)][state.getValue(FACING).get3DDataValue()]"
+			at = "[state.getValue(PART)][state.getValue(FACING).get2DDataValue()]"
 		} else if e.Facing == "pillar" {
-			at = "[0][state.getValue(AXIS).getPositive().get3DDataValue()]"
+			at = "[0][Boxes.at(state.getValue(AXIS).getPositive())]"
+		} else if e.Facing.upright() {
+			at = "[0][Boxes.at(state.getValue(FACING))]"
 		} else if e.Facing != "" {
-			at = "[0][state.getValue(FACING).get3DDataValue()]"
+			at = "[0][state.getValue(FACING).get2DDataValue()]"
 		}
 		imports = append(imports, "net.minecraft.core.Direction")
 		body += fmt.Sprintf(`
@@ -533,7 +572,7 @@ func (g *generator) block(e Element) error {
 		return SOLID%s;
 	}
 `, at, at)
-		g.files[javaPath(g.m.Package+".block", "Boxes")] = bytes.ReplaceAll(template("Boxes.java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
+		g.shared("Boxes")
 	}
 	if e.Drop.What != "self" && e.Drop.XPMax > 0 {
 		imports = append(imports, "net.minecraft.core.BlockPos", "net.minecraft.server.level.ServerLevel", "net.minecraft.util.valueproviders.UniformInt", "net.minecraft.world.item.ItemStack", "net.minecraft.world.level.block.state.BlockState")
@@ -546,7 +585,7 @@ func (g *generator) block(e Element) error {
 `, e.Drop.XPMin, e.Drop.XPMax)
 	}
 	if large {
-		g.files[javaPath(g.m.Package+".block", "LargeBlock")] = bytes.ReplaceAll(template("LargeBlock.java.txt"), []byte("PACKAGE"), []byte(g.m.Package))
+		g.shared("LargeBlock")
 	}
 	more, events := g.blockEvents(e, large)
 	imports = append(imports, more...)
@@ -826,10 +865,10 @@ func sign(n float64) float64 {
 	return 1
 }
 
-// cubeClass is the game's class for a block that is one full cube, by what can be seen through it: Block when it was painted
-// without gaps, TransparentBlock, which glass is, when it has any. The game's own pictures may have them or not: then only the
+// cubeClass is the game's class for a block that is one full cube, by what can be seen through it: Block when its pictures have
+// no gaps, TransparentBlock, which glass is, when one has any. Where the game's own pictures are not here to look at, only the
 // sides between two of the same block are left out (HalfTransparentBlock). "" is any other shape.
-func cubeClass(m models.Model) string {
+func (g *generator) cubeClass(m models.Model) string {
 	if len(m.Baked.Parts) != 1 || len(m.Baked.Parts[0].Elements) != 1 || len(m.Baked.Parts[0].Solid) != 1 {
 		return ""
 	}
@@ -838,31 +877,83 @@ func cubeClass(m models.Model) string {
 	if m.Baked.Parts[0].Solid[0] != full || e.From != [3]float64{} || e.To != [3]float64{16, 16, 16} || len(e.Rotation) > 0 || len(e.Faces) != 6 {
 		return ""
 	}
-	raw, err := base64.StdEncoding.DecodeString(m.PNG)
-	if err != nil {
-		return ""
-	}
-	img, err := png.Decode(bytes.NewReader(raw))
-	if err != nil {
-		return ""
-	}
 	class := "Block"
-	w, h := float64(img.Bounds().Dx())/16, float64(img.Bounds().Dy())/16
 	for _, f := range e.Faces {
-		if m.Baked.Textures[strings.TrimPrefix(f.Texture, "#")] != "" {
-			// shortcut: nobody looks whether it has gaps, so the game's glass on a cube dims skylight by one; read the game's pictures if that matters.
+		switch img := g.picture(m, f); {
+		case img == nil:
 			class = "HalfTransparentBlock"
-			continue
-		}
-		for y := int(min(f.UV[1], f.UV[3]) * h); y < int(max(f.UV[1], f.UV[3])*h); y++ {
-			for x := int(min(f.UV[0], f.UV[2]) * w); x < int(max(f.UV[0], f.UV[2])*w); x++ {
-				if _, _, _, a := img.At(x, y).RGBA(); a != 0xffff {
-					return "TransparentBlock"
-				}
-			}
+		case !img.Opaque():
+			return "TransparentBlock"
 		}
 	}
 	return class
+}
+
+// gamePicture is the picture of the game's that a side shows, as a path in its files; "" when it is painted.
+func gamePicture(m models.Model, f models.Face) string {
+	return m.Baked.Textures[strings.TrimPrefix(f.Texture, "#")]
+}
+
+// picture is what a side of a model shows; nil for one of the game's pictures while the launcher does not have its files.
+func (g *generator) picture(m models.Model, f models.Face) *image.NRGBA {
+	path := gamePicture(m, f)
+	key := cmp.Or(path, m.PNG)
+	img, known := g.seen[key]
+	if !known {
+		raw, err := base64.StdEncoding.DecodeString(m.PNG)
+		if path != "" {
+			raw, err = g.gameFile(path)
+		}
+		if err == nil {
+			img, _ = png.Decode(bytes.NewReader(raw))
+		}
+		if img != nil && path != "" { // one that moves has its pictures below each other
+			side := min(img.Bounds().Dx(), img.Bounds().Dy())
+			img = img.(interface {
+				SubImage(image.Rectangle) image.Image
+			}).SubImage(image.Rect(0, 0, side, side))
+		}
+		g.seen[key] = img
+	}
+	if img == nil {
+		return nil
+	}
+	return cutOut(img, f)
+}
+
+// gameFile reads one of the game's own files. The launcher has them since the first time somebody chose one of its pictures.
+func (g *generator) gameFile(path string) ([]byte, error) {
+	if g.game == nil {
+		r, err := zip.OpenReader(paths.FromRoot(filepath.Dir(g.s.dir)).ClientJar(Minecraft))
+		if err != nil {
+			return nil, err
+		}
+		g.game = r
+	}
+	return fs.ReadFile(g.game, path)
+}
+
+// mapColor is the setting for how a block looks on a map: the game's color that is nearest to what its top shows.
+func (g *generator) mapColor(m models.Model) string {
+	f, ok := sideOf(m, "top")
+	if !ok {
+		return ""
+	}
+	img := g.picture(m, f)
+	if img == nil {
+		return ""
+	}
+	var red, green, blue, all uint64
+	size := img.Bounds().Dx() // cutOut's are square
+	for i := range size * size {
+		r, g, b, a := img.At(i%size, i/size).RGBA()
+		red, green, blue, all = red+uint64(r), green+uint64(g), blue+uint64(b), all+uint64(a)
+	}
+	if all == 0 {
+		return ""
+	}
+	g.shared("Colors")
+	return fmt.Sprintf("\n\t\t\t.mapColor(Colors.nearest(0x%02X%02X%02X))", red*255/all, green*255/all, blue*255/all)
 }
 
 func (g *generator) item(e Element) error {
@@ -974,10 +1065,42 @@ func (g *generator) recipe(e Element) {
 		out["type"], out["ingredients"] = "minecraft:crafting_shapeless", slices.DeleteFunc(slices.Clone(r.Grid), func(s string) bool { return s == "" })
 	case "smelting":
 		out["type"], out["ingredient"], out["cookingtime"], out["experience"] = "minecraft:smelting", r.Grid[0], r.Seconds*20, r.XP
+		for _, c := range r.Also {
+			more := maps.Clone(out)
+			more["type"] = "minecraft:" + c
+			if c == "campfire_cooking" { // the game's take three times as long; the fast furnaces are faster by themselves
+				more["cookingtime"] = r.Seconds * 60
+			}
+			g.json("data/"+g.m.ModID+"/recipe/"+e.ID+"/"+c+".json", more)
+		}
 	case "stonecutting":
 		out["type"], out["ingredient"] = "minecraft:stonecutting", r.Grid[0]
 	}
 	g.json("data/"+g.m.ModID+"/recipe/"+e.ID+".json", out)
+	g.unlock(e)
+}
+
+// unlock puts a recipe in the recipe book of who gets something it needs, as the game does for its own: with an advancement nobody sees.
+func (g *generator) unlock(e Element) {
+	made, needs := []string{g.key(e.ID)}, slices.DeleteFunc(slices.Compact(slices.Sorted(slices.Values(e.Recipe.Grid))), func(i string) bool { return i == "" })
+	if e.Recipe.Type == "smelting" || e.Recipe.Type == "stonecutting" {
+		needs = e.Recipe.Grid[:1]
+	}
+	if e.Recipe.Type == "smelting" {
+		for _, c := range e.Recipe.Also {
+			made = append(made, g.key(e.ID+"/"+c))
+		}
+	}
+	// What only this mod has says more than a stick.
+	if own := slices.DeleteFunc(slices.Clone(needs), func(i string) bool { return !strings.HasPrefix(i, g.m.ModID+":") }); len(own) > 0 {
+		needs = own
+	}
+	when, either := obj{"has_the_recipe": obj{"trigger": "minecraft:recipe_unlocked", "conditions": obj{"recipes": g.key(e.ID)}}}, []string{"has_the_recipe"}
+	for _, item := range needs {
+		when[item] = obj{"trigger": "minecraft:inventory_changed", "conditions": obj{"items": []any{obj{"items": item}}}}
+		either = append(either, item)
+	}
+	g.json("data/"+g.m.ModID+"/advancement/recipes/"+e.ID+".json", obj{"parent": "minecraft:recipes/root", "criteria": when, "requirements": []any{either}, "rewards": obj{"recipes": made}})
 }
 
 // registries writes the classes that tell the game about everything.
@@ -1011,7 +1134,7 @@ func (g *generator) registries() {
 			}
 		}
 		imports += "import " + pkg + ".event.ModBlockEntity;\nimport net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;\nimport net.minecraft.world.level.block.entity.BlockEntityType;\n"
-		body += fmt.Sprintf("\n\t/** What gives the blocks that need it a memory. */\n\tpublic static final BlockEntityType<ModBlockEntity> MEMORY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, %s,\n\t\tFabricBlockEntityTypeBuilder.create(%s).build());\n", g.ident("memory"), strings.Join(append([]string{"ModBlockEntity::new"}, remember...), ", "))
+		body += fmt.Sprintf("\n\t/** What gives the blocks that need it a memory. */\n\tpublic static final BlockEntityType<ModBlockEntity> %s = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, %s,\n\t\tFabricBlockEntityTypeBuilder.create(%s).build());\n", g.memory(), g.ident("memory"), strings.Join(append([]string{"ModBlockEntity::new"}, remember...), ", "))
 	}
 	oreImports, ores := g.ores(kinds["block"])
 	g.java(pkg, "ModBlocks", imports+oreImports+fmt.Sprintf(`import net.minecraft.core.Registry;

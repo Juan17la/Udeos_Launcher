@@ -12,7 +12,10 @@ export default function Dialog({ title, children, actions, onClose, width = 440 
   useLayoutEffect(() => { const d = ref.current!; d.showModal(); return () => d.close() }, [])
   return (
     // React also tells this one about the Escape and the clicks of a dialog opened from it.
-    <dialog ref={ref} onCancel={(e) => { if (e.target === ref.current) onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}
+    // Only onClose takes it away: one that has to stay (an update being installed) must not be closed by the browser.
+    <dialog ref={ref} onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose() } }} onClick={(e) => { if (e.target === ref.current) onClose() }}
+      // The browser does not let a second Escape in a row be prevented: one that had to stay comes back.
+      onClose={() => { const d = ref.current; if (d?.isConnected && !d.open) d.showModal() }}
       // An Enter that closes the dialog from a field would go on to press the button that gets the keyboard back.
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type !== 'color' && !e.target.form) e.preventDefault() }}
       className="glass p-0 m-auto max-w-[calc(100%-2rem)] text-text backdrop:bg-black/55"

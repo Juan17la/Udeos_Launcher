@@ -53,11 +53,11 @@ public class SofaBlock extends SofaBlockBase {
 class Other { public void everyTick(Event event) {} }
 `
 	want := []Spot{{On: "use", Line: 11}, {On: "redstoneOff", Line: 19, Super: true}, {On: "redstoneOn", Line: 19, Super: true}}
-	if got := handled(src, "SofaBlock", "block"); !slices.Equal(got, want) {
+	if got := handled(src, "SofaBlock", methods["block"]); !slices.Equal(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 	for _, broken := range []string{"", "class SofaBlock {", `class SofaBlock { "`, "class SofaBlock { /*", "}{"} {
-		if got := handled(broken, "SofaBlock", "block"); got != nil {
+		if got := handled(broken, "SofaBlock", methods["block"]); got != nil {
 			t.Errorf("%q: %+v", broken, got)
 		}
 	}
@@ -66,14 +66,19 @@ class Other { public void everyTick(Event event) {} }
 // Every event of every kind can be written, and is then found; the types it needs are known.
 func TestWriteEvent(t *testing.T) {
 	s, m := sample(t, t.TempDir())
-	for el, kind := range map[string]string{"sofa": "block", "ruby": "item", "press": "gui"} {
+	all, _ := s.Elements(m.ID)
+	for el, kind := range map[string]string{"sofa": "block", "ruby": "item", "press": "gui", "wire": "block", "shape_plate": "block"} {
+		table := s.methodsOf(m.ID, all[slices.IndexFunc(all, func(e Element) bool { return e.ID == el })])
+		if walked := el == "wire" || el == "shape_plate"; walked != (table["step"] == inside) {
+			t.Errorf("who steps on %s is told to %s", el, table["step"])
+		}
 		for on := range happenings[kind] {
 			at, err := s.WriteEvent(m.ID, el, on)
 			if err != nil || !at.Super || at.On != on {
 				t.Fatalf("%s %s: %+v, %v", el, on, at, err)
 			}
 			raw, _ := os.ReadFile(filepath.Join(s.Dir(m.ID), at.File))
-			name, _, _ := signature(methods[kind][on])
+			name, _, _ := signature(table[on])
 			if line := strings.Split(string(raw), "\n")[at.Line-1]; !strings.Contains(line, " "+name+"(") {
 				t.Errorf("%s:%d is %q", at.File, at.Line, line)
 			}
@@ -92,13 +97,23 @@ func TestWriteEvent(t *testing.T) {
 			}
 		}
 	}
+	for _, typ := range typeRe.FindAllString(inside, -1) {
+		if packages[typ] == "" {
+			t.Errorf("where is %s?", typ)
+		}
+	}
+	// What somebody wrote for a block to walk through before the game's other method was used: it stays, and never was the event.
+	write(t, filepath.Join(s.Dir(m.ID), "src/main/java/com/_new/ruby_mod/block/RugBlock.java"), "class RugBlock { public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) { super.stepOn(level, pos, state, entity); } }")
+	if c := code(t, s, m); slices.ContainsFunc(c.Events, func(at Spot) bool { return at.Element == "rug" }) || !slices.ContainsFunc(c.Files, func(at Spot) bool { return at.Element == "rug" }) {
+		t.Errorf("code of the rug: %+v", c)
+	}
 	if _, err := s.WriteEvent(m.ID, "ruby", "step"); err == nil {
 		t.Error("an item was stepped on")
 	}
 
 	// What is there stays, whatever its line ends, and a name that is taken is written in full.
 	src := "package a;\r\n\r\nimport my.Level;\r\n\r\npublic class XBlock extends XBlockBase {\r\n\tint a;\r\n\t// Your code goes here.\r\n}"
-	got, err := withMethod(src, "XBlock", "a", "block", "attack", false)
+	got, err := withMethod(src, "XBlock", "a", methods["block"], "attack", false)
 	if err != nil || strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") || !strings.Contains(got, "BlockState state, net.minecraft.world.level.Level level,") || strings.Contains(got, "import net.minecraft.world.level.Level;") {
 		t.Errorf("%v\n%s", err, got)
 	}
@@ -110,7 +125,7 @@ func TestWriteEvent(t *testing.T) {
 		}
 		rest = rest[i+len(line):]
 	}
-	if _, err := withMethod("package a;", "XBlock", "a", "block", "attack", false); err == nil {
+	if _, err := withMethod("package a;", "XBlock", "a", methods["block"], "attack", false); err == nil {
 		t.Error("a file without the class")
 	}
 }

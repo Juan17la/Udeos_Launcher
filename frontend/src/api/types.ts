@@ -255,7 +255,7 @@ export type ModElement = {
   hardness: number; blast: number; sound: string; light: number; tool: string; level: string; needsTool: boolean; /** Where it points when it is placed; see t.mods.facings. */ facing: string; /** One of utils/shapes, made of the block `of`; '' for a block with its own model. */ shape: string; of: string; /** Like sand, like ice, and like a fence under water. */ falls: boolean; slippery: boolean; water: boolean; drop: { what: 'self' | 'none' | 'item'; item: string; min: number; max: number; /** Like an ore: more with Fortune, itself with Silk Touch. */ fortune: boolean; silk: boolean; /** Experience. */ xpMin: number; xpMax: number }; ore: ModOre
   picture: string; stack: number; rarity: string; durability: number; food: number; saturation: number; alwaysEat: boolean; fuel: number
   gear: ModGear; mob: ModMob
-  recipe: { type: 'shaped' | 'shapeless' | 'smelting' | 'stonecutting'; grid: string[]; result: string; count: number; seconds: number; xp: number }
+  recipe: { type: 'shaped' | 'shapeless' | 'smelting' | 'stonecutting'; grid: string[]; result: string; count: number; seconds: number; xp: number; /** Where else it cooks: blasting, smoking, campfire_cooking. */ also?: string[] | null }
   /** A GUI's design in the library; links: which stored number a bar or switch shows when it is not its own name. */
   gui: string; links: Record<string, string> | null
   interactable: boolean; events: ModEvent[] | null
@@ -286,7 +286,7 @@ export type ModFault = { element: string; file: string; line: number; message: s
 /** jar is '' when it failed: problems, faults (mistakes in code) or message say why. */
 export type ModBuild = { jar: string; problems: ModProblem[] | null; faults: ModFault[] | null; message: string; log: string; instanceId: string; path: string }
 export type ModProgress = { id: string; step: 'tools' | 'game' | 'compile'; percent: number }
-export type GameItem = { id: string; name: string; texture: string; block: boolean }
+export type GameItem = { id: string; name: string; /** Its names in other languages, to find it by. */ also?: string; texture: string; block: boolean }
 export type PackVersionKind = 'update' | 'export' | 'manual' | 'restore'
 export type PackVersion = { id: number; label: string; kind: PackVersionKind; createdAt: string; textures: number; changed: string[]; current: boolean }
 /** running: the test game is open; auto: and reloads its textures by itself (otherwise F3+T). */

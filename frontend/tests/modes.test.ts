@@ -2,10 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { modeOf, parsePlace, visit } from '../src/utils/modes.ts'
 
-const fresh = { mode: 'play', play: 'dashboard', develop: 'development' }
+const fresh = { mode: 'play', play: 'dashboard', develop: 'mods' }
 
 test('a new profile, and a damaged or foreign place, start in Play on Instances', () => {
   for (const raw of [null, '', '{', 'null', '3', '{"mode":"x","play":"development","develop":"skins"}']) assert.deepEqual(parsePlace(raw), fresh)
+})
+
+test('the order of the pages moves nobody who comes back', () => {
+  const was = { mode: 'develop', play: 'dashboard', develop: 'development' }
+  assert.deepEqual(parsePlace(JSON.stringify(was)), was)
 })
 
 test('each mode keeps its own last page', () => {

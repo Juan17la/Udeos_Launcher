@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { found, gameLocales } from '../../utils/words'
 import { api, gameTextureURL } from '../../api/bridge'
 import Button from '../../components/atoms/Button'
 import { Input } from '../../components/atoms/Field'
-import { Cube, Package, Search } from '../../components/atoms/icons'
+import { Cube, Package, Search, Tiles } from '../../components/atoms/icons'
 import { Spinner } from '../../components/atoms/Loader'
 import Dialog from '../../components/molecules/Dialog'
 import ErrorMessage from '../../components/molecules/ErrorMessage'
@@ -15,7 +16,7 @@ import GuiPreview from '../guis/GuiPreview'
 import ModelPreview from '../models/ModelPreview'
 
 /** What the editor knows about the open mod, for drawing its things. */
-export type Art = { modId: string; elements: ModElement[]; models: Map<string, MadeModel>; /** Items' own pictures, as data URLs. */ pictures: Map<string, string>; /** By their id in the library. */ guis: Map<string, MadeGui>; items: GameItem[] | null }
+export type Art = { modId: string; elements: ModElement[]; models: Map<string, MadeModel>; /** Items' own pictures, as data URLs. */ pictures: Map<string, string>; /** By their id in the library. */ guis: Map<string, MadeGui>; items: GameItem[] | null; /** What any of a kind is called. */ groups?: Record<string, string> }
 
 /** A mod and what it draws its things with. */
 export type ModArt = { name: string; art: Art }
@@ -29,9 +30,13 @@ export async function artOf(p: ModProject): Promise<ModArt> {
   return { name: p.name, art: { modId: p.modId, elements: p.elements, models, pictures, guis: new Map(), items: null } }
 }
 
-let all: Promise<GameItem[]> | null = null
-/** The game's items, read once. */
-export const gameItems = () => (all ??= api.GameItems().catch((e) => { all = null; throw e }))
+const all = new Map<string, Promise<GameItem[]>>()
+/** The game's items, read once for each language of the launcher. */
+export function gameItems(): Promise<GameItem[]> {
+  const locales = gameLocales(), key = locales.join()
+  if (!all.has(key)) all.set(key, api.GameItems(locales).catch((e) => { all.delete(key); throw e }))
+  return all.get(key)!
+}
 
 export const nameOf = (e: ModElement) => e.names.en_us || e.id
 /** The same in a list that has things of every kind: a recipe is often called like what it makes. */
@@ -50,14 +55,23 @@ export function ElementIcon({ element: e, art, size }: { element: ModElement; ar
   return <span className="flex-none flex items-center justify-center text-muted" style={style}><Cube size={size * 0.7} /></span>
 }
 
+/** Lists of the game's items a recipe can take any of, and the one that stands for each in a picture. internal/modmaker/check.go has the same. */
+const GROUPS = { planks: 'oak_planks', logs: 'oak_log', wooden_slabs: 'oak_slab', stone_crafting_materials: 'cobblestone', coals: 'coal', wool: 'white_wool', sand: 'sand', small_flowers: 'poppy', leaves: 'oak_leaves', saplings: 'oak_sapling', dyes: 'red_dye', eggs: 'egg', fishes: 'cod' }
+type GroupName = keyof typeof GROUPS
+const groupOf = (item: string) => (item.startsWith('#minecraft:') ? item.slice(11) as GroupName : null)
+
 /** Any item by its ID: the mod's or the game's. */
 export function ItemIcon({ item, art, size }: { item: string; art: Art; size: number }) {
+  const any = groupOf(item)
+  if (any) return <span className="relative flex-none flex"><ItemIcon item={`minecraft:${GROUPS[any]}`} art={art} size={size} /><span aria-hidden className="absolute -right-1 -bottom-1 flex p-0.5 bg-panel-2 text-primary-hover"><Tiles size={Math.max(9, size / 3)} /></span></span>
   const own = item.startsWith(art.modId + ':') && art.elements.find((e) => (e.kind === 'block' || e.kind === 'item') && e.id === item.slice(art.modId.length + 1))
   if (own) return <ElementIcon element={own} art={art} size={size} />
   const texture = art.items?.find((i) => i.id === item)?.texture
   return texture ? <img src={gameTextureURL(texture)} alt="" className={`flex-none ${pixel}`} style={{ width: size, height: size }} /> : <span className="flex-none flex items-center justify-center text-muted" style={{ width: size, height: size }}><Package size={size * 0.7} /></span>
 }
 export function itemName(item: string, art: Art): string {
+  const any = groupOf(item)
+  if (any) return art.groups?.[any] ?? item
   const own = art.elements.find((e) => item === `${art.modId}:${e.id}`)
   return own ? nameOf(own) : art.items?.find((i) => i.id === item)?.name ?? item
 }
@@ -66,7 +80,7 @@ export function itemName(item: string, art: Art): string {
 const MOST = 240
 
 /** Chooses one of the mod's or the game's items by picture and name. */
-export function ItemDialog({ art, mods, empty, blocks, onPick, onClose }: { art: Art; /** In the place of the open mod: all that this is for. */ mods?: ModArt[]; /** Only blocks. */ blocks?: boolean; /** Offers to leave it empty. */ empty: boolean; onPick: (id: string) => void; onClose: () => void }) {
+export function ItemDialog({ art, mods, empty, blocks, groups, onPick, onClose }: { art: Art; /** Also any of a kind, for a recipe. */ groups?: boolean; /** In the place of the open mod: all that this is for. */ mods?: ModArt[]; /** Only blocks. */ blocks?: boolean; /** Offers to leave it empty. */ empty: boolean; onPick: (id: string) => void; onClose: () => void }) {
   const { t } = useApp()
   const m = t.mods.items
   const [items, setItems] = useState(art.items)
@@ -74,8 +88,9 @@ export function ItemDialog({ art, mods, empty, blocks, onPick, onClose }: { art:
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { let done = false; gameItems().then(setItems).catch((e) => setError(messageOf(e))).finally(() => { done = true }); return () => { if (!done) api.CancelDownload('models') } }, [])
   const words = text.trim().toLowerCase()
-  const mine = (mods ?? [{ name: m.mine, art }]).map((x) => ({ ...x, list: x.art.elements.filter((e) => (e.kind === 'block' || (e.kind === 'item' && !blocks)) && nameOf(e).toLowerCase().includes(words)) }))
-  const theirs = useMemo(() => (items ?? []).filter((i) => (!blocks || i.block) && i.name.toLowerCase().includes(words)), [items, words, blocks])
+  const mine = (mods ?? [{ name: m.mine, art }]).map((x) => ({ ...x, list: x.art.elements.filter((e) => (e.kind === 'block' || (e.kind === 'item' && !blocks)) && found(nameOf(e), words)) }))
+  const theirs = useMemo(() => (items ?? []).filter((i) => (!blocks || i.block) && found(`${i.name}\n${i.also ?? ''}`, words)), [items, words, blocks])
+  const any = groups ? (Object.keys(GROUPS) as GroupName[]).filter((g) => found(m.groups[g], words)) : []
   const cell = (id: string, name: string, icon: ReactNode) => (
     <li key={id}><button type="button" title={name} onClick={() => onPick(id)} className="flex flex-col items-center gap-1.5 w-full h-full p-2 bg-panel-2 edged cursor-pointer hover:[--edge:var(--color-primary)]">{icon}<span className="w-full line-clamp-2 break-words text-center text-[11px] leading-[1.3]">{name}</span></button></li>
   )
@@ -87,6 +102,7 @@ export function ItemDialog({ art, mods, empty, blocks, onPick, onClose }: { art:
         {error && <ErrorMessage message={error} />}
         <div className="h-80 overflow-y-auto flex flex-col gap-2">
           {mine.map((x) => x.list.length > 0 && <Fragment key={x.art.modId}><h5 className="m-0 px-1">{x.name}</h5><ul className={grid}>{x.list.map((e) => cell(`${x.art.modId}:${e.id}`, nameOf(e), <ElementIcon element={e} art={x.art} size={32} />))}</ul></Fragment>)}
+          {any.length > 0 && <><h5 className="m-0 px-1">{m.any}</h5><ul className={grid}>{any.map((g) => cell(`#minecraft:${g}`, m.groups[g], <ItemIcon item={`#minecraft:${g}`} art={{ ...art, items }} size={32} />))}</ul></>}
           <h5 className="m-0 px-1">{m.game}</h5>
           {!items && !error ? <p className="m-0 px-1 flex items-center gap-2 text-muted"><Spinner />{m.loading}</p> : theirs.length ? <><ul className={grid}>{theirs.slice(0, MOST).map((i) => cell(i.id, i.name, i.texture ? <img loading="lazy" src={gameTextureURL(i.texture)} alt="" className={`w-8 h-8 ${pixel}`} /> : <Package size={28} />))}</ul>{theirs.length > MOST && <p className="m-0 px-1 pb-1 text-center text-muted">{m.more}</p>}</> : <p className="m-0 px-1 text-muted">{m.none}</p>}
         </div>

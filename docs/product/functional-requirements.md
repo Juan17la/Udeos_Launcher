@@ -167,7 +167,7 @@ Priority follows MoSCoW: Must (the product does not work without it), Should
 | ID | Requirement | Priority | Feature |
 |----|-------------|----------|---------|
 | FR-11.1 | The sidebar shall have a Play \| Develop switch at its top, also in its folded form. | Must | F-35 |
-| FR-11.2 | Play shall show Instances, Servers, Skins and Addons. Develop shall show Texture packs, Models, GUIs and Mods. | Must | F-35 |
+| FR-11.2 | Play shall show Instances, Servers, Skins and Addons. Develop shall show Mods, Models, GUIs and Texture packs. | Must | F-35 |
 | FR-11.3 | The main button shall follow the page. | Must | F-35 |
 | FR-11.4 | A new profile shall start in Play. The mode and the last page of each mode shall be remembered per profile. | Must | F-35 |
 | FR-11.5 | Activity and the account menu shall be the same in both modes, and switching shall never stop anything. | Must | F-35 |

@@ -2,7 +2,6 @@ package modmaker
 
 import (
 	"bytes"
-	"encoding/base64"
 	"fmt"
 	"image"
 	"image/png"
@@ -18,7 +17,7 @@ type shape struct {
 	takes string // what its constructor wants before the properties
 	props string
 	tag   string // the game's list of them: walls and fences join what is in theirs
-	item  string // which of its models is the item; "flat" is its picture
+	item  string // which of its models is the item; "door" has one of its own
 	opens bool   // a right-click already does something
 }
 
@@ -29,7 +28,7 @@ var shapes = map[string]shape{
 	"wall":     {class: "WallBlock", props: ".forceSolidOn()", tag: "walls", item: "_inventory"},
 	"fence":    {class: "FenceBlock", props: ".forceSolidOn()", tag: "fences", item: "_inventory"},
 	"gate":     {class: "FenceGateBlock", takes: "WoodType.OAK, ", props: ".forceSolidOn()", tag: "fence_gates", opens: true},
-	"door":     {class: "DoorBlock", takes: "BlockSetType.SET, ", props: ".noOcclusion()\n\t\t\t.pushReaction(PushReaction.POPPED)", tag: "doors", item: "flat", opens: true},
+	"door":     {class: "DoorBlock", takes: "BlockSetType.SET, ", props: ".noOcclusion()\n\t\t\t.pushReaction(PushReaction.POPPED)", tag: "doors", item: "door", opens: true},
 	"trapdoor": {class: "TrapDoorBlock", takes: "BlockSetType.SET, ", props: ".noOcclusion()", tag: "trapdoors", item: "_bottom", opens: true},
 	"button":   {class: "ButtonBlock", takes: "BlockSetType.SET, TICKS, ", props: ".noCollision()\n\t\t\t.pushReaction(PushReaction.POPPED)", tag: "buttons", item: "_inventory", opens: true},
 	"plate":    {class: "PressurePlateBlock", takes: "BlockSetType.SET, ", props: ".forceSolidOn()\n\t\t\t.noCollision()\n\t\t\t.pushReaction(PushReaction.POPPED)", tag: "pressure_plates"},
@@ -47,11 +46,22 @@ func (g *generator) shaped(e Element) error {
 	if err != nil {
 		return err
 	}
-	sides, err := g.sides(m, e.Of)
+	sides, open, err := g.sides(m, e.Of)
 	if err != nil {
 		return err
 	}
 	base := "assets/" + g.m.ModID + "/"
+	// No block's ID has a /, so none takes the place of these: "x_fence" has a post, and there can be a block "x_fence_post".
+	model := func(suffix string) string {
+		if suffix == "" {
+			return g.key("block/" + e.ID)
+		}
+		return g.key("block/" + e.ID + "/" + suffix[1:])
+	}
+	write := func(suffix, parent string, textures obj) {
+		_, name, _ := strings.Cut(model(suffix), ":")
+		g.json(base+"models/"+name+".json", obj{"parent": "minecraft:block/" + parent, "textures": textures})
+	}
 	for suffix, parent := range shapeModels(e.Shape) {
 		textures := obj{"texture": sides["side"]}
 		switch e.Shape {
@@ -62,13 +72,21 @@ func (g *generator) shaped(e Element) error {
 		case "door":
 			textures = obj{"bottom": sides["side"], "top": sides["side"]}
 		}
-		g.json(base+"models/block/"+e.ID+suffix+".json", obj{"parent": "minecraft:block/" + parent, "textures": textures})
+		write(suffix, parent, textures)
 	}
-	g.json(base+"blockstates/"+e.ID+".json", shapeStates(e.Shape, g.key("block/"+e.ID), g.key("block/"+e.Of)))
-	item := g.key("block/" + e.ID + k.item)
-	if k.item == "flat" {
+	full := g.key("block/" + e.Of)
+	if e.Shape == "slab" && g.cubeClass(m) == "" { // two of them fill the space, which the block itself does not
+		full = model("_double")
+		write("_double", "cube_bottom_top", obj{"bottom": sides["bottom"], "side": sides["side"], "top": sides["top"]})
+	}
+	g.json(base+"blockstates/"+e.ID+".json", shapeStates(e.Shape, model, full))
+	item := model(k.item)
+	if k.item == "door" { // the game paints a picture for each of its doors; ours is a door in the hand too
 		item = g.key("item/" + e.ID)
-		g.json(base+"models/item/"+e.ID+".json", obj{"parent": "minecraft:item/generated", "textures": obj{"layer0": sides["side"]}})
+		face := func(u1, v1, u2, v2 int) obj { return obj{"texture": "#side", "uv": []int{u1, v1, u2, v2}} }
+		front, edge, end := face(3, 0, 13, 16), face(7, 0, 9, 16), face(3, 7, 13, 9)
+		g.json(base+"models/item/"+e.ID+".json", obj{"parent": "minecraft:block/block", "textures": obj{"side": sides["side"], "particle": sides["side"]}, "elements": []any{
+			obj{"from": []int{3, 0, 7}, "to": []int{13, 16, 9}, "faces": obj{"north": front, "south": front, "east": edge, "west": edge, "up": end, "down": end}}}})
 	}
 	g.json(base+"items/"+e.ID+".json", obj{"model": obj{"type": "minecraft:model", "model": item}})
 	g.name("block", e)
@@ -86,12 +104,20 @@ func (g *generator) shaped(e Element) error {
 		}
 		g.tags[kind+wood+k.tag] = append(g.tags[kind+wood+k.tag], g.key(e.ID))
 	}
+	// Every gate of the game is for axes and every wall for pickaxes, so those lists have these whole. Fabric takes one out again.
+	if tool := map[string]string{"gate": "axe", "wall": "pickaxe"}[e.Shape]; tool != "" && tool != e.Tool {
+		file := "block/mineable/" + tool
+		if g.tags[file] == nil {
+			g.tags[file] = []string{}
+		}
+		g.not[file] = append(g.not[file], g.key(e.ID))
+	}
 
-	props := g.props(e)
+	props := g.props(e) + g.mapColor(m)
 	if k.props != "" {
 		props += "\n\t\t\t" + k.props
 	}
-	if cubeClass(m) != "Block" && !strings.Contains(props, "noOcclusion") { // its picture may have gaps
+	if open && !strings.Contains(props, "noOcclusion") {
 		props += "\n\t\t\t.noOcclusion()"
 	}
 	mc := "net.minecraft.world.level."
@@ -102,17 +128,23 @@ func (g *generator) shaped(e Element) error {
 			imports = append(imports, mc+class)
 		}
 	}
-	more, events := g.blockEvents(e, false)
+	more, body := g.blockEvents(e, false)
+	if e.Shape == "stairs" {
+		body += "\n\t/** The game's asks the block they are made of, which is stone here. */\n\t@Override\n\tpublic float getExplosionResistance() {\n\t\treturn explosionResistance;\n\t}\n"
+	}
 	extends := k.class
 	if g.remembers(e) {
 		extends += " implements EntityBlock, EventBlock"
 	}
-	g.class(e, append(imports, more...), extends, fmt.Sprintf("\n\tprotected %sBase() {\n\t\tsuper(%sBlockBehaviour.Properties.of()%s);\n\t}\n", className(e), takes, props)+events)
+	g.class(e, append(imports, more...), extends, fmt.Sprintf("\n\tprotected %sBase() {\n\t\tsuper(%sBlockBehaviour.Properties.of()%s);\n\t}\n", className(e), takes, props)+body)
 	return nil
 }
 
-// sides are the pictures of a block's top, bottom and side for the game's models, which want each as a picture of its own.
-func (g *generator) sides(m models.Model, of string) (map[string]string, error) {
+// sideOf is the face of a model's largest cube to take for the top, the bottom or the sides of a block. The launcher does the same (utils/shapes.ts).
+func sideOf(m models.Model, name string) (models.Face, bool) {
+	if len(m.Baked.Parts) == 0 {
+		return models.Face{}, false
+	}
 	var cube models.Element
 	most := -1.0
 	for _, el := range m.Baked.Parts[0].Elements {
@@ -120,45 +152,47 @@ func (g *generator) sides(m models.Model, of string) (map[string]string, error) 
 			cube, most = el, size
 		}
 	}
-	raw, err := base64.StdEncoding.DecodeString(m.PNG)
-	if err != nil {
-		return nil, err
-	}
-	sheet, err := png.Decode(bytes.NewReader(raw))
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	for name, wanted := range map[string][]string{"top": {"up", "north", "down"}, "bottom": {"down", "north", "up"}, "side": {"north", "east", "south", "west", "up", "down"}} {
-		for _, side := range wanted {
-			f, ok := cube.Faces[side]
-			if !ok {
-				continue
-			}
-			if path := m.Baked.Textures[strings.TrimPrefix(f.Texture, "#")]; path != "" {
-				ns, ref, _ := strings.Cut(strings.TrimPrefix(path, "assets/"), "/textures/")
-				out[name] = ns + ":" + strings.TrimSuffix(ref, ".png")
-				break
-			}
-			var b bytes.Buffer
-			if err := png.Encode(&b, cutOut(sheet, f)); err != nil {
-				return nil, err
-			}
-			g.files[res+"assets/"+g.m.ModID+"/textures/block/"+of+"/"+name+".png"] = b.Bytes() // no block can be called that
-			out[name] = g.key("block/" + of + "/" + name)
-			break
+	for _, side := range map[string][]string{"top": {"up", "north", "down"}, "bottom": {"down", "north", "up"}, "side": {"north", "east", "south", "west", "up", "down"}}[name] {
+		if f, ok := cube.Faces[side]; ok {
+			return f, true
 		}
 	}
-	if len(out) < 3 {
-		return nil, fmt.Errorf("the model of %s has no sides", of)
+	return models.Face{}, false
+}
+
+// sides are the pictures of a block's top, bottom and side for the game's models, which want each as a picture of its own. open tells
+// that one has gaps, or may have them.
+func (g *generator) sides(m models.Model, of string) (out map[string]string, open bool, err error) {
+	out = map[string]string{}
+	for _, name := range []string{"top", "bottom", "side"} {
+		f, ok := sideOf(m, name)
+		if !ok {
+			return nil, false, fmt.Errorf("the model of %s has no sides", of)
+		}
+		img := g.picture(m, f)
+		open = open || img == nil || !img.Opaque()
+		if path := gamePicture(m, f); path != "" {
+			ns, ref, _ := strings.Cut(strings.TrimPrefix(path, "assets/"), "/textures/")
+			out[name] = ns + ":" + strings.TrimSuffix(ref, ".png")
+			continue
+		}
+		if img == nil {
+			return nil, false, fmt.Errorf("the picture of %s cannot be read", of)
+		}
+		var b bytes.Buffer
+		if err := png.Encode(&b, img); err != nil {
+			return nil, false, err
+		}
+		g.files[res+"assets/"+g.m.ModID+"/textures/block/"+of+"/"+name+".png"] = b.Bytes() // no block can be called that
+		out[name] = g.key("block/" + of + "/" + name)
 	}
-	return out, nil
+	return out, open, nil
 }
 
 // cutOut is the part of a model's sheet that a side shows, as it shows it. Always square: the game takes others for animations.
-func cutOut(sheet image.Image, f models.Face) image.Image {
+func cutOut(sheet image.Image, f models.Face) *image.NRGBA {
 	w, h := float64(sheet.Bounds().Dx()), float64(sheet.Bounds().Dy())
-	size := int(max(1, math.Round(max(math.Abs(f.UV[2]-f.UV[0])/16*w, math.Abs(f.UV[3]-f.UV[1])/16*h))))
+	size := int(max(1, min(max(w, h), math.Round(max(math.Abs(f.UV[2]-f.UV[0])/16*w, math.Abs(f.UV[3]-f.UV[1])/16*h))))) // a stranger's model can say anything
 	out := image.NewNRGBA(image.Rect(0, 0, size, size))
 	for y := range size {
 		for x := range size {
@@ -220,8 +254,9 @@ func shown(model string, x, y int, lock bool) obj {
 	return v
 }
 
-// shapeStates says which model shows when, as the game's own blocks have it (TestShapesAreLikeTheGames). full is the whole block, for two slabs.
-func shapeStates(shape, model, full string) obj {
+// shapeStates says which model shows when, as the game's own blocks have it (TestShapesAreLikeTheGames). model names one by what comes after the
+// block's name, and full is the whole block, for two slabs.
+func shapeStates(shape string, model func(suffix string) string, full string) obj {
 	v, parts := obj{}, []any{}
 	for i, way := range compass {
 		y := i * 90
@@ -235,46 +270,46 @@ func shapeStates(shape, model, full string) obj {
 				if strings.HasSuffix(form, "_right") {
 					high += 90
 				}
-				v[facing+",half=bottom,shape="+form] = shown(model+name, 0, low, (low+360)%360 > 0)
-				v[facing+",half=top,shape="+form] = shown(model+name, 180, high, true)
+				v[facing+",half=bottom,shape="+form] = shown(model(name), 0, low, (low+360)%360 > 0)
+				v[facing+",half=top,shape="+form] = shown(model(name), 180, high, true)
 			}
 		case "gate": // theirs look south
 			for state, name := range map[string]string{"in_wall=false,open=false": "", "in_wall=false,open=true": "_open", "in_wall=true,open=false": "_wall", "in_wall=true,open=true": "_wall_open"} {
-				v[facing+","+state] = shown(model+name, 0, y-180, true)
+				v[facing+","+state] = shown(model(name), 0, y-180, true)
 			}
 		case "door": // theirs look east
 			for half, name := range map[string]string{"lower": "_bottom", "upper": "_top"} {
 				for hinge, turn := range map[string]int{"left": 90, "right": -90} {
-					v[facing+",half="+half+",hinge="+hinge+",open=false"] = shown(model+name+"_"+hinge, 0, y-90, false)
-					v[facing+",half="+half+",hinge="+hinge+",open=true"] = shown(model+name+"_"+hinge+"_open", 0, y-90+turn, false)
+					v[facing+",half="+half+",hinge="+hinge+",open=false"] = shown(model(name+"_"+hinge), 0, y-90, false)
+					v[facing+",half="+half+",hinge="+hinge+",open=true"] = shown(model(name+"_"+hinge+"_open"), 0, y-90+turn, false)
 				}
 			}
 		case "trapdoor":
 			for _, half := range []string{"bottom", "top"} {
-				v[facing+",half="+half+",open=false"] = shown(model+"_"+half, 0, 0, false)
-				v[facing+",half="+half+",open=true"] = shown(model+"_open", 0, y, false)
+				v[facing+",half="+half+",open=false"] = shown(model("_"+half), 0, 0, false)
+				v[facing+",half="+half+",open=true"] = shown(model("_open"), 0, y, false)
 			}
 		case "button":
 			for powered, name := range map[string]string{"false": "", "true": "_pressed"} {
-				v["face=floor,"+facing+",powered="+powered] = shown(model+name, 0, y, false)
-				v["face=wall,"+facing+",powered="+powered] = shown(model+name, 90, y, true)
-				v["face=ceiling,"+facing+",powered="+powered] = shown(model+name, 180, y+180, false)
+				v["face=floor,"+facing+",powered="+powered] = shown(model(name), 0, y, false)
+				v["face=wall,"+facing+",powered="+powered] = shown(model(name), 90, y, true)
+				v["face=ceiling,"+facing+",powered="+powered] = shown(model(name), 180, y+180, false)
 			}
 		case "wall":
-			parts = append(parts, obj{"when": obj{way: "low"}, "apply": shown(model+"_side", 0, y, true)}, obj{"when": obj{way: "tall"}, "apply": shown(model+"_side_tall", 0, y, true)})
+			parts = append(parts, obj{"when": obj{way: "low"}, "apply": shown(model("_side"), 0, y, true)}, obj{"when": obj{way: "tall"}, "apply": shown(model("_side_tall"), 0, y, true)})
 		case "fence":
-			parts = append(parts, obj{"when": obj{way: "true"}, "apply": shown(model+"_side", 0, y, true)})
+			parts = append(parts, obj{"when": obj{way: "true"}, "apply": shown(model("_side"), 0, y, true)})
 		}
 	}
 	switch shape {
 	case "wall":
-		return obj{"multipart": append(parts, obj{"when": obj{"up": "true"}, "apply": shown(model+"_post", 0, 0, false)})}
+		return obj{"multipart": append(parts, obj{"when": obj{"up": "true"}, "apply": shown(model("_post"), 0, 0, false)})}
 	case "fence":
-		return obj{"multipart": append(parts, obj{"apply": shown(model+"_post", 0, 0, false)})}
+		return obj{"multipart": append(parts, obj{"apply": shown(model("_post"), 0, 0, false)})}
 	case "slab":
-		return obj{"variants": obj{"type=bottom": shown(model, 0, 0, false), "type=top": shown(model+"_top", 0, 0, false), "type=double": shown(full, 0, 0, false)}}
+		return obj{"variants": obj{"type=bottom": shown(model(""), 0, 0, false), "type=top": shown(model("_top"), 0, 0, false), "type=double": shown(full, 0, 0, false)}}
 	case "plate":
-		return obj{"variants": obj{"powered=false": shown(model, 0, 0, false), "powered=true": shown(model+"_down", 0, 0, false)}}
+		return obj{"variants": obj{"powered=false": shown(model(""), 0, 0, false), "powered=true": shown(model("_down"), 0, 0, false)}}
 	}
 	return obj{"variants": v}
 }

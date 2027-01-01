@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	wailsrt "github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -149,13 +150,41 @@ func (a *App) ModModel(mod, id string) (models.Model, error) {
 	return a.launcher.Mods.Model(mod, id)
 }
 
-// GameItems lists the game's items, for recipes and drops.
-func (a *App) GameItems() ([]texpack.Item, error) {
+// GameItems lists the game's items, for recipes and drops. Their names are in the first of these languages (es_mx…),
+// and they can be found by their names in the others and in English.
+func (a *App) GameItems(locales []string) ([]texpack.Item, error) {
 	j, err := a.modelJar()
 	if err != nil {
 		return nil, err
 	}
-	return j.Items(), nil
+	return j.Items(a.gameWords(locales)...), nil
+}
+
+var localeRe = regexp.MustCompile(`^[a-z]{2,3}_[a-z]{2,4}$`)
+
+// gameWords are the game's texts in these languages. Without a connection the first time there are none, and names stay in English.
+func (a *App) gameWords(locales []string) []map[string]string {
+	ctx, done := a.job("models")
+	defer done()
+	var out []map[string]string
+	for _, l := range locales {
+		if !localeRe.MatchString(l) {
+			continue
+		}
+		if words, err := a.launcher.Installer.Words(ctx, models.Version, l); err == nil {
+			out = append(out, words)
+		}
+	}
+	return out
+}
+
+// AddFabricAPI installs Fabric API in an instance that lacks it: a mod made here does not start without it.
+func (a *App) AddFabricAPI(id string) error {
+	inst, err := a.launcher.Instances.Get(id)
+	if err != nil {
+		return err
+	}
+	return a.launcher.AddFabricAPI(a.ctx, inst)
 }
 
 // ModBuild is a finished build: InstanceID after a test, Path after an export.

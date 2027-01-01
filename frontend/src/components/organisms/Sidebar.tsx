@@ -28,15 +28,15 @@ export default function Sidebar() {
     { page: 'skins', label: t.nav.skins, icon: <Shirt /> },
     { page: 'search', label: t.nav.search, icon: <Package /> },
   ] : [
-    { page: 'development', label: t.dev.packs, icon: <Brush size={18} /> },
+    { page: 'mods', label: t.nav.mods, icon: <Package /> },
     { page: 'models', label: t.nav.models, icon: <Cube /> },
     { page: 'guis', label: t.nav.guis, icon: <Tiles size={18} /> },
-    { page: 'mods', label: t.nav.mods, icon: <Package /> },
+    { page: 'development', label: t.dev.packs, icon: <Brush size={18} /> },
   ]
   const side = (value: Mode, icon: ReactNode) => ({ value, title: t.nav[value], label: <><span className="flex">{icon}</span><span className="ml-2 truncate rail:hidden">{t.nav[value]}</span></> })
   return (
     <aside className="sidebar relative flex flex-col gap-5 min-h-0 pt-5 pb-9 px-3 bg-bg/55 shadow-[inset_-2px_0_0_var(--color-line)]">
-      <SegmentedControl aria-label={t.nav.mode} className="flex! flex-none -mb-1 rail:flex-col [&>button]:flex-1" value={mode} options={[side('play', <Play size={13} />), side('develop', <Pencil size={14} />)]}
+      <SegmentedControl aria-label={t.nav.mode} className="flex! flex-none -mb-1 rail:flex-col [&>button]:flex-1 [&>button]:px-2!" value={mode} options={[side('play', <Play size={13} />), side('develop', <Pencil size={14} />)]}
         onChange={(m) => { if (m !== mode) go({ name: readPlace(nickname)[m] }) }} />
       {/* On a create page the button would only point at the page you are on: it steps aside (keeping its room, so nothing jumps). */}
       <Button variant="primary" block disabled={creating} aria-hidden={creating} tabIndex={creating ? -1 : undefined} onClick={make.go} title={make.label} className={`rail:px-0 ${creating ? 'invisible' : ''}`}>

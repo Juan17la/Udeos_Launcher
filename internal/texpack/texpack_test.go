@@ -239,6 +239,42 @@ func TestModels(t *testing.T) {
 	}
 }
 
+func TestItemNames(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "game.jar")
+	writeZip(t, file, map[string]string{
+		"assets/minecraft/lang/en_us.json":                `{"item.minecraft.coal":"Coal","block.minecraft.cobblestone":"Cobblestone","item.minecraft.new":"New","item.minecraft.cow_spawn_egg":"Egg","entity.minecraft.cow":"Cow","effect.minecraft.speed":"Speed"}`,
+		"assets/minecraft/items/coal.json":                `{}`,
+		"assets/minecraft/items/cobblestone.json":         `{}`,
+		"assets/minecraft/items/new.json":                 `{}`,
+		"assets/minecraft/items/cow_spawn_egg.json":       `{}`,
+		"assets/minecraft/textures/item/coal.png":         "x",
+		"assets/minecraft/textures/block/cobblestone.png": "x",
+	})
+	j, err := openJar(file, "26.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mx := map[string]string{"item.minecraft.coal": "Carbón", "block.minecraft.cobblestone": "Piedra labrada", "entity.minecraft.cow": "Vaca"}
+	es := map[string]string{"item.minecraft.coal": "Carbón", "block.minecraft.cobblestone": "Roca", "effect.minecraft.speed": "Velocidad"}
+	got := map[string][2]string{}
+	for _, i := range j.Items(mx, es) {
+		got[i.ID] = [2]string{i.Name, i.Also}
+	}
+	for id, want := range map[string][2]string{"minecraft:coal": {"Carbón", "Coal"}, "minecraft:cobblestone": {"Piedra labrada", "Roca\nCobblestone"}, "minecraft:new": {"New", ""}} {
+		if got[id] != want {
+			t.Errorf("%s: %q, want %q", id, got[id], want)
+		}
+	}
+	for _, i := range j.Items() {
+		if i.ID == "minecraft:coal" && (i.Name != "Coal" || i.Also != "") {
+			t.Errorf("in English: %+v", i)
+		}
+	}
+	if n := j.Names(mx, es); n.Mobs[0].Name != "Vaca" || n.Effects[0].Name != "Velocidad" {
+		t.Errorf("mobs and effects: %+v", n)
+	}
+}
+
 func TestWorldProperties(t *testing.T) {
 	for format, want := range map[int]string{1: "1", 4: "1", 5: "creative", 75: "creative"} {
 		if got := WorldProperties(&Jar{Format: format})["gamemode"]; got != want {

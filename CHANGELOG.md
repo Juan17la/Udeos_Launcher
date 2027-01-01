@@ -8,7 +8,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - Play and Develop: a switch at the top of the sidebar. Play is the launcher you
-  know; Develop is for making your own things, starting with texture packs. The
+  know; Develop is for making your own things: mods, models, GUIs and texture packs. The
   launcher now opens where you left it, for each profile.
 - Make your own GUIs. GUIs, in Develop, is where you draw the screens of your mod: chests,
   machines and menus, with slots, buttons, bars and a background you paint. See how it
@@ -33,6 +33,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Silk Touch, and experience.
 - Make the stairs, slab, wall, fence, door, trapdoor, button and pressure plate of any block of
   your mod in one go, with its picture and with recipes.
+- Recipes of your mod can take any planks, any log or any of another kind, and what a furnace
+  cooks can also be cooked in a blast furnace, a smoker or a campfire.
+- In Spanish, Minecraft's items, mobs and effects have their Spanish names in the mod maker, and can
+  be found by the name used in Spain, in America or in English.
 - Blocks of your mod can fall like sand, be slippery like ice, or have water in them like a fence.
 - Make your own 3D models. Models, in Develop, builds blocks and items from cubes:
   start from a chair, a lamp or one of Minecraft's own, drag the cubes into shape and
@@ -64,6 +68,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A ticked checkbox is filled to the top, without a dark line.
 - Closing a dialog with the keyboard takes you back to the button that opened it, and Escape in
   a question over another dialog closes only the question.
+- If an update fails, the launcher always says so, also when you pressed Escape while it was
+  being installed.
+- The first start is in your computer's language, and a nickname that is not valid says why.
+- With no instances yet, the Instances page says what to do first.
+- The list of instances shows their full names in every window size.
+- The help of the skin editor is no longer cut in Spanish or in a small window.
+- The faint items in the sidebar stay clear of its buttons, the launcher's own lines in a server's
+  console are easier to read, and the buttons over a list of mods stay together.
 - In a custom theme, links, icons and the line around what the keyboard is on are easy to see
   with any color.
 

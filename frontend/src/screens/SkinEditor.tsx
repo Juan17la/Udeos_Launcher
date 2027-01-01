@@ -200,9 +200,9 @@ export default function SkinEditor({ id }: { id?: string }) {
               ))}
             </div>
           </div>
-          <div className="absolute bottom-3 inset-x-3 flex justify-between items-end gap-4 text-xs pointer-events-none">
-            <span className={`truncate px-2 py-1 glass ${hover ? '' : 'invisible'}`}>{hover && (face ? `${e.parts[face.box.part]} · ${e.faces[face.name]} · ${e.layers[face.box.layer]} (${hover[0]}, ${hover[1]})` : e.unused)}</span>
-            <span className="truncate px-2 py-1 glass text-muted">{e.hint3d}</span>
+          <div className="absolute bottom-3 inset-x-3 flex flex-col items-start gap-3 text-xs pointer-events-none">
+            <span className={`px-2 py-1 glass ${hover ? '' : 'invisible'}`}>{hover && (face ? `${e.parts[face.box.part]} · ${e.faces[face.name]} · ${e.layers[face.box.layer]} (${hover[0]}, ${hover[1]})` : e.unused)}</span>
+            <span className="px-2 py-1 glass text-muted">{e.hint3d}</span>
           </div>
         </section>
 

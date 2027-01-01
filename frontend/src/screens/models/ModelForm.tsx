@@ -19,10 +19,10 @@ import type { MadeModel, ModelFile } from '../../api/types'
 import { workOf } from './work'
 
 /** The form of a new model (file: one to start from) or, with `model`, its name. */
-export default function ModelForm({ model, file, only, onClose, onDone }: { model?: MadeModel; file?: ModelFile; /** What the model is for. An item can use a block's too. */ only?: Model['kind']; onClose: () => void; onDone: (id: string) => void }) {
+export default function ModelForm({ model, file, called, only, onClose, onDone }: { model?: MadeModel; file?: ModelFile; /** The name it starts with: that of what it is for. */ called?: string; /** What the model is for. An item can use a block's too. */ only?: Model['kind']; onClose: () => void; onDone: (id: string) => void }) {
   const { t } = useApp()
   const f = t.models.form, e = t.models.editor
-  const [name, setName] = useState(model?.name ?? (file ? pretty(file.name) : f.defaultName))
+  const [name, setName] = useState(model?.name ?? called?.slice(0, 48) ?? (file ? pretty(file.name) : f.defaultName))
   const [kind, setKind] = useState<Model['kind']>(only ?? 'block')
   const [from, setFrom] = useState<'shape' | 'game'>('shape')
   const [shape, setShape] = useState<Shape>('cube'), [body, setBody] = useState<Body>('two')

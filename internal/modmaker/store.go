@@ -156,7 +156,8 @@ type Drop struct {
 	XPMax int `json:"xpMax"`
 }
 
-// Recipe makes Count of Result. Grid has nine places for crafting, else only the first is used. Seconds and XP are the furnace's.
+// Recipe makes Count of Result. Grid has nine places for crafting, else only the first is used; a place can have any of a
+// kind, such as #minecraft:planks. Seconds and XP are the furnace's, and Also where else it can be cooked.
 type Recipe struct {
 	Type    string   `json:"type"` // shaped | shapeless | smelting | stonecutting
 	Grid    []string `json:"grid"`
@@ -164,6 +165,7 @@ type Recipe struct {
 	Count   int      `json:"count"`
 	Seconds int      `json:"seconds"`
 	XP      float64  `json:"xp"`
+	Also    []string `json:"also"` // blasting | smoking | campfire_cooking
 }
 
 // Store owns the modprojects folder.
@@ -500,7 +502,8 @@ func (s *Store) Elements(id string) ([]Element, error) {
 }
 
 // reserved are IDs whose class or constant the launcher writes too, in some mods: LargeBlock, ModBlocks.MEMORY and
-// ModGuis.ALL. Only new elements are refused: a mod that already has one builds while it does not need the launcher's.
+// ModGuis.ALL. Only new elements are refused: a mod that already has one builds while it does not need the launcher's, and one
+// with a block called memory always does (generator.memory).
 var reserved = map[string][]string{"block": {"large", "memory"}, "gui": {"all"}}
 
 // AddElement puts a new block, item or recipe in the mod, with sensible values.

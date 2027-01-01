@@ -359,7 +359,7 @@ restores the previous page, its tab, filters and scroll position.
 ### F-35 Play and Develop modes
 
 A switch at the top of the sidebar. Play has Instances, Servers, Skins and
-Addons; Develop has Texture packs, Models, GUIs and Mods. Each profile returns to the mode and page it left, also after
+Addons; Develop has Mods, Models, GUIs and Texture packs. Each profile returns to the mode and page it left, also after
 closing the launcher. Switching never stops a game, a server or a download.
 
 ### F-28 Activity tray and notices
