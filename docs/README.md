@@ -98,6 +98,7 @@ One page per subsystem, for contributors and the curious.
 | [Git workflow](development/git-workflow.md) | Branch names and how features are merged |
 | [Contributing](../CONTRIBUTING.md) | How to report bugs and send changes |
 | [Security](../SECURITY.md) | How to report a vulnerability |
+| [Code of conduct](../CODE_OF_CONDUCT.md) | How we treat each other |
 
 ## Design notes
 

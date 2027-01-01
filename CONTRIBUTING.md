@@ -1,7 +1,8 @@
 # Contributing to Udeos Launcher
 
 Thanks for wanting to help. Bug reports, ideas, translations and pull requests
-are all welcome.
+are all welcome. Everyone taking part follows the
+[Code of conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting a bug
 
