@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isShape, shaped } from '../../utils/shapes'
 import { api, gameTextureURL } from '../../api/bridge'
 import { readPicture } from '../../utils/picture'
 import { bakeMob } from '../../utils/mob'
@@ -43,10 +44,11 @@ export function useGameTextures(m: Model | undefined): GameTextures {
   useEffect(() => { let off = false; readGameTextures(key ? key.split('\n') : []).then((g) => { if (!off) setGot(g) }); return () => { off = true } }, [key])
   return got
 }
-/** A picture of a model, seen from the corner. */
-export async function pictureOf(model: MadeModel, w: number, h: number): Promise<ImageData> {
+/** A picture of a model, seen from the corner, or of one of the shapes made from it. */
+export async function pictureOf(model: MadeModel, w: number, h: number, shape?: string): Promise<ImageData> {
   const m = readModel(model.shape), [own, { pictures, animated }] = await Promise.all([readPicture(model.png), readGameTextures(gamePaths(m))]), image = new ImageData(w, h), textures = new Map(pictures).set(OWN, own)
-  draw(image.data, w, h, { ...sceneOf({ name: '', layers: [], elements: elementsOf(m, true).elements }, textures, animated), ...portrait(m) }, textures, startCamera(false), false)
+  const all = elementsOf(m, true).elements, elements = isShape(shape) ? shaped(all, shape) : all
+  draw(image.data, w, h, { ...sceneOf({ name: '', layers: [], elements }, textures, animated), ...(isShape(shape) ? around(elements.flatMap((e) => [e.from, e.to]), 22) : portrait(m)) }, textures, startCamera(false), false)
   return image
 }
 /** What the view turns around, and how much of it shows. */
@@ -58,7 +60,10 @@ export function framing(m: Model): { center: [number, number, number]; span: num
 /** The same for a picture of it: as large as its cubes allow. */
 export function portrait(m: Model): ReturnType<typeof framing> {
   const v = m.cubes.flatMap((c) => cornersOf(m, c))
-  if (!v.length) return framing(m)
+  return v.length ? around(v) : framing(m)
+}
+/** least: how much shows at least, so a button looks small beside stairs. */
+function around(v: number[][], least = 8): ReturnType<typeof framing> {
   const lo = [0, 1, 2].map((i) => Math.min(...v.map((p) => p[i]))), hi = [0, 1, 2].map((i) => Math.max(...v.map((p) => p[i])))
-  return { center: lo.map((n, i) => (n + hi[i]) / 2) as [number, number, number], span: Math.max(8, Math.hypot(...lo.map((n, i) => hi[i] - n)) * 1.08) }
+  return { center: lo.map((n, i) => (n + hi[i]) / 2) as [number, number, number], span: Math.max(least, Math.hypot(...lo.map((n, i) => hi[i] - n)) * 1.08) }
 }

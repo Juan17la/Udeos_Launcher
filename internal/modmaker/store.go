@@ -93,11 +93,14 @@ type Element struct {
 	Level     string  `json:"level"`     // "" any | stone | iron | diamond
 	NeedsTool bool    `json:"needsTool"` // drops nothing without it
 	Facing    Facing  `json:"facing"`    // where it points when it is placed
-	Falls     bool    `json:"falls"`     // like sand
-	Slippery  bool    `json:"slippery"`  // like ice
-	Water     bool    `json:"water"`     // can have water in its space, like a fence
-	Drop      Drop    `json:"drop"`
-	Ore       Ore     `json:"ore"`
+	// Shape is one of the game's forms (shapes), with the picture of the block Of. It has no Model then, nor what depends on it.
+	Shape    string `json:"shape"`
+	Of       string `json:"of"`
+	Falls    bool   `json:"falls"`    // like sand
+	Slippery bool   `json:"slippery"` // like ice
+	Water    bool   `json:"water"`    // can have water in its space, like a fence
+	Drop     Drop   `json:"drop"`
+	Ore      Ore    `json:"ore"`
 
 	// Items. Picture is "own" (pictures/<id>.png) or one of the game's textures; it is used when there is no Model.
 	Picture    string  `json:"picture"`

@@ -31,6 +31,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Make ores. A block of your mod can appear in the ground of the Overworld, the Nether or the
   End: choose how many, how big and how deep. It can give more with Fortune, itself with
   Silk Touch, and experience.
+- Make the stairs, slab, wall, fence, door, trapdoor, button and pressure plate of any block of
+  your mod in one go, with its picture and with recipes.
 - Blocks of your mod can fall like sand, be slippery like ice, or have water in them like a fence.
 - Make your own 3D models. Models, in Develop, builds blocks and items from cubes:
   start from a chair, a lamp or one of Minecraft's own, drag the cubes into shape and

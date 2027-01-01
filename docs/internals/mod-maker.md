@@ -59,6 +59,13 @@ through `placeAt`: every part, or nothing when one has no room.
 the game's pictures on it only the first is done, because the launcher does not look whether that has
 gaps (`cubeClass`). Any other shape is an ordinary block with `noOcclusion`.
 
+**Stairs and the like** (`shapes.go`) are blocks with a `shape` and the block they are made `of`
+instead of a model. Their class extends the game's (`StairBlock`, `DoorBlock`…), and their models
+only name the game's own as `parent`, with the block's sides as textures. Those want a whole
+picture for each side, so a painted block's are cut out of its sheet into `textures/block/<of>/`.
+`TestShapesAreLikeTheGames` compares the states with the game's files. The launcher draws them from
+`utils/shapes.ts`, which also has the recipes.
+
 **Ores** (`ore.go`) are two data files, `worldgen/feature` and `worldgen/placed_feature`, and a
 line in `ModBlocks.register()` that adds them to every biome of a dimension. One block takes
 the place of stone, tuff and deepslate alike. Fortune and Silk Touch are in its loot table, and

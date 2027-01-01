@@ -80,8 +80,8 @@ export function useAccepted(g: Gui | undefined, items: GameItem[] | null, mods: 
   useEffect(() => {
     let off = false
     const one = async (id: string): Promise<Picture> => {
-      const art = mods.find((x) => id.startsWith(`${x.art.modId}:`))?.art, e = art?.elements.find((x) => id === `${art.modId}:${x.id}`), model = e?.model && art!.models.get(e.model)
-      if (model) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d')!.putImageData(await pictureOf(model, 64, 64), 0, 0); return c }
+      const art = mods.find((x) => id.startsWith(`${x.art.modId}:`))?.art, e = art?.elements.find((x) => id === `${art.modId}:${x.id}`), made = e?.shape ? art!.elements.find((x) => x.id === e.of) : e, model = made?.model && art!.models.get(made.model)
+      if (model) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d')!.putImageData(await pictureOf(model, 64, 64, e!.shape), 0, 0); return c }
       const path = e ? e.picture : items?.find((x) => x.id === id)?.texture
       const src = e?.picture === 'own' ? art!.pictures.get(e.id) : path && gameTextureURL(path)
       if (!src) throw new Error('no picture')

@@ -438,7 +438,7 @@ export function shaped(shape: Shape, kind: Model['kind'], detail: number, cube: 
   return start(m, layer, new Map(m.cubes.map((c, i) => [c.id, shape === 'lamp' ? LAMP[i] : START[0]])))
 }
 
-const defaultUV = ([x1, y1, z1]: Vec, [x2, y2, z2]: Vec, side: Side): number[] =>
+export const defaultUV = ([x1, y1, z1]: Vec, [x2, y2, z2]: Vec, side: Side): number[] =>
   ({ up: [x1, z1, x2, z2], down: [x1, 16 - z2, x2, 16 - z1], north: [16 - x2, 16 - y2, 16 - x1, 16 - y1], south: [x1, 16 - y2, x2, 16 - y1], west: [z1, 16 - y2, z2, 16 - y1], east: [16 - z2, 16 - y2, 16 - z1, 16 - y1] })[side]
 
 /** A model of the game's format as one to go on with. own: the pictures that came with it, which become its own texture; every other one is the game's and stays a reference. */

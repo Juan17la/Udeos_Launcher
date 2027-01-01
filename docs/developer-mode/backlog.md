@@ -5,39 +5,22 @@ cycle takes from here and writes here. Bigger plans are in the [plan](README.md)
 
 ## Bugs
 
-Being fixed in cycle 2:
-
-- A light that redstone turns on with *Place a block* stays on with a torch, a repeater or a pressure plate.
-- A machine that changes its look with *Place a block* loses its items and numbers.
-- An ore with *Every … seconds* never starts.
-- Changing a GUI moves what machines already have stored into other slots.
-- Renaming a bar or a slot of a GUI breaks the events that use it.
-- *Another item* gives more with Fortune on blocks that are not ores.
-- A lava bucket used as fuel is lost with its bucket.
-- Painting over one of Minecraft's pictures loses it, mirror painting on a model paints other parts, and one keyframe can erase another.
-- Grouping: *Ungroup one of them first* and Ctrl-click on a folder both lose an animation.
-
-Not yet:
-
-- *Place a block* probably places half of Minecraft's own doors and beds (from reading the code).
-- GUIs named `x` and `x_filled` would overwrite each other's picture (from reading the code).
+- Code in `src/main` that uses the old name of a renamed GUI piece has to be corrected by hand; nothing warns about it.
+- When another block's event replaces a part of a large block that is not its first, its items still fall out.
 - Deleting an item that a GUI's slots accept does not warn that the GUI uses it.
 - A GUI shared by several mods: a slot limited to one mod's item takes nothing in the others, and nothing says so.
-- *Write it in code* on an empty event says the event was removed.
-- The preview of a GUI shows items in slots that do not take them, and the delete dialog lists an item and its recipe by the same name.
 - Blocks with a hand-changed copy of a shared class that was kept (`LargeBlock`, `EventBlock`) may not build after an update of the launcher.
 
 ## UI
 
 - After exporting, *New Instance* opens the create screen on Vanilla: it cannot be opened with Fabric 26.3 chosen.
-- *Ungroup* stops a mob group's animation without a word. Undo brings it back.
 - At 960 wide, the hint about glass is at the bottom of the painter's panel.
 
 ## Missing
 
 What people look for in a mod maker, the most needed first.
 
-- **Stairs, slabs, fences, walls, doors** made from one block's picture.
+- **Game items by their Spanish name**: the names are in Mojang's asset index (`minecraft/lang/es_es.json`), which `internal/install` already reads.
 - **Any wood in a recipe**: a slot takes one exact item, so planks need a recipe for each wood.
 - **A light that turns on and off**, by hand or by redstone, without making two blocks.
 - **Blast furnace, smoker and campfire** recipes.
@@ -75,6 +58,10 @@ What people look for in a mod maker, the most needed first.
 - 31 December 2026: **Direction** of a block, eight ways instead of yes or no.
 - 31 December 2026: **In the ground**, so a block can be an ore.
 
+- 31 December 2026: **stairs, slabs, walls, fences, gates, doors, trapdoors, buttons and plates** from any block, with recipes.
+- 31 December 2026: grouping and ungrouping cubes of a mob no longer lose an animation without a word.
+- 31 December 2026: machines keep their items when they change their look or their GUI is changed, redstone lights go off, renamed pieces of a GUI are followed.
+- 31 December 2026: painting starts from the picture that was there, mirror stays on one side, dialogs give the keyboard back, custom themes are readable.
 - 31 December 2026: **an ore drops like one**: Fortune, Silk Touch and experience.
 - 31 December 2026: blocks that **fall like sand**, are **slippery** or can **have water in them**.
 - 31 December 2026: the 15 findings of the first UI review, and the 12 of the first mod.

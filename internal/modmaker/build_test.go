@@ -227,7 +227,7 @@ public class SampleTest {
 		int found = 0;
 		for (var block : BuiltInRegistries.BLOCK) {
 			var id = BuiltInRegistries.BLOCK.getKey(block);
-			if (!id.getNamespace().equals("ruby_mod")) continue;
+			if (!id.getNamespace().equals("ruby_mod") || id.getPath().startsWith("shape_")) continue;
 			boolean like = id.getPath().startsWith("glass_");
 			if (like) found++;
 			for (BlockState state : block.getStateDefinition().getPossibleStates()) {
@@ -280,6 +280,54 @@ public class SampleTest {
 		}
 		h.assertTrue(ModBlocks.POINTS_PILLAR.defaultBlockState().hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS), "a pillar with water still lies down");
 		h.succeed();
+	}
+
+	private static boolean is(BlockState state, String property, Object value) {
+		var p = state.getBlock().getStateDefinition().getProperty(property);
+		return p != null && state.getValue(p).toString().equals(value.toString());
+	}
+
+	/** Stairs, fences and the like do what the game's do. */
+	@GameTest(maxTicks = 100)
+	public void shapesWorkLikeTheGames(GameTestHelper h) {
+		for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) h.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+		// Walls and fences join their own and the game's.
+		h.setBlock(new BlockPos(1, 2, 1), ModBlocks.SHAPE_WALL);
+		h.setBlock(new BlockPos(2, 2, 1), ModBlocks.SHAPE_WALL);
+		h.setBlock(new BlockPos(3, 2, 1), Blocks.COBBLESTONE_WALL);
+		h.assertTrue(is(h.getBlockState(new BlockPos(2, 2, 1)), "west", "low") && is(h.getBlockState(new BlockPos(2, 2, 1)), "east", "low"), "walls join: " + h.getBlockState(new BlockPos(2, 2, 1)));
+		h.setBlock(new BlockPos(1, 2, 3), ModBlocks.SHAPE_FENCE);
+		h.setBlock(new BlockPos(2, 2, 3), ModBlocks.SHAPE_FENCE);
+		h.setBlock(new BlockPos(3, 2, 3), Blocks.OAK_FENCE);
+		h.setBlock(new BlockPos(1, 2, 4), ModBlocks.SHAPE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+		h.assertTrue(is(h.getBlockState(new BlockPos(2, 2, 3)), "west", true) && is(h.getBlockState(new BlockPos(2, 2, 3)), "east", true) && is(h.getBlockState(new BlockPos(1, 2, 3)), "south", true), "fences join, and gates: " + h.getBlockState(new BlockPos(1, 2, 3)));
+		// Two slabs drop two, and a door one.
+		var drop = (java.util.function.Function<BlockState, Integer>) state -> net.minecraft.world.level.block.Block.getDrops(state, h.getLevel(), h.absolutePos(POS), null).stream().mapToInt(ItemStack::getCount).sum();
+		h.assertTrue(drop.apply(ModBlocks.SHAPE_SLAB.defaultBlockState()) == 1 && drop.apply(ModBlocks.SHAPE_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.DOUBLE)) == 2, "slabs");
+		var player = h.makeMockServerPlayerInLevel();
+		BlockPos door = new BlockPos(5, 2, 1);
+		h.setBlock(door, ModBlocks.SHAPE_DOOR);
+		ModBlocks.SHAPE_DOOR.setPlacedBy(h.getLevel(), h.absolutePos(door), h.getBlockState(door), player, ItemStack.EMPTY);
+		h.assertBlockPresent(ModBlocks.SHAPE_DOOR, door.above());
+		h.assertTrue(drop.apply(h.getBlockState(door)) == 1 && drop.apply(h.getBlockState(door.above())) == 0, "one door");
+		// A right-click opens them and runs the event too.
+		h.setBlock(new BlockPos(5, 2, 3), ModBlocks.SHAPE_TRAPDOOR);
+		h.setBlock(new BlockPos(5, 2, 5), ModBlocks.SHAPE_BUTTON.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
+		int apples = 0;
+		for (var at : new BlockPos[] {door, new BlockPos(5, 2, 3), new BlockPos(1, 2, 4), new BlockPos(5, 2, 5)}) {
+			h.getBlockState(at).useWithoutItem(h.getLevel(), player, new BlockHitResult(Vec3.atCenterOf(h.absolutePos(at)), Direction.UP, h.absolutePos(at), false));
+			h.assertTrue(is(h.getBlockState(at), h.getBlockState(at).is(ModBlocks.SHAPE_BUTTON) ? "powered" : "open", true), "a right-click works: " + h.getBlockState(at));
+			h.assertTrue(player.getInventory().countItem(net.minecraft.world.item.Items.APPLE) == ++apples, "and the event ran: " + h.getBlockState(at));
+		}
+		h.assertTrue(is(h.getBlockState(door.above()), "open", true), "both halves");
+		// A pressure plate feels what is on it, and stairs turn to the player.
+		h.setBlock(new BlockPos(3, 2, 6), ModBlocks.SHAPE_PLATE);
+		h.spawn(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(3, 2, 6)).setNoAi(true);
+		h.runAfterDelay(50, () -> {
+			h.assertTrue(is(h.getBlockState(new BlockPos(3, 2, 6)), "powered", true), "stepped on");
+			h.assertTrue(is(h.getBlockState(new BlockPos(5, 2, 5)), "powered", false), "the button comes out again");
+			h.succeed();
+		});
 	}
 
 	private static int dropped(GameTestHelper h, net.minecraft.world.level.block.Block block, net.minecraft.world.item.Item item, ItemStack tool) {
@@ -812,7 +860,7 @@ func TestSampleModBuilds(t *testing.T) {
 	// Every event written in code too: each method compiles, and what was chosen in the launcher still runs.
 	all, _ := s.Elements(m.ID)
 	for _, e := range all {
-		if e.Falls { // code can give a block a memory, which one that falls cannot have
+		if e.Falls || e.Shape == "door" { // code can give a block a memory, which these cannot have
 			continue
 		}
 		for on := range happenings[e.Kind] {
@@ -851,7 +899,7 @@ func TestSampleModBuilds(t *testing.T) {
 	if !strings.Contains(log, "DRAWN true") {
 		t.Error("the class that draws mobs does not pose them")
 	}
-	if err != nil || !strings.Contains(log, "All 24 required tests passed") {
+	if err != nil || !strings.Contains(log, "All 25 required tests passed") {
 		t.Fatalf("%v\n%s", err, tail(log, 20000))
 	}
 	for _, l := range strings.Split(log, "\n") {

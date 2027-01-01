@@ -232,7 +232,11 @@ func (g *generator) run() error {
 		var err error
 		switch e.Kind {
 		case "block":
-			err = g.block(e)
+			if e.Shape != "" {
+				err = g.shaped(e)
+			} else {
+				err = g.block(e)
+			}
 		case "item":
 			err = g.item(e)
 		case "recipe":
@@ -385,49 +389,13 @@ func (g *generator) block(e Element) error {
 	g.json(base+"items/"+e.ID+".json", obj{"model": obj{"type": "minecraft:model", "model": item}})
 	g.name("block", e)
 
-	// What it drops and which tool is quick at it.
-	if e.Drop.What != "none" {
-		entry := obj{"type": "minecraft:item", "name": g.key(e.ID)}
-		if e.Drop.What == "item" {
-			entry["name"] = e.Drop.Item
-			var count any = e.Drop.Min
-			if e.Drop.Max > e.Drop.Min {
-				count = obj{"type": "minecraft:uniform", "min": e.Drop.Min, "max": e.Drop.Max}
-			}
-			modifiers := []any{obj{"type": "minecraft:set_count", "count": count}}
-			if e.Drop.Fortune {
-				modifiers = append(modifiers, obj{"type": "minecraft:apply_bonus", "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"})
-			}
-			entry["modifier"] = append(modifiers, obj{"type": "minecraft:explosion_decay"})
-			if e.Drop.Silk {
-				entry = obj{"type": "minecraft:alternatives", "children": []any{obj{"type": "minecraft:item", "condition": "minecraft:tool/can_silk_touch", "name": g.key(e.ID)}, entry}}
-			}
-		}
-		pool := obj{"rolls": 1, "entries": []any{entry}}
-		if e.Drop.What == "self" {
-			pool["condition"] = obj{"type": "minecraft:survives_explosion"}
-		}
-		g.json("data/"+g.m.ModID+"/loot_table/blocks/"+e.ID+".json", obj{"type": "minecraft:block", "pools": []any{pool}, "random_sequence": g.key("blocks/" + e.ID)})
-	}
-	if e.Tool != "" {
-		g.tags["block/mineable/"+e.Tool] = append(g.tags["block/mineable/"+e.Tool], g.key(e.ID))
-		if e.Level != "" {
-			g.tags["block/needs_"+e.Level+"_tool"] = append(g.tags["block/needs_"+e.Level+"_tool"], g.key(e.ID))
-		}
-	}
-
+	g.loot(e)
 	if e.Ore.Where != "" {
 		g.ore(e)
 	}
 
 	// The class.
-	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.BLOCK, %s))\n\t\t\t.strength(%s, %s)\n\t\t\t.sound(SoundType.%s)", g.ident(e.ID), float(e.Hardness), float(e.Blast), strings.ToUpper(e.Sound))
-	if e.Light > 0 {
-		props += fmt.Sprintf("\n\t\t\t.lightLevel(state -> %d)", e.Light)
-	}
-	if e.NeedsTool && e.Tool != "" {
-		props += "\n\t\t\t.requiresCorrectToolForDrops()"
-	}
+	props := g.props(e)
 	if !whole {
 		props += "\n\t\t\t.noOcclusion()"
 	}
@@ -437,7 +405,7 @@ func (g *generator) block(e Element) error {
 	if e.Slippery {
 		props += "\n\t\t\t.friction(0.98F)"
 	}
-	imports := []string{"net.minecraft.core.registries.Registries", "net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceKey", "net.minecraft.world.level.block.SoundType", "net.minecraft.world.level.block.state.BlockBehaviour"}
+	imports := blockImports()
 	body, extends := "", "Block"
 	if large {
 		extends = "LargeBlock"
@@ -597,6 +565,64 @@ func (g *generator) block(e Element) error {
 	}
 	g.class(e, imports, extends, body+events)
 	return nil
+}
+
+// loot writes what a block drops and which tool is quick at it.
+func (g *generator) loot(e Element) {
+	if e.Drop.What != "none" {
+		entry := obj{"type": "minecraft:item", "name": g.key(e.ID)}
+		if e.Drop.What == "item" {
+			entry["name"] = e.Drop.Item
+			var count any = e.Drop.Min
+			if e.Drop.Max > e.Drop.Min {
+				count = obj{"type": "minecraft:uniform", "min": e.Drop.Min, "max": e.Drop.Max}
+			}
+			modifiers := []any{obj{"type": "minecraft:set_count", "count": count}}
+			if e.Drop.Fortune {
+				modifiers = append(modifiers, obj{"type": "minecraft:apply_bonus", "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"})
+			}
+			entry["modifier"] = append(modifiers, obj{"type": "minecraft:explosion_decay"})
+			if e.Drop.Silk {
+				entry = obj{"type": "minecraft:alternatives", "children": []any{obj{"type": "minecraft:item", "condition": "minecraft:tool/can_silk_touch", "name": g.key(e.ID)}, entry}}
+			}
+		}
+		pool := obj{"rolls": 1, "entries": []any{entry}}
+		if e.Drop.What == "self" {
+			pool["condition"] = obj{"type": "minecraft:survives_explosion"}
+		}
+		switch e.Shape {
+		case "door": // once, for its two halves
+			entry["condition"] = obj{"type": "minecraft:match_block", "blocks": g.key(e.ID), "state": obj{"half": "lower"}}
+		case "slab":
+			if e.Drop.What == "self" {
+				entry["modifier"] = obj{"type": "minecraft:set_count", "condition": obj{"type": "minecraft:match_block", "blocks": g.key(e.ID), "state": obj{"type": "double"}}, "count": 2}
+			}
+		}
+		g.json("data/"+g.m.ModID+"/loot_table/blocks/"+e.ID+".json", obj{"type": "minecraft:block", "pools": []any{pool}, "random_sequence": g.key("blocks/" + e.ID)})
+	}
+	if e.Tool != "" {
+		g.tags["block/mineable/"+e.Tool] = append(g.tags["block/mineable/"+e.Tool], g.key(e.ID))
+		if e.Level != "" {
+			g.tags["block/needs_"+e.Level+"_tool"] = append(g.tags["block/needs_"+e.Level+"_tool"], g.key(e.ID))
+		}
+	}
+}
+
+// props are the settings every block has.
+func (g *generator) props(e Element) string {
+	props := fmt.Sprintf("\n\t\t\t.setId(ResourceKey.create(Registries.BLOCK, %s))\n\t\t\t.strength(%s, %s)\n\t\t\t.sound(SoundType.%s)", g.ident(e.ID), float(e.Hardness), float(e.Blast), strings.ToUpper(e.Sound))
+	if e.Light > 0 {
+		props += fmt.Sprintf("\n\t\t\t.lightLevel(state -> %d)", e.Light)
+	}
+	if e.NeedsTool && e.Tool != "" {
+		props += "\n\t\t\t.requiresCorrectToolForDrops()"
+	}
+	return props
+}
+
+// blockImports are what those settings need.
+func blockImports() []string {
+	return []string{"net.minecraft.core.registries.Registries", "net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceKey", "net.minecraft.world.level.block.SoundType", "net.minecraft.world.level.block.state.BlockBehaviour"}
 }
 
 func (g *generator) constructor(e Element, props, after string) string {

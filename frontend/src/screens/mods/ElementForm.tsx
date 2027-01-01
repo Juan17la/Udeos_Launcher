@@ -9,6 +9,7 @@ import { fmt } from '../../i18n/format'
 import type { Dict } from '../../i18n/en'
 import { usersOfGui } from '../../utils/events'
 import { putInGround } from '../../utils/ore'
+import { SHAPE_KINDS, type ShapeKind } from '../../utils/shapes'
 import type { MadeGui, MadeModel, ModElement, ModOre, ModProblem, ModSpot } from '../../api/types'
 import Fold from '../development/Fold'
 import GameTextureDialog from '../models/GameTextureDialog'
@@ -20,12 +21,12 @@ import Events, { Links, type EventTools } from './Events'
 import { Amount, Choice, FIELDS, Group, Slot } from './fields'
 import GearFields from './GearFields'
 import MobFields from './MobFields'
-import { ElementIcon, Field, ItemDialog, nameIn, type Art } from './parts'
+import { ElementIcon, Field, ItemDialog, nameIn, type Art, nameOf } from './parts'
 
 /** Languages a name can be given in besides English, which the game falls back to. */
 const LANGUAGES = [['es_es', 'Español (España)'], ['es_mx', 'Español (México)'], ['pt_br', 'Português (Brasil)'], ['fr_fr', 'Français'], ['de_de', 'Deutsch'], ['it_it', 'Italiano']]
 
-type Props = { /** Files the launcher no longer writes for it, because they were changed by hand. */ locked: ModSpot[]; onRestore: (at: ModSpot) => void; events: EventTools; guiLibrary: MadeGui[]; onNewGui: () => void; onEditGui: (id: string) => void; element: ModElement; art: Art; problems: ModProblem[]; library: MadeModel[]; onChange: (e: ModElement) => void; onDelete: () => void; /** Paint its picture, or how it looks when worn. */ onPaint: (worn?: boolean) => void; onImage: () => void; onEditModel: (id: string) => void }
+type Props = { /** Makes these shapes from the block, and their recipes. */ onShapes: (kinds: ShapeKind[], recipes: boolean) => Promise<void>; /** Files the launcher no longer writes for it, because they were changed by hand. */ locked: ModSpot[]; onRestore: (at: ModSpot) => void; events: EventTools; guiLibrary: MadeGui[]; onNewGui: () => void; onEditGui: (id: string) => void; element: ModElement; art: Art; problems: ModProblem[]; library: MadeModel[]; onChange: (e: ModElement) => void; onDelete: () => void; /** Paint its picture, or how it looks when worn. */ onPaint: (worn?: boolean) => void; onImage: () => void; onEditModel: (id: string) => void }
 
 /** Everything about one block, item or recipe. */
 export default function ElementForm(p: Props) {
@@ -43,7 +44,7 @@ export default function ElementForm(p: Props) {
       </div>
       {p.problems.length > 0 && <ul role="status" className="m-0 px-4 py-3 list-none flex flex-col gap-1 edged [--edge:var(--color-error)] text-[13px] text-error-soft">{p.problems.map((x, i) => <li key={i}>{fmt(m.problems[x.code], { detail: x.detail })}</li>)}</ul>}
       <fieldset disabled={p.locked.length > 0} className="m-0 p-0 border-0 min-w-0 flex flex-col gap-5">{e.kind === 'recipe' ? <RecipeForm {...p} /> : e.kind === 'gui' ? <GuiFields {...p} /> : <>
-        <Look {...p} />
+        {e.shape ? <ShapeLook {...p} /> : <Look {...p} />}
         {e.kind === 'block' ? <BlockFields {...p} /> : e.kind === 'mob' ? <MobFields {...p} /> : <ItemFields {...p} />}
         <section className="flex flex-col gap-3 pt-4 shadow-[inset_0_2px_0_var(--color-line)]"><div><Checkbox label={<b>{m.events.interactable}</b>} checked={e.interactable} onChange={(x) => set({ interactable: x.target.checked })} /><p className="m-0 mt-1 pl-9 text-xs text-muted">{m.events.interactableHint[e.kind]}</p></div><Events off={!e.interactable} element={e} art={p.art} tools={p.events} onChange={(events) => set({ events })} /></section>
         <Fold name="modLanguages" closed title={m.element.languages}>
@@ -71,6 +72,39 @@ function GuiFields({ element: e, art, guiLibrary, events, onChange, onNewGui, on
       {guiLibrary.length ? <ul className="m-0 p-1.5 max-h-80 overflow-y-auto list-none grid gap-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">{guiLibrary.map((g) => <li key={g.id}><button type="button" aria-pressed={g.id === e.gui} onClick={() => { setChoosing(false); onChange({ ...e, gui: g.id }) }} className={`flex flex-col gap-2 w-full p-2 edged cursor-pointer text-left ${g.id === e.gui ? 'selected' : 'bg-panel-2 hover:[--edge:var(--color-primary)]'}`}><GuiPreview gui={g} /><span className="truncate text-[13px] font-semibold">{g.name}</span></button></li>)}</ul> : <p className="m-0 text-muted">{m.noGuis}</p>}
     </Dialog>}
   </>
+}
+
+/** Stairs and the like: their shape, and the block they are made of. */
+function ShapeLook({ element: e, art, onChange }: Props) {
+  const { t } = useApp()
+  const m = t.mods, w = m.shapes, blocks = art.elements.filter((o) => o.kind === 'block' && !o.shape)
+  return (
+    <section className="flex items-center gap-5" aria-label={m.look}>
+      <span className="flex-none well w-28 h-28 flex items-center justify-center"><ElementIcon element={e} art={art} size={100} /></span>
+      <div className={`flex-1 ${FIELDS}`}>
+        <Choice label={w.shape} hint={w.shapeHint} words={w.names} value={e.shape} onChange={(shape) => onChange({ ...e, shape })} />
+        <Choice label={w.of} hint={w.ofHint} words={Object.fromEntries([...(blocks.some((o) => o.id === e.of) ? [] : [[e.of, '']]), ...blocks.map((o) => [o.id, nameOf(o)])])} value={e.of} onChange={(of) => onChange({ ...e, of })} />
+      </div>
+    </section>
+  )
+}
+
+/** Makes stairs, slabs and the like from a block, those it does not have yet. */
+function MakeShapes({ element: e, art, onShapes }: Props) {
+  const { t } = useApp()
+  const w = t.mods.shapes, has = new Set(art.elements.filter((o) => o.of === e.id).map((o) => o.shape))
+  const [picked, setPicked] = useState<ShapeKind[]>([]), [recipes, setRecipes] = useState(true), [busy, setBusy] = useState(false)
+  const make = async () => { setBusy(true); await onShapes(picked, recipes); setPicked([]); setBusy(false) }
+  return <Fold name="modShapes" closed title={w.title} note={has.size ? fmt(w.count, { n: has.size }) : undefined}>
+    <div className="flex flex-col gap-4">
+      <p className="m-0 text-xs text-muted">{w.hint}</p>
+      <ul className="m-0 p-0 list-none grid gap-3 grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">{SHAPE_KINDS.map((k) => <li key={k} className="flex items-center gap-2.5">
+        <ElementIcon element={{ ...e, shape: k, of: e.id }} art={art} size={32} />
+        {has.has(k) ? <span className="text-[13px] text-muted">{w.names[k]}<span className="block text-xs">{w.made}</span></span> : <Checkbox className="text-[13px]!" label={w.names[k]} checked={picked.includes(k)} onChange={() => setPicked(picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k])} />}
+      </li>)}</ul>
+      {has.size < SHAPE_KINDS.length && <div className="flex flex-wrap items-center gap-5"><Button size="sm" variant="secondary" disabled={!picked.length} loading={busy} onClick={make}><Plus />{fmt(w.make, { n: picked.length })}</Button><Checkbox label={w.recipes} checked={recipes} onChange={(x) => setRecipes(x.target.checked)} /></div>}
+    </div>
+  </Fold>
 }
 
 /** The model, or an item's flat picture. */
@@ -127,7 +161,8 @@ function ModelPicker({ models, chosen, onPick }: { models: MadeModel[]; chosen: 
 /** Ways to point that a block larger than one space cannot have. */
 const UPRIGHT = ['side', 'pillar', 'playerAll', 'awayAll']
 
-function BlockFields({ element: e, art, onChange }: Props) {
+function BlockFields(p: Props) {
+  const { element: e, art, onChange } = p
   const { t } = useApp()
   const m = t.mods, f = m.fields, set = (patch: Partial<ModElement>) => onChange({ ...e, ...patch })
   const [picking, setPicking] = useState(false)
@@ -135,7 +170,7 @@ function BlockFields({ element: e, art, onChange }: Props) {
   const large = (art.models.get(e.model)?.baked.parts?.length ?? 0) > 1
   return <>
     <div className={FIELDS}>
-      <Choice label={f.facing} hint={m.facingHints[e.facing as keyof typeof m.facingHints]} words={Object.fromEntries(Object.entries(m.facings).filter(([v]) => !large || v === e.facing || !UPRIGHT.includes(v)))} value={e.facing} onChange={(facing) => set({ facing })} />
+      {!e.shape && <Choice label={f.facing} hint={m.facingHints[e.facing as keyof typeof m.facingHints]} words={Object.fromEntries(Object.entries(m.facings).filter(([v]) => !large || v === e.facing || !UPRIGHT.includes(v)))} value={e.facing} onChange={(facing) => set({ facing })} />}
       {e.hardness >= 0 ? <Amount label={f.hardness} hint={f.hardnessHint} value={e.hardness} min={0} max={1000} onChange={(hardness) => set({ hardness })} /> : <Field label={f.hardness}><Checkbox label={f.unbreakable} checked onChange={() => set({ hardness: 1.5 })} /></Field>}
       <Choice label={f.sound} hint={f.soundHint} words={m.sounds} value={e.sound} onChange={(sound) => set({ sound })} />
       <Choice label={f.tool} hint={f.toolHint} words={m.tools} value={e.tool} onChange={(tool) => set({ tool })} />
@@ -154,7 +189,8 @@ function BlockFields({ element: e, art, onChange }: Props) {
       {e.drop.what !== 'self' && <Group label={f.dropXp} hint={f.dropXpHint}><span className="flex items-center gap-2.5 text-[13px] text-muted"><Amount bare label={f.min} value={e.drop.xpMin ?? 0} min={0} max={1000} whole onChange={(xpMin) => set({ drop: { ...e.drop, xpMin, xpMax: Math.max(xpMin, e.drop.xpMax ?? 0) } })} />{f.max}<Amount bare label={f.max} value={e.drop.xpMax ?? 0} min={0} max={1000} whole onChange={(xpMax) => set({ drop: { ...e.drop, xpMax, xpMin: Math.min(xpMax, e.drop.xpMin ?? 0) } })} /></span></Group>}
       <Choice label={f.tab} hint={f.tabHint} words={m.tabs} value={e.tab} onChange={(tab) => set({ tab })} />
     </div>
-    <Fold name="modOre" closed title={m.ore.title} note={placed}>
+    {!e.shape && e.model && !large && <MakeShapes {...p} />}
+    {!e.shape && <Fold name="modOre" closed title={m.ore.title} note={placed}>
       <div className={FIELDS}>
         <Choice label={m.ore.where} hint={m.ore.whereHint} words={m.ore.places} value={ore.where} onChange={(where) => set(putInGround(e, where))} />
         {ore.where && <>
@@ -163,17 +199,17 @@ function BlockFields({ element: e, art, onChange }: Props) {
           <Group label={m.ore.heights} hint={m.ore.heightsHint}><span className="flex items-center gap-2.5 text-[13px] text-muted"><Amount bare label={f.min} value={ore.low} min={-64} max={320} whole onChange={(low) => dig({ low, high: Math.max(low, ore.high) })} />{f.max}<Amount bare label={f.max} value={ore.high} min={-64} max={320} whole onChange={(high) => dig({ high, low: Math.min(high, ore.low) })} /></span></Group>
         </>}
       </div>
-    </Fold>
+    </Fold>}
     <Fold name="modMore" closed title={f.more}>
       <div className={FIELDS}>
         <Amount label={f.light} hint={f.lightHint} value={e.light} min={0} max={15} whole onChange={(light) => set({ light })} />
         <Amount label={f.blast} hint={f.blastHint} value={e.blast} min={0} max={3600000} onChange={(blast) => set({ blast })} />
         <div className="flex flex-col items-start gap-3">
           <Checkbox label={f.unbreakable} checked={e.hardness < 0} onChange={(x) => set({ hardness: x.target.checked ? -1 : 1.5 })} />
-          <Checkbox label={f.slippery} checked={!!e.slippery} onChange={(x) => set({ slippery: x.target.checked })} />
-          {(!large || e.falls) && <Checkbox label={f.falls} checked={!!e.falls} onChange={(x) => set({ falls: x.target.checked })} />}
+          {!e.shape && <Checkbox label={f.slippery} checked={!!e.slippery} onChange={(x) => set({ slippery: x.target.checked })} />}
+          {!e.shape && (!large || e.falls) && <Checkbox label={f.falls} checked={!!e.falls} onChange={(x) => set({ falls: x.target.checked })} />}
         </div>
-        {(!large || e.water) && <div><Checkbox label={f.water} checked={!!e.water} onChange={(x) => set({ water: x.target.checked })} /><p className="m-0 mt-1 pl-9 text-xs text-muted">{f.waterHint}</p></div>}
+        {!e.shape && (!large || e.water) && <div><Checkbox label={f.water} checked={!!e.water} onChange={(x) => set({ water: x.target.checked })} /><p className="m-0 mt-1 pl-9 text-xs text-muted">{f.waterHint}</p></div>}
       </div>
     </Fold>
     {picking && <ItemDialog art={art} empty={false} onClose={() => setPicking(false)} onPick={(item) => { setPicking(false); set({ drop: { ...e.drop, item } }) }} />}
@@ -227,4 +263,4 @@ function RecipeForm({ element: e, art, onChange }: Props) {
 }
 
 /** Everything that would be left without this element: recipes, drops and events. */
-export const usersOf = (id: string, modId: string, all: ModElement[], t: Dict) => [...new Set([...usersOfGui(id, all), ...all.filter((o) => o.id !== id && [...(o.kind === 'recipe' ? [...o.recipe.grid, o.recipe.result] : o.kind === 'mob' ? [o.mob.follow, ...(o.mob.drops ?? []).map((d) => d.item)] : [o.drop.what === 'item' ? o.drop.item : '', o.gear.repair]), ...(o.events ?? []).flatMap((v) => [...v.if, ...v.do].flatMap((s) => [s.item, s.block]))].includes(`${modId}:${id}`))])].map((e) => nameIn(e, t))
+export const usersOf = (id: string, modId: string, all: ModElement[], t: Dict) => [...new Set([...usersOfGui(id, all), ...all.filter((o) => o.id !== id && (!!o.of && o.of === id || [...(o.kind === 'recipe' ? [...o.recipe.grid, o.recipe.result] : o.kind === 'mob' ? [o.mob.follow, ...(o.mob.drops ?? []).map((d) => d.item)] : [o.drop.what === 'item' ? o.drop.item : '', o.gear.repair]), ...(o.events ?? []).flatMap((v) => [...v.if, ...v.do].flatMap((s) => [s.item, s.block]))].includes(`${modId}:${id}`)))])].map((e) => nameIn(e, t))

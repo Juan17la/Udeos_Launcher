@@ -531,7 +531,11 @@ func (g *generator) blockEvents(e Element, large bool) (imports []string, body s
 	const in = "\t\t\t"
 	if has(events, "use") {
 		imports = append(imports, mc+"world.InteractionResult", mc+"world.entity.player.Player", mc+"world.phys.BlockHitResult")
-		method(methods["block"]["use"], "", server("", "player", "null"), whenAll(events, "use", in, ""), "\t\treturn InteractionResult.SUCCESS;\n")
+		after := "\t\treturn InteractionResult.SUCCESS;\n"
+		if shapes[e.Shape].opens { // it still does
+			after = "\t\treturn super.useWithoutItem(state, level, pos, player, hit);\n"
+		}
+		method(methods["block"]["use"], "", server("", "player", "null"), whenAll(events, "use", in, ""), after)
 	}
 	if has(events, "useItem") {
 		imports = append(imports, mc+"world.InteractionResult", mc+"world.InteractionHand", mc+"world.entity.player.Player", mc+"world.item.ItemStack", mc+"world.phys.BlockHitResult")

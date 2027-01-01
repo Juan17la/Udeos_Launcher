@@ -1,6 +1,7 @@
 package modmaker
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -59,7 +61,7 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		t.Fatal(err)
 	}
 	full := [6]float64{0, 0, 0, 16, 16, 16}
-	shapes := map[string]models.Work{
+	designs := map[string]models.Work{
 		"ruby_block": work("block", models.Part{Elements: []models.Element{cube([3]float64{}, [3]float64{16, 16, 16})}, Solid: [][6]float64{full}}),
 		"chair":      work("block", models.Part{Elements: []models.Element{cube([3]float64{0, 0, 0}, [3]float64{16, 8, 16}), cube([3]float64{0, 8, 12}, [3]float64{16, 16, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 8, 16}, {0, 8, 12, 16, 16, 16}}}),
 		"sofa": work("block", models.Part{Elements: []models.Element{cube([3]float64{}, [3]float64{16, 8, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 8, 16}}},
@@ -70,7 +72,7 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 			models.Part{At: [3]int{2, 0, 0}, Elements: []models.Element{cube([3]float64{}, [3]float64{16, 4, 16})}, Solid: [][6]float64{{0, 0, 0, 16, 4, 16}}}),
 		"wire": work("block", models.Part{Elements: []models.Element{cube([3]float64{0, 0, 7}, [3]float64{16, 0, 9})}}),
 	}
-	for id, w := range shapes {
+	for id, w := range designs {
 		made, err := lib.Create("New", id, w)
 		if err != nil {
 			t.Fatal(err)
@@ -161,7 +163,7 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		}
 	})
 	open := Event{On: "use", Do: []Step{{Is: "openGui", Gui: "press"}}}
-	one := s.block(t, m, "machine", shapes["ruby_block"])
+	one := s.block(t, m, "machine", designs["ruby_block"])
 	one.Interactable, one.Events = true, []Event{open,
 		{On: "redstoneOn", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}, {On: "redstoneOff", Do: []Step{{Is: "add", Number: "pulses", N: 10}}},
 		{On: "timer", Seconds: 1, If: []Step{{Is: "number", Number: "seconds", Mode: "less", N: 3}, {Is: "number", Number: "is_on", Mode: "same", N: 1, Not: true}}, Do: []Step{{Is: "add", Number: "seconds", N: 1}}},
@@ -170,7 +172,7 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		t.Fatal(err)
 	}
 	// Every condition and every action once, so each is compiled and run.
-	every := s.block(t, m, "every", shapes["ruby_block"])
+	every := s.block(t, m, "every", designs["ruby_block"])
 	every.Interactable = true
 	checks := Event{On: "placed", Do: []Step{{Is: "set", Number: "never", N: 1}}}
 	for is, def := range conditions {
@@ -211,7 +213,7 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 		glass[string(facing)] = facing
 	}
 	for name, facing := range glass {
-		w := shapes["ruby_block"]
+		w := designs["ruby_block"]
 		w.PNG = picOf(100)
 		if name == "game" {
 			w.Baked.Textures = map[string]string{"own": "assets/minecraft/textures/block/glass.png"}
@@ -224,24 +226,36 @@ func sample(t *testing.T, dir string) (*Store, Mod) {
 	}
 	// Blocks that redstone makes take each other's place: a light, and two that would never end.
 	for id, swap := range map[string]struct{ on, to string }{"light": {"redstoneOn", "lit"}, "lit": {"redstoneOff", "light"}, "flip": {"redstoneOn", "flop"}, "flop": {"redstoneOn", "flip"}} {
-		e := s.block(t, m, id, shapes["wire"])
+		e := s.block(t, m, id, designs["wire"])
 		e.Interactable, e.Events = true, []Event{{On: swap.on, Do: []Step{{Is: "add", Number: "swaps", N: 1}, {Is: "setBlock", Block: "ruby_mod:" + swap.to, Where: "here"}}}}
 		if err := s.SaveElement(m.ID, e); err != nil {
 			t.Fatal(err)
 		}
 	}
-	sand := s.block(t, m, "powder", shapes["ruby_block"])
+	for form := range shapes {
+		add("block", "shape_"+form, func(e *Element) {
+			e.Shape, e.Of, e.Interactable = form, "ruby_block", true
+			e.Events = []Event{{On: "use", Do: []Step{{Is: "give", Item: "minecraft:apple", N: 1}}}}
+			if form == "fence" || form == "gate" || form == "button" {
+				e.Tool, e.Sound = "axe", "wood"
+			}
+			if form == "slab" {
+				e.Events[0].Do = append(e.Events[0].Do, Step{Is: "add", Number: "pulses", N: 1})
+			}
+		})
+	}
+	sand := s.block(t, m, "powder", designs["ruby_block"])
 	sand.Falls = true
 	if err := s.SaveElement(m.ID, sand); err != nil {
 		t.Fatal(err)
 	}
-	reef := s.block(t, m, "reef", shapes["wire"])
+	reef := s.block(t, m, "reef", designs["wire"])
 	reef.Water, reef.Interactable, reef.Events = true, true, []Event{{On: "redstoneOn", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}}
 	if err := s.SaveElement(m.ID, reef); err != nil {
 		t.Fatal(err)
 	}
 	for _, where := range slices.Sorted(maps.Keys(grounds)) {
-		e := s.block(t, m, where+"_ore", shapes["ruby_block"])
+		e := s.block(t, m, where+"_ore", designs["ruby_block"])
 		e.Ore = Ore{Where: where, Veins: 20, Size: 12, Low: 5, High: 60}
 		e.Drop = Drop{What: "item", Item: "ruby_mod:ruby", Min: 1, Max: 1, Fortune: true, Silk: where == "overworld", XPMin: 3, XPMax: 7}
 		if err := s.SaveElement(m.ID, e); err != nil {
@@ -533,6 +547,102 @@ func TestFacing(t *testing.T) {
 	for _, bad := range []Ore{{Where: "moon", Veins: 1, Size: 3}, {Where: "end", Size: 3}, {Where: "end", Veins: 1, Size: 2}, {Where: "end", Veins: 1, Size: 3, Low: 20, High: 10}} {
 		if bad.check() == nil {
 			t.Errorf("%+v was let through", bad)
+		}
+	}
+}
+
+func TestShapes(t *testing.T) {
+	s, m := sample(t, t.TempDir())
+	generate(t, s, m)
+	all := files(t, filepath.Join(s.Dir(m.ID), "src", "generated", "resources"))
+	for form := range shapes {
+		for suffix := range shapeModels(form) {
+			var model struct {
+				Textures map[string]string `json:"textures"`
+			}
+			if err := json.Unmarshal([]byte(all["assets/ruby_mod/models/block/shape_"+form+suffix+".json"]), &model); err != nil || len(model.Textures) == 0 {
+				t.Fatal(form, suffix, err)
+			}
+			for _, tex := range model.Textures {
+				if _, ok := all["assets/ruby_mod/textures/"+strings.TrimPrefix(tex, "ruby_mod:")+".png"]; !ok {
+					t.Errorf("%s%s: no picture %s", form, suffix, tex)
+				}
+			}
+		}
+	}
+	// What a side shows is cut out of the sheet, turned the way it is.
+	sheet := image.NewNRGBA(image.Rect(0, 0, 4, 2)) // the side is the right half
+	sheet.Set(2, 0, color.NRGBA{255, 0, 0, 255})
+	sheet.Set(3, 1, color.NRGBA{0, 0, 255, 255})
+	for turn, want := range map[int][2]image.Point{0: {{0, 0}, {1, 1}}, 90: {{1, 0}, {0, 1}}, 180: {{1, 1}, {0, 0}}} {
+		got := cutOut(sheet, models.Face{UV: [4]float64{8, 0, 16, 16}, Rotation: turn})
+		r, _, _, _ := got.At(want[0].X, want[0].Y).RGBA()
+		_, _, b, _ := got.At(want[1].X, want[1].Y).RGBA()
+		if got.Bounds().Dx() != 2 || got.Bounds().Dy() != 2 || r == 0 || b == 0 {
+			t.Errorf("turned %d: %v", turn, got)
+		}
+	}
+	// What can be wrong.
+	_, _ = s.AddElement(m.ID, "block", "lost", "Lost")
+	elements, _ := s.Elements(m.ID)
+	for _, e := range elements {
+		switch e.ID {
+		case "lost":
+			e.Shape, e.Of = "slab", "shape_stairs"
+		case "shape_door":
+			e.Events = []Event{{On: "use", Do: []Step{{Is: "add", Number: "pulses", N: 1}}}}
+		default:
+			continue
+		}
+		if err := s.SaveElement(m.ID, e); err != nil {
+			t.Fatal(err)
+		}
+		e.Shape = "roof"
+		if s.SaveElement(m.ID, e) == nil {
+			t.Error("a shape that is not in the list was let through")
+		}
+	}
+	got, err := s.Problems(m.ID)
+	if err != nil || len(got) != 2 || !slices.Contains(got, Problem{"lost", "ofGone", "shape_stairs"}) || !slices.Contains(got, Problem{"shape_door", "doorMemory", ""}) {
+		t.Errorf("%v, %v", got, err)
+	}
+}
+
+// TestShapesAreLikeTheGames compares which model shows when with the game's own blocks, where its files are (see TestSampleModBuilds).
+func TestShapesAreLikeTheGames(t *testing.T) {
+	cache, _ := os.UserCacheDir()
+	jar, err := zip.OpenReader(filepath.Join(cache, "udeos-mod-test/gradle/caches/fabric-loom", Minecraft, "minecraft-merged.jar"))
+	if err != nil {
+		t.Skip(err)
+	}
+	defer jar.Close()
+	read := func(name string) (v any) {
+		f, err := jar.Open("assets/minecraft/" + name + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := json.NewDecoder(f).Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for form, theirs := range map[string]string{"stairs": "stone_brick_stairs", "slab": "stone_brick_slab", "wall": "stone_brick_wall", "fence": "oak_fence", "gate": "oak_fence_gate", "door": "oak_door", "trapdoor": "oak_trapdoor", "button": "oak_button", "plate": "oak_pressure_plate"} {
+		want, got := read("blockstates/"+theirs).(map[string]any), map[string]any{}
+		raw, _ := json.Marshal(shapeStates(form, "minecraft:block/"+theirs, "minecraft:block/stone_bricks"))
+		_ = json.Unmarshal(raw, &got)
+		for _, v := range []map[string]any{want, got} { // the order of the parts says nothing
+			if parts, ok := v["multipart"].([]any); ok {
+				slices.SortFunc(parts, func(a, b any) int { return strings.Compare(fmt.Sprint(a), fmt.Sprint(b)) })
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s:\n%v\nthe game:\n%v", form, got, want)
+		}
+		for suffix, parent := range shapeModels(form) {
+			if p := read("models/block/" + theirs + suffix).(map[string]any)["parent"]; p != "minecraft:block/"+parent {
+				t.Errorf("%s%s is made from %s, the game's from %v", form, suffix, parent, p)
+			}
 		}
 	}
 }

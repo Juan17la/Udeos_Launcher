@@ -223,6 +223,7 @@ Numbers missing here are still [planned](../developer-mode/README.md#fr-12-model
 | FR-14.7 | The system shall add mobs: model, animations, health, speed, damage, behaviours from a list, drops, sounds, where it appears, spawn egg. | Should | F-38 |
 | FR-14.8 | The system shall add recipes: crafting, smelting and stonecutting, on a grid like the game's. | Must | F-38 |
 | FR-14.9 | The system shall add tools, weapons and armor. | Should | F-38 |
+| FR-14.10 | The system shall make stairs, slabs, walls, fences, gates, doors, trapdoors, buttons and pressure plates from a block, with their recipes. | Should | F-38 |
 | FR-14.10 | The system shall write names in every language the player fills in, English first. | Should | F-38 |
 | FR-14.11 | The system shall ask before deleting an element that others use, and name them. | Must | F-38 |
 

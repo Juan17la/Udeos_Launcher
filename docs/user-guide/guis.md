@@ -54,7 +54,7 @@ pieces. You can also drop an image on it. Fit, or 0, shows all of it again after
 
 ## Preview
 
-Shows it as the game does, with items in it, at each GUI scale. Point at the buttons and
+Shows it as the game does, with items its slots accept, at each GUI scale. Point at the buttons and
 press the switches to see them change.
 
 Your work saves itself. A mod that uses a GUI gets your changes the next time you build

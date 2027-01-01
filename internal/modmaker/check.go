@@ -81,6 +81,9 @@ func (e Element) check() error {
 		if e.Sound == "" || !in(sounds, e.Sound) || !in(tools, e.Tool) || !in(levels, e.Level) || !slices.Contains([]string{"self", "none", "item"}, e.Drop.What) {
 			return errors.New("unknown block setting")
 		}
+		if _, ok := shapes[e.Shape]; !ok && e.Shape != "" || e.Of != "" && !idRe.MatchString(e.Of) {
+			return errors.New("unknown shape")
+		}
 		if _, ok := facings[e.Facing]; !ok && e.Facing != "" {
 			return errors.New("unknown direction")
 		}
@@ -182,16 +185,23 @@ func (s *Store) problems(m Mod, all []Element, code Code) []Problem {
 				add(e, "guiGone", "")
 			}
 		case "block":
-			if e.Model == "" {
+			if e.Shape != "" {
+				if !slices.ContainsFunc(all, func(o Element) bool { return o.ID == e.Of && o.Kind == "block" && o.Shape == "" }) {
+					add(e, "ofGone", e.Of)
+				}
+				if e.Shape == "door" && (&generator{s: s, m: m, all: all, code: code}).remembers(e) { // its halves would each have their own
+					add(e, "doorMemory", "")
+				}
+			} else if e.Model == "" {
 				add(e, "model", "")
 			} else {
 				s.checkModel(m.ID, e, add)
 			}
-			if e.Falls && (&generator{s: s, m: m, all: all, code: code}).remembers(e) { // the game would spill it on the way
+			if e.Shape == "" && e.Falls && (&generator{s: s, m: m, all: all, code: code}).remembers(e) { // the game would spill it on the way
 				add(e, "fallsMemory", "")
 			}
 			// The game puts ores in the ground without telling them, and waking up thousands of them in every part of the world would slow it down.
-			if e.Ore.Where != "" && (has(e.live(), "timer") || slices.ContainsFunc(code.Events, func(at Spot) bool { return at.Element == e.ID && at.On == "timer" })) {
+			if e.Shape == "" && e.Ore.Where != "" && (has(e.live(), "timer") || slices.ContainsFunc(code.Events, func(at Spot) bool { return at.Element == e.ID && at.On == "timer" })) {
 				add(e, "oreTimer", "")
 			}
 			if e.Drop.What == "item" {

@@ -23,7 +23,7 @@ The buttons under the list add them.
 
 **Paint**, in an item, starts from the picture it has. One of Minecraft's stays as it is until you
 paint on it. If you had painted one of your own before, it is still there, hidden, in Layers:
-press its eye to see it again.
+press its eye to see it again. **Use an image** keeps it there too.
 
 **At least**, in a block with a best tool, says how good that tool must be. Choosing one also ticks
 **Drops nothing without that tool**: without the tick, anything breaks it and gets the item.
@@ -43,6 +43,12 @@ press its eye to see it again.
 
 The front of a block is the side marked N in its model. A block larger than one space cannot
 point up or down.
+
+**Stairs, slabs and more**, in a block, makes its stairs, slab, wall, fence, fence gate, door,
+trapdoor, button and pressure plate. Tick the ones you want and press Make: each is a block of its
+own with the picture of this one, and with its recipe if you like. They work like Minecraft's: they
+open, join other walls and fences, and can have water in them. When you change the picture of the
+block, they change too. A door cannot store items or numbers.
 
 **In the ground**, in a block, makes it appear in the world like an ore. Choose the Overworld,
 the Nether or the End, how many groups there are, how big they are and between which heights.

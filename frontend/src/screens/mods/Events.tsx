@@ -6,7 +6,7 @@ import { ChevronDown, Code, Pencil, Plus, Trash, X } from '../../components/atom
 import StatusMessage from '../../components/molecules/StatusMessage'
 import { useApp } from '../../state'
 import { fmt } from '../../i18n/format'
-import { ACTIONS, CONDITIONS, EVENTS, fits, GROUPS, incomplete, KEY, missing, moveTo, newEvent, newStep, PARTICLES, PLACES, SOUNDS, type Field, type StepKind } from '../../utils/events'
+import { ACTIONS, CONDITIONS, EVENTS, fits, GROUPS, incomplete, KEY, missing, moveTo, newEvent, newStep, numbersOf, PARTICLES, PLACES, SOUNDS, type Field, type StepKind } from '../../utils/events'
 import { numbersIn } from '../../utils/gui'
 import { animationWord } from '../../utils/mob'
 import { idFrom } from '../../utils/modIds'
@@ -211,4 +211,4 @@ export function Links({ element: e, art, numbers, onChange }: { element: ModElem
   </section>
 }
 /** Every stored number the mod knows of: used in events, or shown on a GUI. */
-export const knownNumbers = (used: string[], guis: Iterable<MadeGui>) => [...new Set([...used, ...[...guis].flatMap((g) => numbersIn(designOf(g)))])].sort()
+export const knownNumbers = (all: ModElement[], guis: Map<string, MadeGui>) => [...new Set([...numbersOf(all), ...all.flatMap((e) => { const g = guis.get(e.gui); return g ? numbersIn(designOf(g), e.links ?? {}) : [] })])].sort()

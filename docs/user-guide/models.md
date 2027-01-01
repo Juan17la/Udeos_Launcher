@@ -29,6 +29,7 @@ Click a cube to pick it, or pick it in the list. Ctrl-click picks several.
 | Copy | Duplicate, or Ctrl+C and Ctrl+V. You can paste into another model |
 | Flip | Mirror swaps left and right |
 | Keep parts together | Pick several cubes and press Group. They move and turn as one |
+| Pick a whole group | Click its folder in the list. Ctrl-click adds its cubes to the ones you picked |
 
 Hold Shift while dragging for smaller steps. The change shows beside the pointer, and Esc
 while dragging puts it back. The eye hides a cube while you work, it
@@ -98,7 +99,13 @@ The mob looks north, where the **N** is.
 
 Shape and paint it like any other model. Only groups can move, so put new cubes in one: pick the
 new cube, Ctrl-click a cube of the group and press **Group**. The group keeps its name, the point
-it turns around and its animations. Two groups that move cannot become one: ungroup one first.
+it turns around and its animations.
+
+To move a cube to another group, pick it, Ctrl-click a cube of the other group and press **Group**.
+When both groups move and keep other cubes, the editor asks which one they go to. Two whole groups
+that move cannot become one, because each has its own movement. Ungroup takes a group's movement away:
+a notice says what stopped, and its Undo brings it back.
+
 **Turns to what it looks at**, on a group, is for heads: the mob follows players with it.
 
 **Animate** makes it move:

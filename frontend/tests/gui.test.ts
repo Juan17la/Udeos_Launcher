@@ -44,6 +44,15 @@ test('pieces stay on the screen and keep a name of their own', () => {
   assert.equal(g.pieceAt(b.gui, at.x + 5, at.y + 5)?.name, 'button_2'); assert.equal(g.pieceAt(g.layerPiece(b.gui, 'button_2', -1), at.x + 5, at.y + 5)?.name, 'button')
 })
 
+test('a piece keeps its ID through every change, and no two have the same one', () => {
+  const { gui } = chest(); assert.ok(gui!.pieces.every((p) => !('id' in p)))
+  let now: g.Gui = { ...gui!, pieces: gui!.pieces.map((p) => ({ ...p, id: p.name + '-1' })) }
+  const ids = () => Object.fromEntries(now.pieces.map((p) => [p.name, p.id]))
+  const copy = g.addPiece(now, 'slots', { ...now.pieces[1], x: 20 }); assert.equal(copy.name, 'storage_2'); now = copy.gui; assert.equal(ids().storage_2, undefined); assert.ok(!('id' in now.pieces.at(-1)!))
+  now = g.layerPiece(g.changePiece(now, 'storage', { name: 'box', x: 12, cols: 4 }), 'box', 1); now = g.resizeGui({ ...chest(), gui: now }, 200, 190).gui!
+  assert.deepEqual(ids(), { title: 'title-1', bag_title: 'bag_title-1', box: 'storage-1', inventory: 'inventory-1', storage_2: undefined })
+})
+
 test('a new piece lands where nothing is, while there is room', () => {
   let { gui } = g.fromTemplate('blank', false, 'T', 'P') as { gui: g.Gui }
   for (const k of ['button', 'button', 'switch', 'textbox', 'bar'] as const) gui = g.addPiece(gui, k).gui
@@ -66,4 +75,6 @@ test('another size keeps the paint where it is and the pieces inside', () => {
 test('the numbers a GUI shows', () => {
   const { gui } = g.addPiece(g.fromTemplate('machine', true, 'T', 'P').gui!, 'label', { name: 'l', text: 'Made {made} of {total}, {made}' })
   assert.deepEqual(g.numbersIn(gui), ['progress', 'made', 'total'])
+  // A bar that was renamed goes on showing its old number, so its new name is no number.
+  assert.deepEqual(g.numbersIn(g.changePiece(gui, 'progress', { name: 'arrow' }), { arrow: 'progress' }), ['progress', 'made', 'total'])
 })

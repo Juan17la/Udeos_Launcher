@@ -15,13 +15,13 @@ import { fmt } from '../../i18n/format'
 import { messageOf } from '../../utils/errors'
 import { freeId, idFrom } from '../../utils/modIds'
 import { lowRes, compose, docOf } from '../../utils/pixels'
+import { craftedFrom, madeFrom, SHAPES, type ShapeKind } from '../../utils/shapes'
 import { encodeAway } from '../../utils/encodeAway'
 import { overPainted, readPicture, toPNG } from '../../utils/picture'
 import { intoView } from '../../utils/scroll'
 import type { EditorList, GameItem, MadeGui, MadeModel, ModBuild, ModElement, ModElementKind, ModInfo, ModProject, ModSpot } from '../../api/types'
 import { lastSave } from '../development/useTexture'
 import { build, building, cancelBuild, outcome } from '../../state/modBuild'
-import { numbersOf } from '../../utils/events'
 import GuiForm from '../guis/GuiForm'
 import { ChangedDialog, CodePanel, EditorDialog, RestoreDialog } from './Code'
 import ElementForm, { usersOf } from './ElementForm'
@@ -94,7 +94,7 @@ export default function ModEditor({ id }: { id: string }) {
   const needsItems = !!mod?.elements.some((e) => e.kind === 'recipe' || e.drop.what === 'item' || e.gear.repair || e.mob.follow || e.mob.drops?.length || e.events?.some((v) => [...v.if, ...v.do].some((s) => s.item || s.block)))
   useEffect(() => { if (needsItems) gameItems().then(setItems).catch(() => {}) }, [needsItems]) // without them the slots show no pictures
   const art: Art = useMemo(() => ({ modId: mod?.modId ?? '', elements: mod?.elements ?? [], models, pictures, guis, items }), [mod, models, pictures, guis, items])
-  const numbers = useMemo(() => knownNumbers(numbersOf(mod?.elements ?? []), guis.values()), [mod, guis])
+  const numbers = useMemo(() => knownNumbers(mod?.elements ?? [], guis), [mod, guis])
 
   // ── Saving: half a second after the last change, and before anything that needs it ──
   const pending = useRef(new Map<string, ModElement>()), timer = useRef<ReturnType<typeof setTimeout>>(undefined), chain = useRef(Promise.resolve())
@@ -126,6 +126,22 @@ export default function ModEditor({ id }: { id: string }) {
       setMod((cur) => cur && { ...cur, elements: [...cur.elements, e] }); setGuiLibrary(await api.ListGuis())
       return el
     } catch (x) { setError(messageOf(x)); return null }
+  }
+  const addShapes = async (of: ModElement, kinds: ShapeKind[], recipes: boolean) => {
+    const made: ModElement[] = [], taken = mod!.elements.map((e) => e.id)
+    const add = async (kind: ModElementKind, word: string, name: string, patch: (el: string) => Partial<ModElement>) => {
+      const el = freeId(word, taken), e = { ...await api.AddModElement(id, kind, el, name), ...patch(el) }
+      taken.push(el); made.push(e); await api.SaveModElement(id, e)
+      return el
+    }
+    try {
+      await flush()
+      for (const k of kinds) {
+        const name = fmt(m.shapes.named[k], { name: nameOf(of) }).slice(0, 64), el = await add('block', `${of.id.slice(0, 25)}_${SHAPES[k].id}`, name, () => madeFrom(of, k))
+        if (recipes) await add('recipe', el, name, () => ({ recipe: craftedFrom(`${mod!.modId}:${of.id}`, k, `${mod!.modId}:${el}`) }))
+      }
+    } catch (x) { setError(messageOf(x)) }
+    setMod((cur) => cur && { ...cur, elements: [...cur.elements, ...made] }); await refresh()
   }
   const element = mod?.elements.find((e) => e.id === open) ?? null
 
@@ -210,7 +226,7 @@ export default function ModEditor({ id }: { id: string }) {
           onTouched={() => { if (painting === 'picture' && element.picture !== 'own') change({ ...element, picture: 'own', model: '' }) }} onSaved={loadPictures} onDone={async () => { setPainting(false); await loadPictures(); refresh() }} />}
         {/* Out of sight while painting, so everything in it is as it was after that. */}
         <section key={open} hidden={!!(element && painting)} className="panel flex-1 min-w-0 min-h-0 overflow-y-auto p-5">
-              {open === CODE ? <CodePanel mod={mod} onOpen={openCode} onRestore={(restore) => setDialog({ restore })} onEditor={async () => { try { setDialog({ editors: await api.ListEditors() }) } catch (e) { setError(messageOf(e)) } }} /> : element ? <ElementForm element={element} art={art} library={library} problems={mod.problems.filter((p) => p.element === element.id)} onChange={change} onDelete={() => setDialog('remove')} onImage={addImage}
+              {open === CODE ? <CodePanel mod={mod} onOpen={openCode} onRestore={(restore) => setDialog({ restore })} onEditor={async () => { try { setDialog({ editors: await api.ListEditors() }) } catch (e) { setError(messageOf(e)) } }} /> : element ? <ElementForm onShapes={(kinds, recipes) => addShapes(element, kinds, recipes)} element={element} art={art} library={library} problems={mod.problems.filter((p) => p.element === element.id)} onChange={change} onDelete={() => setDialog('remove')} onImage={addImage}
                 guiLibrary={guiLibrary} onNewGui={() => setNewGui({})} onEditGui={async (x) => { await flush(); go({ name: 'guiEditor', id: x }) }}
                 locked={mod.code.locked.filter((f) => f.element === element.id)} onRestore={(restore) => setDialog({ restore })}
                 events={{ code: mod.code.events.filter((s) => s.element === element.id), onWrite: (on) => writeEvent(element.id, on), onOpenCode: openCode, library: guiLibrary, numbers, onAddGui: addGui, onNewGui: (then) => setNewGui({ then }) }}

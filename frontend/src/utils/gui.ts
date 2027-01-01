@@ -10,6 +10,7 @@ export type PieceKind = (typeof KINDS)[number]
 export type Role = 'storage' | 'input' | 'output' | 'fuel'
 /** Only the fields of its kind mean something. name: what a mod finds it by. */
 export type Piece = {
+  /** Stays when the name changes, so mods can follow it (internal/guis). Saving gives it, and it goes back as it came; a new piece has none. */ id?: string
   name: string; kind: PieceKind; x: number; y: number; w: number; h: number
   cols?: number; rows?: number; role?: Role; accepts?: string[]
   /** {name} in it shows a stored number. */ text?: string; color?: string; align?: 'left' | 'center' | 'right'
@@ -45,7 +46,8 @@ function freeSpot(g: Gui, w: number, h: number): { x: number; y: number } {
   }
   return best
 }
-export function addPiece(g: Gui, kind: PieceKind, patch: Partial<Piece> = {}): { gui: Gui; name: string } {
+/** patch may be another piece, to copy it: an ID belongs to one piece, so the copy gets its own when it is saved. */
+export function addPiece(g: Gui, kind: PieceKind, { id: _, ...patch }: Partial<Piece> = {}): { gui: Gui; name: string } {
   const size = { ...SIZES[kind], ...patch } as Piece, name = freeName(g, patch.name ?? kind)
   const at = freeSpot(g, size.w, size.h)
   return { name, gui: { ...g, pieces: [...g.pieces, { ...at, ...size, name, kind }] } }
@@ -88,8 +90,8 @@ export function snap(g: Gui, p: Piece, x: number, y: number): { x: number; y: nu
   return { x: axis(Math.round(x), p.w, g.w, (o) => o.x, (o) => o.w, 7, (n) => ({ x: n })), y: axis(Math.round(y), p.h, g.h, (o) => o.y, (o) => o.h, 17, (n) => ({ y: n })), lines }
 }
 
-/** Every stored number the GUI shows: its bars' and switches' (by their own names) and those in its words. */
-export const numbersIn = (g: Gui) => [...new Set(g.pieces.flatMap((p) => (p.kind === 'bar' || p.kind === 'switch' ? [p.name] : p.kind === 'label' ? [...(p.text ?? '').matchAll(/\{([a-z][a-z0-9_]{0,30})\}/g)].map((m) => m[1]) : [])))]
+/** Every stored number the GUI shows: its bars' and switches' and those in its words. links: the number each of those shows in a mod, when it is not the one of its own name. */
+export const numbersIn = (g: Gui, links: Record<string, string> = {}) => [...new Set(g.pieces.flatMap((p) => (p.kind === 'bar' || p.kind === 'switch' ? [links[p.name] || p.name] : p.kind === 'label' ? [...(p.text ?? '').matchAll(/\{([a-z][a-z0-9_]{0,30})\}/g)].map((m) => m[1]) : [])))]
 
 // ── Starting points ──
 

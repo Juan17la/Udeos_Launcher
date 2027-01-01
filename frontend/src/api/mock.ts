@@ -717,7 +717,7 @@ export function createMock() {
     async AddModElement(mod: string, kind: ModElementKind, id: string, name: string) {
       const m = modOf(mod)
       if (m.elements.some((e) => e.id === id)) throw new Error(`this mod already has ${id}`)
-      const e: ModElement = { id, kind, names: { en_us: name }, tab: 'own', model: '', hardness: 1.5, blast: 6, sound: 'stone', light: 0, tool: '', level: '', needsTool: false, facing: '', falls: false, slippery: false, water: false, drop: { what: 'self', item: '', min: 1, max: 1, fortune: false, silk: false, xpMin: 0, xpMax: 0 }, ore: { where: '', veins: 0, size: 0, low: 0, high: 0 },
+      const e: ModElement = { id, kind, names: { en_us: name }, tab: 'own', model: '', hardness: 1.5, blast: 6, sound: 'stone', light: 0, tool: '', level: '', needsTool: false, facing: '', shape: '', of: '', falls: false, slippery: false, water: false, drop: { what: 'self', item: '', min: 1, max: 1, fortune: false, silk: false, xpMin: 0, xpMax: 0 }, ore: { where: '', veins: 0, size: 0, low: 0, high: 0 },
         picture: '', stack: 64, rarity: 'common', durability: 0, food: 0, saturation: 0, alwaysEat: false, fuel: 0, gear: { what: '', level: '', speed: 0, damage: 0, attack: 0, protection: 0, toughness: 0, enchant: 0, repair: '', worn: '', color: '' }, mob: { health: 10, speed: 0.25, damage: 2, armor: 0, moves: 'walk', width: 0, height: 0, does: ['wander', 'look'], follow: '', voice: '', drops: [], biomes: [], often: 10, min: 1, max: 3, light: 'any', plays: {} }, recipe: { type: 'shaped', grid: Array(9).fill(''), result: '', count: 1, seconds: 10, xp: 0 }, gui: '', links: null, interactable: false, events: null }
       m.elements.push(e); return structuredClone(e)
     },
@@ -757,7 +757,8 @@ export function createMock() {
   const pictures = new Map<string, TextureFile>()
   let toolsReady = false
   const modProblems = (m: { id: string; elements: ModElement[] }) => m.elements.flatMap((e): ModProblem[] => [
-    ...((e.kind === 'block' || e.kind === 'mob') && !e.model ? [{ element: e.id, code: 'model' as const, detail: '' }] : []),
+    ...(e.shape && !m.elements.some((o) => o.id === e.of && !o.shape) ? [{ element: e.id, code: 'ofGone' as const, detail: e.of }] : []),
+    ...((e.kind === 'block' || e.kind === 'mob') && !e.model && !e.shape ? [{ element: e.id, code: 'model' as const, detail: '' }] : []),
     ...(e.kind === 'item' && !e.model && (!e.picture || (e.picture === 'own' && !pictures.has(`${m.id}/${e.id}`))) ? [{ element: e.id, code: 'picture' as const, detail: '' }] : []),
     ...(e.kind === 'gui' && !e.gui ? [{ element: e.id, code: 'gui' as const, detail: '' }] : []),
     ...((e.kind === 'gui' || e.interactable ? e.events : null) ?? []).flatMap((v, i) => (v.do.length ? [] : [{ element: e.id, code: 'eventEmpty' as const, detail: String(i + 1) }])),

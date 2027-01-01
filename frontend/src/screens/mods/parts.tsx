@@ -40,11 +40,11 @@ const pixel = '[image-rendering:pixelated] object-cover object-top'
 
 /** A block or item of the mod, small. */
 export function ElementIcon({ element: e, art, size }: { element: ModElement; art: Art; size: number }) {
-  const model = e.model && art.models.get(e.model), style = { width: size, height: size }
+  const of = e.shape ? art.elements.find((o) => o.id === e.of) : e, model = of?.model && art.models.get(of.model), style = { width: size, height: size }
   if (e.kind === 'recipe') { const r = e.recipe.result; return r ? <ItemIcon item={r} art={art} size={size} /> : <span className="flex-none flex items-center justify-center text-muted" style={style}><Package size={size * 0.7} /></span> }
   const gui = e.gui && art.guis.get(e.gui)
   if (gui) return <span className="flex-none flex" style={style}><GuiPreview gui={gui} className="w-full h-full" /></span>
-  if (model) return <span className="flex-none flex" style={style}><ModelPreview model={model} size={size * 2} className="w-full h-full" /></span>
+  if (model) return <span className="flex-none flex" style={style}><ModelPreview model={model} shape={e.shape} size={size * 2} className="w-full h-full" /></span>
   const src = e.kind === 'item' && !e.model && (e.picture === 'own' ? art.pictures.get(e.id) : e.picture && gameTextureURL(e.picture))
   if (src) return <img src={src} alt="" className={`flex-none ${pixel}`} style={style} />
   return <span className="flex-none flex items-center justify-center text-muted" style={style}><Cube size={size * 0.7} /></span>
