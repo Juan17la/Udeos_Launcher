@@ -214,8 +214,8 @@ const es: Dict = {
     add: { title: 'Añadir skin', name: 'Nombre', model: 'Modelo', detected: 'Sus brazos parecen {model}: cámbialo si la vista previa se ve mal.', wear: 'Ponérmela ya', submit: 'Añadir skin' },
     dragToTurn: 'Arrastra para girar',
     find: {
-      tab: 'Buscar skins', placeholder: 'En inglés: knight…', orders: { trending: 'En tendencia', used: 'Más usadas' },
-      pick: 'Probar esta skin', uses: 'La llevan {n} jugadores', more: 'Ver más', empty: 'No hay skins con esa etiqueta. Prueba una palabra en inglés, como knight.', retry: 'Reintentar', source: 'Skins de', added: '{name} está en tu biblioteca',
+      tab: 'Buscar skins', placeholder: 'Un tema o un jugador: knight, Dream…', orders: { trending: 'En tendencia', used: 'Más usadas' },
+      pick: 'Probar esta skin', uses: 'La llevan {n} jugadores', more: 'Ver más', empty: 'No hay skins para eso. Prueba otra palabra, como knight, o el nick exacto de un jugador.', playerSkins: 'Skins de {name}', tagged: 'Skins con la etiqueta {text}', retry: 'Reintentar', source: 'Skins de', added: '{name} está en tu biblioteca',
     },
     editor: {
       newTitle: 'Nueva skin', editTitle: 'Editar {name}', subtitle: 'Pinta directamente sobre el modelo; la skin plana está en el panel lateral.',

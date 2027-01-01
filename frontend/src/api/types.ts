@@ -92,8 +92,9 @@ export type SkinLibrary = { skins: Skin[]; equipped: Record<string, string>; fac
 export type SkinFile = { name: string; model: SkinModel; png: string }
 /** A public skin on laby.net: `image` is a ready-made render, `uses` how many players wear it. */
 export type GallerySkin = { hash: string; name: string; model: SkinModel; uses: number; image: string }
-/** One page of them; `next` is the following page's offset, 0 = no more. */
-export type GalleryPage = { skins: GallerySkin[]; next: number }
+/** One page of them; `next` is the following page's offset, 0 = no more. `player` has the searched
+ *  nickname ('' = nobody, or not the first page); `playerSkins` is what they wear and wore, latest first. */
+export type GalleryPage = { skins: GallerySkin[]; next: number; player: string; playerSkins: GallerySkin[] }
 
 export type VersionOption = { id: string; type: 'release' | 'snapshot' | 'old_beta' | 'old_alpha'; releaseTime: string }
 export type VersionList = { latestRelease: string; latestSnapshot: string; versions: VersionOption[] }

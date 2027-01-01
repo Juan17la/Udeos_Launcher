@@ -22,7 +22,7 @@ box. It shows:
   appear over the model on hover or keyboard focus (Steve has neither);
   deleting a worn skin puts Steve back.
 - **Find skins** (a tab beside the library) browses the public skins of
-  laby.net by tag, Trending or Most worn, with Show more under the grid. A click
+  laby.net by tag or by a player's nickname, Trending or Most worn, with Show more under the grid. A click
   downloads the skin into the same "Add skin" dialog. See below.
 - **New skin** (a quieter button next to the library title) opens the editor
   on Steve, or Alex once the model is switched to Slim.
@@ -67,9 +67,14 @@ serves the original 64×64 file.
 | Call | What for | Notes |
 |------|----------|-------|
 | `GET laby.net/api/v3/search/textures/skin` with `size`, `offset`, `order` (trending or most_used) and `input` (a tag) | A page of cards | The site's own search; **not in its public docs**, so it can change. Visitors without an account get about 1000 results |
+| `GET api.mojang.com/users/profiles/minecraft/<nickname>` | The account behind a nickname | Exact nicknames only: laby.net's own name search is closed to programs |
+| `GET laby.net/api/v3/user/<uuid>/textures` | What that player wears and wore | The latest 12 are shown, above the tag results. 10 requests a minute or so |
 | `GET laby.net/api/v3/render/skin/<hash>.webp` | The picture on a card | Documented, no key, loaded by the webview as a plain image |
 | `GET texture.laby.net/<hash>.png` | The skin itself, only for the one picked | Goes through `Normalize` like any file |
 
+- laby.net only matches whole tags ("samurai girl" finds nothing). When a phrase
+  fills less than a page, each of its words (up to 4) is searched too and the
+  skins that fit the most words come first (`byWords`).
 - Past the limit laby.net answers 429; the page shows "Rate limited" with Try again.
 - Its fair use rules ask to load live and to credit the source: nothing is
   cached on disk, and the page links to laby.net.
