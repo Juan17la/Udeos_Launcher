@@ -5,6 +5,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.6.0-beta] - 2027-01-01
+
 ### Added
 
 - Play and Develop: a switch at the top of the sidebar. Play is the launcher you
@@ -62,7 +64,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   1.14.4 you also press F3+T).
 - Your work saves itself, you can go back to earlier versions, open packs you
   already have, and download the finished one to your Downloads folder.
-
 - Find skins takes a player's nickname and shows the skins they wear and wore.
 - Find skins looks up each word of a phrase nobody used as a tag ("samurai
   girl"), with the skins that fit most words first, and shows 48 at a time.

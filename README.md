@@ -134,10 +134,11 @@ itself.
 
 <img src="frontend/src/assets/icons/diamond_pickaxe.png" width="28" align="left" />
 
-**Make your own texture packs**
+**Make your own mods, models and texture packs**
 
-Repaint items, blocks and screens in a pixel editor, flat or in 3D, and see them
-in Minecraft with one click.
+Blocks, items, mobs and machines for Minecraft 26.3 with Fabric, without writing
+code: build them from cubes, paint them, choose what they do and try them in the
+game with one click. Repaint the game's own items, blocks and screens too.
 
 </td>
 </tr>
