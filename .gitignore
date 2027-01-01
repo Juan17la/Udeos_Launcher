@@ -15,5 +15,6 @@ Thumbs.db
 .idea/
 .vscode/
 
-# CI and release workflows are kept out of the repository
-.github/workflows/
+# The release workflow is kept out of the repository; CI is not
+.github/workflows/*
+!.github/workflows/ci.yml

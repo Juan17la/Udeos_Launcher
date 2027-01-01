@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in the launcher does not work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Launcher version
+      description: Shown on the welcome screen and in the update dialog.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: input
+    id: system-details
+    attributes:
+      label: System version
+      placeholder: Windows 11, macOS 15, Fedora 43...
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: The steps that make it happen.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >-
+        For game problems, paste `logs/udeos-launcher.log` from the instance's
+        `.minecraft` folder. Remove anything private first.
+      render: text
